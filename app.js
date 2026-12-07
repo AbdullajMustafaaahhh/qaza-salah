@@ -661,6 +661,7 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (!$("confirmModal").hidden) closeConfirm(false);
+    else if (!$("tasbihModal").hidden) closeTasbih();
     else if (!$("qiblaModal").hidden) closeQibla();
     else if (!$("circleModal").hidden) $("circleModal").hidden = true;
     else if (!$("accountModal").hidden) closeAccount(true);
@@ -757,6 +758,48 @@
   }
   $("hijriMinus").addEventListener("click", () => nudgeHijri(-1));
   $("hijriPlus").addEventListener("click", () => nudgeHijri(1));
+
+  // ---------- tasbih ----------
+  const TKEY = "qaza-salah-tasbih-v1";
+  const DHIKR = [
+    { id: "sub", name: "SubhanAllah", ar: "سُبْحَانَ ٱللَّٰهِ", target: 33 },
+    { id: "alh", name: "Alhamdulillah", ar: "ٱلْحَمْدُ لِلَّٰهِ", target: 33 },
+    { id: "akb", name: "Allahu Akbar", ar: "ٱللَّٰهُ أَكْبَرُ", target: 34 },
+    { id: "ist", name: "Astaghfirullah", ar: "أَسْتَغْفِرُ ٱللَّٰهَ", target: 100 },
+    { id: "lai", name: "La ilaha illallah", ar: "لَا إِلَٰهَ إِلَّا ٱللَّٰهُ", target: 100 },
+    { id: "dur", name: "Durood", ar: "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ", target: 100 }
+  ];
+  let tas = { sel: "sub", counts: {}, total: {} };
+  try { const r = JSON.parse(storage.getItem(TKEY) || "null"); if (r && typeof r === "object") { tas.sel = DHIKR.some(d => d.id === r.sel) ? r.sel : "sub"; ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") DHIKR.forEach(d => { const v = Number(r[k][d.id]); if (Number.isFinite(v) && v >= 0) tas[k][d.id] = Math.floor(v); }); }); } } catch (e) { /* start fresh */ }
+  const tasSave = () => { try { storage.setItem(TKEY, JSON.stringify(tas)); } catch (e) { /* ignore */ } };
+  const tasCur = () => DHIKR.find(d => d.id === tas.sel) || DHIKR[0];
+  function renderTasbih() {
+    const d = tasCur(), c = tas.counts[d.id] || 0, rounds = Math.floor(c / d.target);
+    $("tasbihPick").innerHTML = DHIKR.map(x => '<button class="seg-btn' + (x.id === d.id ? " active" : "") + '" data-d="' + x.id + '">' + x.name + '</button>').join("");
+    $("tasbihAr").textContent = d.ar;
+    $("tasbihCount").textContent = c % d.target === 0 && c > 0 ? d.target : c % d.target;
+    $("tasbihTarget").textContent = "of " + d.target;
+    $("tasbihInfo").textContent = "Rounds completed: " + rounds + " · Total counted on this phone: " + fmtN(tas.total[d.id] || 0);
+  }
+  function tasTap() {
+    const d = tasCur(); tas.counts[d.id] = (tas.counts[d.id] || 0) + 1; tas.total[d.id] = (tas.total[d.id] || 0) + 1; tasSave();
+    if (tas.counts[d.id] % d.target === 0) { toast(d.name + ": round of " + d.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
+    else { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ } }
+    renderTasbih();
+  }
+  function openTasbih() { renderTasbih(); $("tasbihModal").hidden = false; }
+  function closeTasbih() { $("tasbihModal").hidden = true; }
+  onCard($("tasbihCard"), openTasbih);
+  $("tasbihClose").addEventListener("click", closeTasbih);
+  $("tasbihModal").addEventListener("click", e => { if (e.target === $("tasbihModal")) closeTasbih(); });
+  $("tasbihTap").addEventListener("click", tasTap);
+  $("tasbihPick").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (b) { tas.sel = b.dataset.d; tasSave(); renderTasbih(); } });
+  $("tasbihUndo").addEventListener("click", () => { const d = tasCur(); if ((tas.counts[d.id] || 0) > 0) { tas.counts[d.id]--; tas.total[d.id] = Math.max(0, (tas.total[d.id] || 0) - 1); tasSave(); renderTasbih(); } });
+  $("tasbihReset").addEventListener("click", async () => {
+    const d = tasCur(); if (!(tas.counts[d.id] > 0)) return;
+    const ok = await confirmDialog({ title: "Start this count again?", message: d.name + " will go back to 0. The total on this phone is kept.", ok: "Reset" });
+    if (ok) { tas.counts[d.id] = 0; tasSave(); renderTasbih(); }
+  });
 
   // ---------- start ----------
   renderTimes(); renderHijri(); renderInsights();

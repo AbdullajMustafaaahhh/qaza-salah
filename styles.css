@@ -158,3 +158,15 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .wk-track{display:block;height:7px;border-radius:10px;background:#edf0f2;overflow:hidden}
 .wk-track i{display:block;height:100%;border-radius:10px}
 .wk-count{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* tasbih */
+.tasbih-card{cursor:pointer}
+.tasbih-line{display:flex;align-items:center;justify-content:space-between}
+.tasbih-line h2{font-size:19px;margin:2px 0}
+.tasbih-seg{flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.tasbih-seg .seg-btn{flex:1 1 30%;padding:8px 6px;font-size:12px}
+.tasbih-ar{font-size:30px;text-align:center;margin:10px 0 4px;color:var(--accent);line-height:1.5}
+.tasbih-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(62vw,230px);aspect-ratio:1;border-radius:50%;margin:8px auto 10px;border:0;background:radial-gradient(circle at 35% 30%,#3b6aa3,var(--accent));color:#fff;box-shadow:0 14px 34px rgba(36,74,124,.35);-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tasbih-btn:active{transform:scale(.97)}
+.tasbih-btn b{font-size:62px;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.tasbih-btn small{font-size:13px;opacity:.85}

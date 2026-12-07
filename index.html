@@ -95,6 +95,12 @@
         <div id="weekBars"></div>
         <p class="times-note" id="weekNote"></p>
       </section>
+      <section class="insights-card tasbih-card" id="tasbihCard" role="button" tabindex="0" aria-label="Open Tasbih counter">
+        <p class="eyebrow">DHIKR</p>
+        <div class="tasbih-line"><h2>Tasbih counter</h2><span class="arrow">↗</span></div>
+        <p class="times-note" id="tasbihTodayNote">Tap to count. Your count is saved on this phone.</p>
+      </section>
+
 
     </div>
 
@@ -330,6 +336,22 @@
       <p class="qibla-deg" id="qiblaDeg"></p>
       <p class="settings-info" id="qiblaInfo">Tap "Start compass", hold the phone flat and wait a few seconds. When the Kaaba sign is at the top, you are facing Qibla. If it looks wrong, move the phone in a figure 8 and keep it away from magnets and metal.</p>
       <div class="sheet-actions"><button class="secondary-btn" id="qiblaClose2">Close</button><button class="primary-btn" id="qiblaStart">Start compass</button></div>
+    </section>
+  </div>
+
+  <!-- Tasbih -->
+  <div class="modal-backdrop" id="tasbihModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="tasbihTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div><p class="eyebrow">TASBIH</p><h2 id="tasbihTitle">Tasbih counter</h2></div>
+        <button class="close-btn" id="tasbihClose" aria-label="Close">×</button>
+      </div>
+      <div class="seg tasbih-seg" id="tasbihPick"></div>
+      <p class="tasbih-ar" id="tasbihAr" lang="ar" dir="rtl"></p>
+      <button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button>
+      <p class="settings-info" id="tasbihInfo"></p>
+      <div class="sheet-actions"><button class="secondary-btn" id="tasbihUndo">Undo one</button><button class="primary-btn" id="tasbihReset">Reset</button></div>
     </section>
   </div>
 

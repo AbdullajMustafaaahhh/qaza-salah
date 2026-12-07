@@ -1,5 +1,5 @@
 /* Offline support. Tries the network first (so updates arrive), falls back to the saved copy when offline. */
-const CACHE = "qaza-salah-v5-2";
+const CACHE = "qaza-salah-v5-3";
 const FILES = ["./", "index.html", "styles.css", "core.js", "habits.js", "prayertimes.js", "insights.js", "sync.js", "config.js", "cloud.js", "app.js", "manifest.webmanifest",
   "icon-192.png", "icon-512.png", "apple-touch-icon.png", "splash-1290x2796.png"];
 self.addEventListener("install", e => {
