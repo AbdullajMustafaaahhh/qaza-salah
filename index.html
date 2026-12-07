@@ -43,6 +43,16 @@
         <p class="welcome-note">Your salah journey, one day at a time.</p>
       </section>
 
+      <section class="times-card" id="timesCard" aria-label="Prayer times">
+        <div class="times-head">
+          <div><p class="eyebrow" id="timesPlace">PRAYER TIMES · LAHORE</p><h2 id="timesNext">Next prayer</h2></div>
+          <button class="qibla-btn" id="qiblaBtn" aria-label="Qibla compass">Qibla ➤</button>
+        </div>
+        <p class="times-count" id="timesCount">--</p>
+        <div class="times-list" id="timesList"></div>
+        <p class="times-note">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
+      </section>
+
       <section class="overview-section">
         <div class="section-heading">
           <div>
@@ -299,6 +309,21 @@
     </section>
   </div>
 
+  <!-- Qibla -->
+  <div class="modal-backdrop" id="qiblaModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="qiblaTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div><p class="eyebrow">QIBLA · LAHORE</p><h2 id="qiblaTitle">Qibla direction</h2></div>
+        <button class="close-btn" id="qiblaClose" aria-label="Close">×</button>
+      </div>
+      <div class="compass" id="compass"><div class="compass-dial" id="compassDial"><b class="n">N</b><b class="e">E</b><b class="s">S</b><b class="w">W</b><span class="qpivot" id="qPivot"><i class="kaaba-mark">🕋</i></span></div><span class="compass-top"></span></div>
+      <p class="qibla-deg" id="qiblaDeg"></p>
+      <p class="settings-info" id="qiblaInfo">Tap "Start compass", hold the phone flat and wait a few seconds. When the Kaaba sign is at the top, you are facing Qibla. If it looks wrong, move the phone in a figure 8 and keep it away from magnets and metal.</p>
+      <div class="sheet-actions"><button class="secondary-btn" id="qiblaClose2">Close</button><button class="primary-btn" id="qiblaStart">Start compass</button></div>
+    </section>
+  </div>
+
   <!-- Confirm -->
   <div class="modal-backdrop confirm-backdrop" id="confirmModal" hidden>
     <section class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
@@ -314,6 +339,7 @@
   <div class="toast" id="toast" role="status"></div>
   <script src="core.js"></script>
   <script src="habits.js"></script>
+  <script src="prayertimes.js"></script>
   <script src="sync.js"></script>
   <script src="config.js"></script>
   <script src="cloud.js"></script>

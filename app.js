@@ -660,6 +660,7 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (!$("confirmModal").hidden) closeConfirm(false);
+    else if (!$("qiblaModal").hidden) closeQibla();
     else if (!$("circleModal").hidden) $("circleModal").hidden = true;
     else if (!$("accountModal").hidden) closeAccount(true);
     else if (!$("settingsModal").hidden) closeSettings();
@@ -687,7 +688,57 @@
   $("syncChip").addEventListener("click", openSettings);
   setInterval(() => { checkNewDay(); if (!document.hidden) syncIfStale(); if (!document.hidden && view === "circles" && cloudOn && cloud.isSignedIn()) renderCircles(true); }, 60000);
 
+  // ---------- prayer times + Qibla ----------
+  const ST = window.SalahTimes;
+  const TNAMES = { fajr: "Fajr", sunrise: "Sunrise", zuhr: "Zuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" };
+  const TCOLOR = { fajr: COLORS[0], zuhr: COLORS[1], asr: COLORS[2], maghrib: COLORS[3], isha: COLORS[4] };
+  function renderTimes() {
+    const n = ST.next(), cur = ST.current();
+    $("timesNext").textContent = TNAMES[n.name] + (n.tomorrow ? " (tomorrow)" : "");
+    $("timesCount").textContent = "in " + ST.countdown(n.left);
+    $("timesList").innerHTML = ST.ORDER.map(k =>
+      '<div class="time-row' + (k === "sunrise" ? " sun" : "") + (k === cur ? " now" : "") + (k === n.name && !n.tomorrow ? " next" : "") + '" style="--p:' + (TCOLOR[k] || "#c9d2d8") + '"><span class="l"><i></i>' + TNAMES[k] + '</span><span class="t">' + ST.fmt(n.today[k]) + '</span></div>').join("");
+  }
+  let heading = null, compassOn = false;
+  function drawCompass() {
+    const q = ST.qibla();
+    $("qiblaDeg").textContent = "Qibla is " + q.toFixed(0) + "° from North" + (heading === null ? "" : " · you face " + Math.round(heading) + "°");
+    $("compassDial").style.transform = "rotate(" + (heading === null ? 0 : -heading) + "deg)";
+    $("qPivot").style.transform = "rotate(" + q + "deg)";
+  }
+  function onOrient(e) {
+    let h = null;
+    if (typeof e.webkitCompassHeading === "number") h = e.webkitCompassHeading;           // iPhone
+    else if (e.absolute && typeof e.alpha === "number") h = (360 - e.alpha) % 360;          // Android
+    if (h !== null && !isNaN(h)) { heading = h; drawCompass(); }
+  }
+  async function startCompass() {
+    try {
+      const D = window.DeviceOrientationEvent;
+      if (D && typeof D.requestPermission === "function") {
+        const r = await D.requestPermission();
+        if (r !== "granted") { $("qiblaInfo").textContent = "Compass permission was not given. Qibla is still shown from North. To allow it: close the app, open it again, tap Start compass and choose Allow."; return; }
+      }
+      if (!compassOn) {
+        compassOn = true;
+        window.addEventListener("deviceorientationabsolute", onOrient, true);
+        window.addEventListener("deviceorientation", onOrient, true);
+      }
+      $("qiblaStart").textContent = "Compass is on";
+      setTimeout(() => { if (heading === null) $("qiblaInfo").textContent = "This phone is not giving compass readings. Use the number above: face North, then turn to the Qibla angle."; }, 3000);
+    } catch (e) { $("qiblaInfo").textContent = "The compass could not start on this phone. Use the number above: face North, then turn to the Qibla angle."; }
+  }
+  function openQibla() { drawCompass(); $("qiblaModal").hidden = false; }
+  function closeQibla() { $("qiblaModal").hidden = true; }
+  $("qiblaBtn").addEventListener("click", openQibla);
+  $("qiblaClose").addEventListener("click", closeQibla);
+  $("qiblaClose2").addEventListener("click", closeQibla);
+  $("qiblaStart").addEventListener("click", startCompass);
+  $("qiblaModal").addEventListener("click", e => { if (e.target === $("qiblaModal")) closeQibla(); });
+  setInterval(() => { if (!document.hidden && view === "overview") renderTimes(); }, 1000);
+
   // ---------- start ----------
+  renderTimes();
   applyName(); updateNav();
   renderOverview();
   renderSyncStatus(syncer.getStatus());

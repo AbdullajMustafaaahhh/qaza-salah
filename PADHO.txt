@@ -1,0 +1,1 @@
+Is folder ki saari files GitHub par upload karo. config.js isme nahi hai (tumhari keys wahan pehle se lagi hain, usay chherna nahi).

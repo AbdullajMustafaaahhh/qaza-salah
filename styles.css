@@ -118,3 +118,30 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .dots small{font-size:11px;color:var(--muted)}
 .circle-leave{border:0;background:transparent;color:#a4402f;font-size:12px;padding:8px 0 0;font-weight:650}
 .circles-empty{text-align:center;color:var(--muted);font-size:13px;padding:22px 8px;line-height:1.5}
+
+/* prayer times + qibla */
+.times-card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px;margin:0 0 14px;box-shadow:0 8px 26px rgba(30,41,50,.05)}
+.times-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.times-head h2{font-size:19px;margin:2px 0 0}
+.qibla-btn{border:1px solid var(--line);background:#f6f8f9;border-radius:20px;padding:8px 13px;font-size:12px;font-weight:700;color:var(--accent)}
+.times-count{font-size:30px;font-weight:750;letter-spacing:-.8px;margin:8px 0 10px;color:var(--ink);font-variant-numeric:tabular-nums}
+.times-list{display:grid;gap:2px}
+.time-row{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;border-radius:12px;font-size:14px}
+.time-row .l{display:flex;align-items:center;gap:10px;font-weight:650}
+.time-row i{width:10px;height:10px;border-radius:50%;background:var(--p)}
+.time-row.sun i{background:#c9d2d8}
+.time-row.sun{color:var(--muted)}
+.time-row.now{background:var(--mint)}
+.time-row.next{box-shadow:inset 0 0 0 1.5px var(--p)}
+.time-row .t{font-variant-numeric:tabular-nums;font-weight:650}
+.times-note{font-size:10.5px;color:var(--muted);margin:10px 2px 0;line-height:1.45}
+.compass{position:relative;width:min(70vw,260px);aspect-ratio:1;margin:12px auto 8px}
+.compass-dial{position:absolute;inset:0;border-radius:50%;border:2px solid var(--line);background:radial-gradient(circle,#fff 60%,#f1f4f6);transition:transform .15s linear}
+.compass-dial b{position:absolute;font-size:12px;color:var(--muted)}
+.compass-dial .n{top:6px;left:50%;transform:translateX(-50%);color:#a4402f}
+.compass-dial .s{bottom:6px;left:50%;transform:translateX(-50%)}
+.compass-dial .e{right:9px;top:50%;transform:translateY(-50%)}
+.compass-dial .w{left:9px;top:50%;transform:translateY(-50%)}
+.qpivot{position:absolute;inset:0;transition:transform .15s linear}.kaaba-mark{position:absolute;left:50%;top:-6px;font-style:normal;font-size:30px;width:40px;height:40px;margin-left:-20px;display:flex;align-items:center;justify-content:center}
+.compass-top{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom:12px solid var(--accent)}
+.qibla-deg{text-align:center;font-weight:700;font-size:15px;margin:4px 0 6px}
