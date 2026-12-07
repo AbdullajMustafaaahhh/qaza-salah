@@ -145,3 +145,16 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .qpivot{position:absolute;inset:0;transition:transform .15s linear}.kaaba-mark{position:absolute;left:50%;top:-6px;font-style:normal;font-size:30px;width:40px;height:40px;margin-left:-20px;display:flex;align-items:center;justify-content:center}
 .compass-top{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom:12px solid var(--accent)}
 .qibla-deg{text-align:center;font-weight:700;font-size:15px;margin:4px 0 6px}
+
+/* hijri + insights */
+.hijri-row{display:flex;align-items:center;gap:10px;margin:8px 0 0;font-size:13px;color:var(--muted);font-weight:650}
+.hijri-adj{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#f6f8f9;color:var(--accent);font-size:15px;line-height:1;padding:0}
+.insights-card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px;margin:14px 0 0;box-shadow:0 8px 26px rgba(30,41,50,.05)}
+.streak-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px;text-align:center}
+.streak-row b{display:block;font-size:26px;letter-spacing:-.6px;color:var(--ink)}
+.streak-row small{font-size:11px;color:var(--muted)}
+.wk-row{display:grid;grid-template-columns:64px minmax(0,1fr) 46px;align-items:center;gap:10px;font-size:12px;margin-bottom:9px}
+.wk-name{font-weight:650;color:#34434e}
+.wk-track{display:block;height:7px;border-radius:10px;background:#edf0f2;overflow:hidden}
+.wk-track i{display:block;height:100%;border-radius:10px}
+.wk-count{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}

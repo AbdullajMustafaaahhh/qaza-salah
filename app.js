@@ -71,6 +71,7 @@
     $("qazaPercent").textContent = pct1(q.pct);
     $("qazaBar").style.width = q.pct + "%";
     renderHabitStats();
+    if (typeof renderInsights === "function") { try { renderInsights(); } catch (e) { /* not ready yet */ } }
     $("todayLabel").textContent = now().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   }
 
@@ -736,9 +737,29 @@
   $("qiblaStart").addEventListener("click", startCompass);
   $("qiblaModal").addEventListener("click", e => { if (e.target === $("qiblaModal")) closeQibla(); });
   setInterval(() => { if (!document.hidden && view === "overview") renderTimes(); }, 1000);
+  setInterval(() => { if (!document.hidden) renderHijri(); }, 60000);
+
+  // ---------- streak, weekly report, Hijri ----------
+  const SI = window.SalahInsights, HKEY = "qaza-salah-hijri-adjust";
+  const getAdj = () => { try { const v = Number(storage.getItem(HKEY)); return v === -1 || v === 1 ? v : 0; } catch (e) { return 0; } };
+  function renderHijri() {
+    const n = ST.nowPlace(), t = ST.times(Number(n.key.slice(0, 4)), Number(n.key.slice(5, 7)), Number(n.key.slice(8, 10)));
+    const h = SI.hijri(n.key, getAdj(), n.hours >= t.maghrib);
+    $("hijriText").textContent = h ? h.text + (getAdj() ? " (" + (getAdj() > 0 ? "+1" : "-1") + ")" : "") : "";
+  }
+  function nudgeHijri(d) { const v = Math.max(-1, Math.min(1, getAdj() + d)); try { storage.setItem(HKEY, String(v)); } catch (e) { /* ignore */ } renderHijri(); }
+  function renderInsights() {
+    const get = k => store.getRecord("current", k), t = todayKey();
+    const st = SI.streaks(get, t), w = SI.week(get, t);
+    $("streakNow").textContent = st.current; $("streakBest").textContent = st.best; $("weekPct").textContent = Math.round(w.pct) + "%";
+    $("weekBars").innerHTML = NAMES.map((nm, i) => '<span class="wk-row"><span class="wk-name">' + nm + '</span><span class="wk-track"><i style="width:' + w.perPct[i] + '%;background:' + COLORS[i] + '"></i></span><span class="wk-count">' + w.per[i] + '/' + w.days + '</span></span>').join("");
+    $("weekNote").textContent = w.days && w.done ? "Strongest: " + NAMES[w.strongest] + ". Needs the most care: " + NAMES[w.weakest] + "." : "Tick your Current prayers and your streak and weekly report will appear here.";
+  }
+  $("hijriMinus").addEventListener("click", () => nudgeHijri(-1));
+  $("hijriPlus").addEventListener("click", () => nudgeHijri(1));
 
   // ---------- start ----------
-  renderTimes();
+  renderTimes(); renderHijri(); renderInsights();
   applyName(); updateNav();
   renderOverview();
   renderSyncStatus(syncer.getStatus());

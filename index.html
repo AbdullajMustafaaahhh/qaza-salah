@@ -48,6 +48,7 @@
           <div><p class="eyebrow" id="timesPlace">PRAYER TIMES · LAHORE</p><h2 id="timesNext">Next prayer</h2></div>
           <button class="qibla-btn" id="qiblaBtn" aria-label="Qibla compass">Qibla ➤</button>
         </div>
+        <div class="hijri-row"><button class="hijri-adj" id="hijriMinus" aria-label="Hijri date one day earlier">−</button><span id="hijriText">--</span><button class="hijri-adj" id="hijriPlus" aria-label="Hijri date one day later">+</button></div>
         <p class="times-count" id="timesCount">--</p>
         <div class="times-list" id="timesList"></div>
         <p class="times-note">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
@@ -87,6 +88,14 @@
           <span class="habit-stats" id="habitStats"></span>
         </div>
       </section>
+
+      <section class="insights-card" id="insightsCard" aria-label="Streak and weekly report">
+        <p class="eyebrow">LAST 7 DAYS · CURRENT</p>
+        <div class="streak-row"><div><b id="streakNow">0</b><small>day streak</small></div><div><b id="streakBest">0</b><small>best streak</small></div><div><b id="weekPct">0%</b><small>this week</small></div></div>
+        <div id="weekBars"></div>
+        <p class="times-note" id="weekNote"></p>
+      </section>
+
     </div>
 
     <!-- HABITS -->
@@ -340,6 +349,7 @@
   <script src="core.js"></script>
   <script src="habits.js"></script>
   <script src="prayertimes.js"></script>
+  <script src="insights.js"></script>
   <script src="sync.js"></script>
   <script src="config.js"></script>
   <script src="cloud.js"></script>
