@@ -8,6 +8,7 @@
 
   const CONFIG_KEY = "qaza-salah-sync-v2";
   const CODE_PREFIX = "QSC1.";
+  const OLD_SERVER = "Your Google server (Code.gs) is the old version. Prayer records are saving, but habits are NOT. Update Code.gs (README, step U1).";
 
   function b64encode(str) {
     if (typeof btoa === "function") return btoa(unescape(encodeURIComponent(str)));
@@ -122,24 +123,27 @@
           setStatus("error", result.error);
         } else {
           store.clearDirty(changes);                       // the server has saved everything we sent
-          if (habits) habits.clearDirty(changes.habits);
+          // An OLD Code.gs does not know habits: it answers without a "habits" part. Then habits must stay "waiting", never "sent".
+          const habitsOk = !habits || (r.records && typeof r.records.habits === "object" && r.records.habits !== null);
+          if (habits && habitsOk) habits.clearDirty(changes.habits);
           let applied = store.applyRemote(r.records);      // may mark a combined result as "still to send"
-          if (applied.ok && habits) {
+          if (applied.ok && habits && habitsOk) {
             const h = habits.applyRemote(r.records.habits);
             if (!h.ok) applied = h; else applied = { ok: true, changed: applied.changed + h.changed };
           }
           if (!applied.ok) { result = { ok: false, error: applied.error }; setStatus("error", applied.error); }
           else {
-            if (pendingCount() > 0) again = true;          // edits made during the request, or a combined result
+            if (pendingCount() > 0 && habitsOk) again = true;   // edits made during the request, or a combined result
             cfg.rev = r.rev; cfg.lastSync = nowMs(); saveCfg();
-            setStatus("synced", "Synced");
+            if (habitsOk) setStatus("synced", "Synced");
+            else { result = { ok: false, error: OLD_SERVER }; setStatus("error", OLD_SERVER); }
             if (applied.changed) { try { onDataChanged(applied.changed); } catch (e) { /* screen refresh problem: data is already saved */ } }
           }
         }
       } catch (e) {
         if (myRun !== runId) return { ok: false, error: "Replaced by a newer sync", superseded: true };
         result = { ok: false, error: e.message };
-        setStatus(isNetworkError(e) ? "offline" : "error", isNetworkError(e) ? "Offline or no answer. Will try again. (" + e.message + ")" : e.message);
+        setStatus(isNetworkError(e) ? "offline" : "error", isNetworkError(e) ? "No answer from Google (" + e.message + "). It will try again. Settings > Check connection shows the cause." : e.message);
       } finally {
         if (myRun === runId) running = false;              // ALWAYS release, whatever happened above
       }
@@ -148,6 +152,45 @@
     }
 
     const pendingCount = () => store.dirtyCount() + (habits ? habits.dirtyCount() : 0);
+    // Step-by-step check of the connection. Returns { ok, steps:[{ok,title,detail}] } in plain words.
+    async function diagnose() {
+      const steps = [];
+      const add = (ok, title, detail) => steps.push({ ok, title, detail });
+      if (!cfg) { add(false, "Connection", "This phone is not connected to Google Drive yet."); return { ok: false, steps }; }
+      const limit = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("no answer in " + Math.round(ms / 1000) + " seconds")), ms))]);
+      // 1. can the phone reach Google at all? (no-cors: we are not allowed to read the answer, only to see that one came)
+      try { await limit(fetchFn(cfg.url, { method: "GET", mode: "no-cors", redirect: "follow" }), 15000); add(true, "1. Reach Google", "OK, the phone can reach your Google server."); }
+      catch (e) { add(false, "1. Reach Google", "The phone could not reach Google (" + e.message + "). Check mobile data / Wi-Fi, switch off any VPN or ad-blocker, then try again."); return { ok: false, steps }; }
+      // 2. can the app READ the answer?
+      let hello = null;
+      try {
+        const res = await limit(fetchFn(cfg.url, { method: "GET", redirect: "follow" }), 20000);
+        const text = await res.text();
+        try { hello = JSON.parse(text); } catch (e) { hello = null; }
+        if (hello && hello.ok && hello.app === "qaza-salah-tracker-server") add(true, "2. Server answers", "OK, your Qaza Salah server answered.");
+        else { add(false, "2. Server answers", "Google answered with a page, not with the server reply. Usually the deployment is not set to 'Who has access: Anyone', or the link is not the latest /exec link. Open Apps Script > Deploy > Manage deployments and check."); return { ok: false, steps }; }
+      } catch (e) {
+        add(false, "2. Server answers", "Google is reachable, but it did not allow the app to read the answer (" + e.message + "). This happens when Who has access is not 'Anyone', or Google is asking you to sign in or to give permission again. Open your Web app link in Safari: if it asks to sign in or authorise, do that, then deploy again as 'Anyone'.");
+        return { ok: false, steps };
+      }
+      // 3. secret
+      try {
+        const r = await limit(post({ action: "ping" }), 25000);
+        if (r.ok) add(true, "3. Secret code", "OK, the secret code is correct.");
+        else { add(false, "3. Secret code", r.error === "unauthorized" ? "Wrong secret code. It must be exactly the SECRET line inside Code.gs (capital and small letters matter)." : "The server refused: " + r.error); return { ok: false, steps }; }
+      } catch (e) { add(false, "3. Secret code", "No proper answer (" + e.message + ")."); return { ok: false, steps }; }
+      // 4. a real sync round-trip that sends nothing and receives nothing
+      try {
+        const r = await limit(post({ action: "sync", since: 2147483647, changes: {} }), 40000);
+        if (!r.ok) { add(false, "4. Saving to Drive", "Server error: " + r.error + (r.error === "busy" ? " (another sync was running. Wait a minute and try again)" : "")); return { ok: false, steps }; }
+        add(true, "4. Saving to Drive", "OK, the server can read and write your Drive file.");
+        const hab = r.records && typeof r.records.habits === "object" && r.records.habits !== null;
+        if (hab) add(true, "5. Habits support", "OK, the server is the new version and saves habits.");
+        else { add(false, "5. Habits support", OLD_SERVER); return { ok: false, steps }; }
+      } catch (e) { add(false, "4. Saving to Drive", "No proper answer (" + e.message + "). The Drive file may be damaged or Google is slow. Try again in a minute."); return { ok: false, steps }; }
+      return { ok: true, steps };
+    }
+
     function schedule(ms) {
       if (!cfg) return;
       clearTimer(timer);
@@ -162,11 +205,11 @@
 
     loadCfg();
     return {
-      connect, syncNow, schedule, disconnect, makeCode,
+      connect, syncNow, schedule, disconnect, makeCode, diagnose,
       isConnected: () => !!cfg, getStatus: () => status, isRunning: () => running && nowMs() - runStarted < staleMs,
       pending: () => pendingCount()
     };
   }
 
-  return { createSync, parseConnection, CONFIG_KEY, CODE_PREFIX };
+  return { createSync, parseConnection, CONFIG_KEY, CODE_PREFIX, OLD_SERVER };
 });

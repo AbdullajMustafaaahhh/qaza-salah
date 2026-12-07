@@ -463,6 +463,15 @@
     if (!r.superseded) toast(r.ok ? "Synced with Google Drive." : r.error);
     renderSettings();
   });
+  $("syncCheckBtn").addEventListener("click", async () => {
+    const btn = $("syncCheckBtn"); btn.disabled = true; toast("Checking... (up to 1 minute)");
+    let res;
+    try { res = await syncer.diagnose(); } catch (e) { res = { ok: false, steps: [{ ok: false, title: "Check", detail: String(e && e.message || e) }] }; }
+    btn.disabled = false;
+    const lines = res.steps.map(st => (st.ok ? "\u2713 " : "\u2717 ") + st.title + ": " + st.detail);
+    await confirmDialog({ title: res.ok ? "Connection is fine" : "Problem found", message: lines.join("\n\n") + (res.ok ? "\n\nPress Sync now once, then the chip should say Saved to Drive." : ""), ok: "OK", single: true });
+    renderSettings();
+  });
   $("syncCodeBtn").addEventListener("click", async () => {
     const box = $("syncCodeBox"); box.value = syncer.makeCode(); box.hidden = false; box.focus(); box.select();
     try { await navigator.clipboard.writeText(box.value); toast("Connection code copied."); } catch (e) { toast("Touch and hold the code, then Copy."); }

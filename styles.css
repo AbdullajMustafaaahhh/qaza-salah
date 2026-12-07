@@ -92,3 +92,5 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .habit-edit-actions{display:flex;gap:6px;flex:none}
 .mini-btn{border:1px solid var(--line);background:#fff;border-radius:16px;padding:7px 11px;font-size:12px;color:var(--accent);font-weight:650;min-height:34px}
 .mini-btn.danger{color:#a2402f}
+
+.confirm-box p{white-space:pre-line;max-height:56dvh;overflow:auto}
