@@ -178,7 +178,8 @@
   }
   function updateNav() {
     $("circlesNav").hidden = !cloudOn;
-    document.querySelector(".bottom-nav").classList.toggle("five", cloudOn);
+    document.querySelector(".bottom-nav").classList.toggle("five", !cloudOn);
+    document.querySelector(".bottom-nav").classList.toggle("six", cloudOn);
   }
 
   // ---------- navigation ----------
@@ -191,6 +192,8 @@
     $("trackerSection").hidden = next !== "qaza" && next !== "current";
     $("circlesSection").hidden = next !== "circles";
     $("tasbeehSection").hidden = next !== "tasbeeh";
+    $("quranSection").hidden = next !== "quran";
+    if (next === "quran") openQuranHome();
     if (next === "tasbeeh") { renderTasbeeh(); refreshLib(); }
     if (next === "circles") renderCircles(false);
     if (next === "qaza") {
@@ -671,6 +674,7 @@
     else if (!$("settingsModal").hidden) closeSettings();
     else if (!$("habitModal").hidden) closeHabitEditor();
     else if (!$("dayModal").hidden) closeDay();
+    else if (view === "quran" && !$("qReader").hidden) $("qBack").click();
   });
 
   // New day (or coming back to the app): update the month title, today ring and totals.
@@ -679,6 +683,7 @@
     if (k !== lastDay) {
       const habitsWasToday = habitDate === lastDay;
       lastDay = k;
+      if (typeof loadAyahOfDay === "function") loadAyahOfDay();
       if (habitsWasToday) habitDate = k;
       if (view === "current") cal.current = C.activeCurrentMonth(k);
       refreshAll();
@@ -807,16 +812,25 @@
       const c = tcnt.counts[t.id] || 0, isToday = t.slot === "weekday" && t.weekday === wd;
       return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span>' +
         '<p class="tas-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</p><p class="tas-tr">' + esc(t.title) + '</p>' + (t.en ? '<p class="tas-en">' + esc(t.en) + '</p>' : '') +
-        (t.ctx ? '<p class="tas-src" dir="auto">' + esc(t.ctx) + '</p>' : '') + '</button>';
+        (t.ctx ? '<p class="tas-src" lang="ur" dir="auto">' + esc(t.ctx) + '</p>' : '') + '</button>';
     }).join("") : '<p class="circles-empty">Nothing here yet.</p>';
   }
+  const NOTE_DEFAULT = "The same tasbeeh list for everybody. Tap one to read it and count.";
   async function refreshLib() {
-    if (!cloudOn) return;
+    if (!cloudOn) { $("tasNote").textContent = NOTE_DEFAULT + " (Online account is not set up, so only the built-in list is shown.)"; return; }
+    let note = NOTE_DEFAULT, listOk = true;
     try {
       const list = await cloud.tasbeehList();
       if (Array.isArray(list)) { tlib = list.map(cleanTas).filter(Boolean); try { storage.setItem(TLIB_KEY, JSON.stringify(tlib)); } catch (e) { /* ignore */ } }
-    } catch (e) { /* offline: keep the saved copy */ }
-    try { tAdmin = await cloud.tasbeehIsAdmin(); } catch (e) { tAdmin = false; }
+    } catch (e) { listOk = false; note = e && e.kind ? "The online tasbeeh list is not ready yet. Run schema.sql in Supabase (README, Hissa 1, steps 1-2)." : "No internet. Showing the saved list."; }
+    tAdmin = false;
+    try { tAdmin = await cloud.tasbeehIsAdmin(); } catch (e) { tAdmin = false; if (listOk && e && e.kind) note = "Admin check failed. Run schema.sql in Supabase again (README, Hissa 1, steps 1-2)."; }
+    if (listOk && !tAdmin) {
+      const u = cloud.getUser();
+      note = cloud.isSignedIn() ? NOTE_DEFAULT + " Only the admin can add tasbeehs. To become admin, run the admin line in Supabase (README Hissa 1, step 3) with this account's email: " + (u && u.email ? u.email : "(your email)")
+        : NOTE_DEFAULT + " Sign in with the admin account to add tasbeehs.";
+    }
+    $("tasNote").textContent = note;
     renderTasbeeh();
     if (!$("tasbihModal").hidden) renderTasbih();
   }
@@ -889,7 +903,145 @@
     if (ok) { tcnt.counts[t.id] = 0; tasSave(); renderTasbih(); }
   });
 
+  // ---------- Quran ----------
+  const SQ = window.SalahQuran, QKEY = "qaza-salah-quran-v1", QPREF = "qaza-salah-quran-prefs-v1";
+  let qs = SQ.empty();
+  try { qs = SQ.clean(JSON.parse(storage.getItem(QKEY) || "null")); } catch (e) { /* start fresh */ }
+  let qPrefs = { ur: true, en: true };
+  try { const p = JSON.parse(storage.getItem(QPREF) || "null"); if (p && typeof p === "object") qPrefs = { ur: p.ur !== false, en: p.en !== false }; } catch (e) { /* defaults */ }
+  let qMeta = null, qAr = null, qUr = null, qEn = null, qLoading = null, qCur = null, qFilter = "", qLastSync = 0, qPushT = null;
+  const fetchJson = f => fetch(f).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  const qCounts = () => qMeta.map(x => x.c);
+  const qStore = () => { try { storage.setItem(QKEY, JSON.stringify(qs)); } catch (e) { /* ignore */ } };
+  const qSurahName = s => qMeta[s - 1].t;
+  async function qLoadMeta() { if (!qMeta) qMeta = await fetchJson("quran-meta.json"); }
+  async function qLoadAll() {
+    await qLoadMeta();
+    if (qAr && qUr && qEn) return;
+    if (!qLoading) qLoading = Promise.all([fetchJson("quran-ar.json"), fetchJson("quran-ur.json"), fetchJson("quran-en.json")]).then(r => { qAr = r[0]; qUr = r[1]; qEn = r[2]; }).finally(() => { qLoading = null; });
+    await qLoading;
+  }
+  async function qSync(force) {
+    if (!cloudOn || !cloud.isSignedIn()) return;
+    if (!force && Date.now() - qLastSync < 60000) return;
+    qLastSync = Date.now();
+    try {
+      const remote = await cloud.quranGet(), merged = SQ.merge(qs, remote || {}), changed = !SQ.same(merged, qs);
+      qs = merged; qStore();
+      if (!remote || !SQ.same(merged, remote)) await cloud.quranSave(qs);
+      if (changed && view === "quran") { if (!$("qHome").hidden) renderQHome(); else if (qCur && qAr) paintReadMarks(); }
+    } catch (e) { /* offline: stays on this phone and syncs next time */ }
+  }
+  function qPushSoon() { clearTimeout(qPushT); qPushT = setTimeout(() => qSync(true), 2500); }
+  function qChanged() { qStore(); qPushSoon(); }
+  const nowMs = () => Date.now();
+
+  function renderQHome() {
+    if (!qMeta) return;
+    const p = SQ.progress(qs, qCounts());
+    $("qProgNum").textContent = fmtN(p.done) + " of " + fmtN(p.total) + " ayaat";
+    $("qProgBar").style.width = p.pct + "%";
+    const bm = SQ.bookmarks(qs).length;
+    $("qProgSub").textContent = pct1(p.pct) + " read · " + bm + " bookmark" + (bm === 1 ? "" : "s") + (qs.last ? "" : " · Tap ✓ on an ayah to mark how far you have read.");
+    $("qContinue").textContent = qs.last ? "Continue · " + qSurahName(qs.last.s) + " " + qs.last.s + ":" + qs.last.a : "Start with Al-Fatihah";
+    const f = qFilter.trim().toLowerCase();
+    const rows = qMeta.filter(x => !f || String(x.n) === f || x.t.toLowerCase().indexOf(f) >= 0 || x.e.toLowerCase().indexOf(f) >= 0 || x.ar.indexOf(qFilter.trim()) >= 0);
+    $("qSurahs").innerHTML = rows.length ? rows.map(x => {
+      const r = SQ.readCount(qs, qCounts(), x.n), full = r >= x.c;
+      return '<button class="q-row' + (full ? " done" : "") + '" data-s="' + x.n + '"><span class="q-no">' + (full ? "✓" : x.n) + '</span><span class="q-mid"><b>' + esc(x.t) + '</b><small>' + esc(x.e) + ' · ' + x.c + ' ayaat · ' + (x.ty === "meccan" ? "Meccan" : "Medinan") + '</small>' +
+        (r > 0 && !full ? '<span class="q-mini"><i style="width:' + (r / x.c * 100) + '%"></i></span>' : "") + '</span><span class="q-name-ar" lang="ar">' + esc(x.ar) + '</span></button>';
+    }).join("") : '<p class="circles-empty">No surah found.</p>';
+  }
+  async function openQuranHome() {
+    $("qHome").hidden = false; $("qReader").hidden = true; $("qMarks").hidden = true;
+    try { await qLoadMeta(); renderQHome(); } catch (e) { $("qSurahs").innerHTML = '<p class="circles-empty">Could not load the Quran list. Check your internet once; after that it works offline.</p>'; }
+    qLoadAll().catch(() => {});            // start loading the text in the background
+    qSync(false);
+  }
+  function applyQPrefs() { $("qAyahs").classList.toggle("no-ur", !qPrefs.ur); $("qAyahs").classList.toggle("no-en", !qPrefs.en); $("qUrOn").checked = qPrefs.ur; $("qEnOn").checked = qPrefs.en; }
+  function paintReadMarks() {
+    if (!qCur) return;
+    const r = SQ.readCount(qs, qCounts(), qCur), c = qCounts()[qCur - 1];
+    document.querySelectorAll("#qAyahs .q-ayah").forEach(el => {
+      const a = Number(el.dataset.a); el.classList.toggle("read", a <= r);
+      el.querySelector('[data-act="bm"]').classList.toggle("on", SQ.isBookmarked(qs, qCur, a));
+      el.querySelector('[data-act="bm"]').textContent = SQ.isBookmarked(qs, qCur, a) ? "★" : "☆";
+      el.querySelector('[data-act="read"]').classList.toggle("on", a === r);
+    });
+    $("qFinish").textContent = r >= c ? "Surah marked as fully read ✓ (tap to undo)" : "Mark this surah as fully read ✓";
+  }
+  async function openReader(s, a) {
+    $("qHome").hidden = true; $("qMarks").hidden = true; $("qReader").hidden = false; qCur = s;
+    $("qHead").innerHTML = '<p class="circles-empty">Loading…</p>'; $("qAyahs").innerHTML = "";
+    try { await qLoadAll(); } catch (e) {
+      $("qHead").innerHTML = '<p class="circles-empty">Could not load the Quran text. Check your internet (needed only the first time), then try again.</p><button class="primary-btn" id="qRetry" style="width:100%">Try again</button>';
+      $("qRetry").addEventListener("click", () => openReader(s, a)); return;
+    }
+    const m = qMeta[s - 1];
+    $("qHead").innerHTML = '<span class="q-name-ar" lang="ar">' + esc(m.ar) + '</span><b>' + m.n + '. ' + esc(m.t) + '</b><small>' + esc(m.e) + ' · ' + m.c + ' ayaat · ' + (m.ty === "meccan" ? "Meccan" : "Medinan") + '</small>' +
+      (s !== 1 && s !== 9 ? '<p class="q-bism" lang="ar" dir="rtl">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</p>' : "");
+    $("qAyahs").innerHTML = qAr[s - 1].map((t, i) => '<div class="q-ayah" data-a="' + (i + 1) + '" id="qa' + (i + 1) + '"><div class="q-ayah-top"><span class="q-badge">' + s + ':' + (i + 1) + '</span><span class="q-acts">' +
+      '<button class="q-act" data-act="bm" aria-label="Bookmark">☆</button><button class="q-act" data-act="read" aria-label="Mark as read up to here">✓</button></span></div>' +
+      '<p class="q-ar" lang="ar" dir="rtl">' + esc(t) + '</p><p class="q-ur" lang="ur" dir="rtl">' + esc(qUr[s - 1][i]) + '</p><p class="q-en">' + esc(qEn[s - 1][i]) + '</p></div>').join("");
+    $("qPrev").disabled = s <= 1; $("qNext").disabled = s >= 114;
+    applyQPrefs(); paintReadMarks();
+    window.scrollTo(0, 0);
+    if (a && a > 1) { const el = $("qa" + a); if (el) { el.scrollIntoView({ block: "start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2200); } }
+    qSync(false);
+  }
+  function resumePoint(s) { const r = SQ.readCount(qs, qCounts(), s); return r > 0 && r < qCounts()[s - 1] ? r + 1 : 1; }
+  function trackLast() {
+    if (view !== "quran" || $("qReader").hidden || !qCur) return;
+    const els = document.querySelectorAll("#qAyahs .q-ayah"); let a = 0;
+    for (const el of els) { if (el.getBoundingClientRect().bottom > 100) { a = Number(el.dataset.a); break; } }
+    if (a && (!qs.last || qs.last.s !== qCur || qs.last.a !== a)) { qs.last = { s: qCur, a, t: nowMs() }; qChanged(); }
+  }
+  let qScrollT = null;
+  window.addEventListener("scroll", () => { if (view !== "quran" || $("qReader").hidden) return; clearTimeout(qScrollT); qScrollT = setTimeout(trackLast, 500); }, { passive: true });
+  async function openMarks() {
+    $("qHome").hidden = true; $("qReader").hidden = true; $("qMarks").hidden = false;
+    const list = SQ.bookmarks(qs);
+    if (!list.length) { $("qMarksList").innerHTML = '<p class="circles-empty">No bookmarks yet. Open any surah and tap ☆ on an ayah.</p>'; return; }
+    try { await qLoadAll(); } catch (e) { $("qMarksList").innerHTML = '<p class="circles-empty">Could not load the Quran text. Check your internet.</p>'; return; }
+    $("qMarksList").innerHTML = list.map(x => '<button class="q-mark-row" data-s="' + x.s + '" data-a="' + x.a + '"><b>' + esc(qSurahName(x.s)) + ' · ' + x.s + ':' + x.a + '</b><p lang="ar" dir="rtl">' + esc(qAr[x.s - 1][x.a - 1]) + '</p></button>').join("");
+  }
+  $("qSurahs").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) { const s = Number(b.dataset.s); openReader(s, resumePoint(s)); } });
+  $("qSearch").addEventListener("input", e => { qFilter = e.target.value; renderQHome(); });
+  $("qContinue").addEventListener("click", () => { if (qs.last) openReader(qs.last.s, qs.last.a); else openReader(1, 1); });
+  $("qMarksBtn").addEventListener("click", openMarks);
+  $("qMarksBack").addEventListener("click", openQuranHome);
+  $("qMarksList").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) openReader(Number(b.dataset.s), Number(b.dataset.a)); });
+  $("qBack").addEventListener("click", () => { trackLast(); qCur = null; openQuranHome(); window.scrollTo(0, 0); });
+  $("qPrev").addEventListener("click", () => { if (qCur > 1) openReader(qCur - 1, 1); });
+  $("qNext").addEventListener("click", () => { if (qCur < 114) openReader(qCur + 1, 1); });
+  $("qUrOn").addEventListener("change", e => { qPrefs.ur = e.target.checked; try { storage.setItem(QPREF, JSON.stringify(qPrefs)); } catch (x) { /* ignore */ } applyQPrefs(); });
+  $("qEnOn").addEventListener("change", e => { qPrefs.en = e.target.checked; try { storage.setItem(QPREF, JSON.stringify(qPrefs)); } catch (x) { /* ignore */ } applyQPrefs(); });
+  $("qAyahs").addEventListener("click", e => {
+    const btn = e.target.closest("[data-act]"), box = e.target.closest(".q-ayah"); if (!btn || !box) return;
+    const a = Number(box.dataset.a), t = nowMs();
+    if (btn.dataset.act === "bm") { const on = SQ.toggleBookmark(qs, qCur, a, t); toast(on ? "Bookmarked " + qCur + ":" + a : "Bookmark removed"); }
+    else { const cur = SQ.readCount(qs, qCounts(), qCur); SQ.setRead(qs, qCur, cur === a ? a - 1 : a, t); qs.last = { s: qCur, a, t }; toast(cur === a ? "Read mark removed" : "Marked as read up to " + qCur + ":" + a); }
+    qChanged(); paintReadMarks();
+  });
+  $("qFinish").addEventListener("click", () => {
+    const c = qCounts()[qCur - 1], full = SQ.readCount(qs, qCounts(), qCur) >= c;
+    SQ.setRead(qs, qCur, full ? 0 : c, nowMs()); qChanged(); paintReadMarks(); toast(full ? "Surah read mark removed" : qSurahName(qCur) + " marked as read");
+  });
+
+  // ---------- ayah of the day ----------
+  let aodNow = null;
+  async function loadAyahOfDay() {
+    try {
+      const list = await fetchJson("ayah-of-day.json"), d = SQ.ayahOfDay(list, ST.nowPlace().key); if (!d) return;
+      aodNow = d;
+      $("aodLabel").textContent = "AYAH OF THE DAY · " + d.n.toUpperCase() + " " + d.r;
+      $("aodAr").textContent = d.ar; $("aodUr").textContent = d.ur; $("aodEn").textContent = d.en; $("aodCard").hidden = false;
+    } catch (e) { $("aodCard").hidden = true; }
+  }
+  onCard($("aodCard"), async () => { if (!aodNow) return; showView("quran"); try { await qLoadMeta(); } catch (e) { /* shown by the reader */ } openReader(aodNow.s, aodNow.a); });
+
   // ---------- start ----------
+  loadAyahOfDay();
   renderTimes(); renderHijri(); renderInsights();
   applyName(); updateNav();
   renderOverview();

@@ -54,6 +54,14 @@
         <p class="times-note">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
       </section>
 
+      <section class="aod-card" id="aodCard" role="button" tabindex="0" aria-label="Open today's ayah in the Quran" hidden>
+        <p class="aod-top"><span id="aodLabel">AYAH OF THE DAY</span><span class="arrow">↗</span></p>
+        <p class="aod-ar" id="aodAr" lang="ar" dir="rtl"></p>
+        <p class="aod-ur" id="aodUr" lang="ur" dir="rtl"></p>
+        <p class="aod-en" id="aodEn"></p>
+      </section>
+
+
       <section class="overview-section">
         <div class="section-heading">
           <div>
@@ -160,6 +168,43 @@
       <p class="tracker-hint" id="trackerHint">Select a date to update its five prayer records.</p>
     </section>
 
+    <!-- QURAN -->
+    <section class="tracker-section" id="quranSection" hidden>
+      <div id="qHome">
+        <div class="section-heading tracker-heading">
+          <div><p class="eyebrow">AL-QURAN</p><h2>Quran</h2></div>
+          <button class="today-btn" id="qMarksBtn">★ Bookmarks</button>
+        </div>
+        <div class="q-progress" id="qProgress">
+          <p class="q-prog-top">YOUR READING</p>
+          <p class="q-prog-num" id="qProgNum">0 of 6,236 ayaat</p>
+          <span class="q-track"><i id="qProgBar"></i></span>
+          <p class="q-prog-sub" id="qProgSub"></p>
+          <button class="q-continue" id="qContinue">Start reading</button>
+        </div>
+        <input class="text-input" id="qSearch" placeholder="Search a surah (name or number)" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div id="qSurahs"></div>
+        <p class="times-note" id="qNote">Arabic: Uthmani (Hafs) text. Tarjuma: Urdu and English by scholars. Data from the open Noble Quran Encyclopedia package, saved inside the app so it also works offline.</p>
+      </div>
+      <div id="qMarks" hidden>
+        <div class="section-heading tracker-heading">
+          <div><p class="eyebrow">AL-QURAN</p><h2>Bookmarks</h2></div>
+          <button class="today-btn" id="qMarksBack">‹ Surahs</button>
+        </div>
+        <div id="qMarksList"></div>
+      </div>
+      <div id="qReader" hidden>
+        <div class="q-bar">
+          <button class="today-btn" id="qBack">‹ Surahs</button>
+          <div class="q-bar-opts"><label><input type="checkbox" id="qUrOn" checked> Urdu</label><label><input type="checkbox" id="qEnOn" checked> English</label></div>
+        </div>
+        <div class="q-head" id="qHead"></div>
+        <div id="qAyahs"></div>
+        <div class="sheet-actions q-end"><button class="secondary-btn" id="qPrev">‹ Previous surah</button><button class="primary-btn" id="qNext">Next surah ›</button></div>
+        <button class="secondary-btn q-finish" id="qFinish">Mark this surah as fully read ✓</button>
+      </div>
+    </section>
+
     <!-- TASBEEH -->
     <section class="tracker-section" id="tasbeehSection" hidden>
       <div class="section-heading tracker-heading">
@@ -186,9 +231,10 @@
       <div id="circlesList"></div>
     </section>
 
-    <nav class="bottom-nav" aria-label="Main navigation">
+    <nav class="bottom-nav five" aria-label="Main navigation">
       <button class="nav-item active" data-tab="overview"><span>⌂</span><small>Overview</small></button>
-      <button class="nav-item" data-tab="habits"><span>☑</span><small>Habits</small></button>
+      <button class="nav-item" data-tab="quran"><span>☪</span><small>Quran</small></button>
+      <button class="nav-item" data-tab="tasbeeh"><span>✦</span><small>Tasbeeh</small></button>
       <button class="nav-item" data-tab="qaza"><span>☾</span><small>Qaza Tracker</small></button>
       <button class="nav-item" data-tab="current"><span>◷</span><small>Current</small></button>
       <button class="nav-item" data-tab="circles" id="circlesNav" hidden><span>☺</span><small>Circles</small></button>
@@ -365,7 +411,7 @@
       <div class="sheet-actions"><button class="secondary-btn" id="tasbihUndo">Undo one</button><button class="primary-btn" id="tasbihReset">Reset</button></div>
       <div class="tas-block" id="tasUrBlock"><p class="eyebrow">اردو ترجمہ</p><p class="tas-ur" id="tasbihUr" lang="ur" dir="rtl"></p></div>
       <div class="tas-block" id="tasEnBlock"><p class="eyebrow">ENGLISH</p><p class="tas-en" id="tasbihEn"></p></div>
-      <div class="tas-block" id="tasCtxBlock"><p class="eyebrow">CONTEXT · فضیلت</p><p class="tas-ur" id="tasbihCtx"></p></div>
+      <div class="tas-block" id="tasCtxBlock"><p class="eyebrow">CONTEXT · فضیلت</p><p class="tas-ur" id="tasbihCtx" lang="ur"></p></div>
       <button class="secondary-btn tas-edit" id="tasEditBtn" hidden>Edit this tasbeeh</button>
     </section>
   </div>
@@ -411,6 +457,7 @@
   <script src="habits.js"></script>
   <script src="prayertimes.js"></script>
   <script src="insights.js"></script>
+  <script src="quran.js"></script>
   <script src="sync.js"></script>
   <script src="config.js"></script>
   <script src="cloud.js"></script>

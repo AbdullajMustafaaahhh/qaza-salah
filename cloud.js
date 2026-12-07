@@ -179,11 +179,13 @@
     const tasbeehIsAdmin = async () => session ? (await rpc("tasbeeh_is_admin")) === true : false;
     const tasbeehSave = item => rpc("tasbeeh_save", { p: item });
     const tasbeehDelete = id => rpc("tasbeeh_delete", { p_id: id });
+    const quranGet = () => rpc("quran_get");
+    const quranSave = p => rpc("quran_save", { p });
 
     load();
     return {
       configured, friendly, signUp, signIn, signOut, refresh, loadProfile, saveProfile, transport,
-      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete,
+      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave,
       isSignedIn: () => !!session, getUser: () => (session ? session.user : null), getProfile: () => (session ? session.profile : null)
     };
   }

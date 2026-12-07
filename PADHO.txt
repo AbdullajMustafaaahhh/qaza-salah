@@ -1,1 +1,3 @@
-Is folder ki saari files GitHub par upload karo. config.js isme nahi hai (tumhari keys wahan pehle se lagi hain, usay chherna nahi).
+Is folder ki SAARI files GitHub par upload karo (config.js nahi hai kyunke tumhari keys pehle se wahan hain).
+Nayi files: quran.js, quran-meta.json, quran-ar.json, quran-ur.json, quran-en.json, ayah-of-day.json.
+Phir Supabase mein SUPABASE_MEIN_PASTE_KARO/schema.sql chalao. Poore steps README.txt mein.
