@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f6f7f8">
+  <meta name="theme-color" content="#f6f1e6">
   <meta name="color-scheme" content="light">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -158,6 +158,18 @@
         </div>
       </div>
       <p class="tracker-hint" id="trackerHint">Select a date to update its five prayer records.</p>
+    </section>
+
+    <!-- TASBEEH -->
+    <section class="tracker-section" id="tasbeehSection" hidden>
+      <div class="section-heading tracker-heading">
+        <div><p class="eyebrow">DHIKR</p><h2>Tasbeeh</h2></div>
+        <button class="today-btn" id="tasBack">‹ Overview</button>
+      </div>
+      <p class="settings-info" id="tasNote">The same tasbeeh list for everybody. Tap one to read it and count.</p>
+      <div class="chips" id="tasFilters"></div>
+      <button class="primary-btn tas-add" id="tasAddBtn" hidden>+ Add tasbeeh</button>
+      <div id="tasList"></div>
     </section>
 
     <!-- CIRCLES -->
@@ -339,19 +351,46 @@
     </section>
   </div>
 
-  <!-- Tasbih -->
+  <!-- Tasbeeh reader + counter -->
   <div class="modal-backdrop" id="tasbihModal" hidden>
     <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="tasbihTitle">
       <div class="sheet-handle"></div>
       <div class="sheet-head">
-        <div><p class="eyebrow">TASBIH</p><h2 id="tasbihTitle">Tasbih counter</h2></div>
+        <div><p class="eyebrow" id="tasbihSlot">TASBEEH</p><h2 id="tasbihTitle">Tasbeeh</h2></div>
         <button class="close-btn" id="tasbihClose" aria-label="Close">×</button>
       </div>
-      <div class="seg tasbih-seg" id="tasbihPick"></div>
-      <p class="tasbih-ar" id="tasbihAr" lang="ar" dir="rtl"></p>
+      <p class="tas-ar" id="tasbihAr" lang="ar" dir="rtl"></p>
       <button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button>
-      <p class="settings-info" id="tasbihInfo"></p>
+      <p class="settings-info tas-center" id="tasbihInfo"></p>
       <div class="sheet-actions"><button class="secondary-btn" id="tasbihUndo">Undo one</button><button class="primary-btn" id="tasbihReset">Reset</button></div>
+      <div class="tas-block" id="tasUrBlock"><p class="eyebrow">اردو ترجمہ</p><p class="tas-ur" id="tasbihUr" lang="ur" dir="rtl"></p></div>
+      <div class="tas-block" id="tasEnBlock"><p class="eyebrow">ENGLISH</p><p class="tas-en" id="tasbihEn"></p></div>
+      <div class="tas-block" id="tasCtxBlock"><p class="eyebrow">CONTEXT · فضیلت</p><p class="tas-ur" id="tasbihCtx"></p></div>
+      <button class="secondary-btn tas-edit" id="tasEditBtn" hidden>Edit this tasbeeh</button>
+    </section>
+  </div>
+
+  <!-- Tasbeeh add / edit (admin only) -->
+  <div class="modal-backdrop" id="tasEditModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="tasEditTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div><p class="eyebrow">ADMIN</p><h2 id="tasEditTitle">Add tasbeeh</h2></div>
+        <button class="close-btn" id="tasEditClose" aria-label="Close">×</button>
+      </div>
+      <input class="text-input" id="tasTitle" maxlength="80" placeholder="Short title (e.g. Durood on Friday)" autocomplete="off">
+      <textarea class="text-input tas-area" id="tasAr" rows="3" dir="rtl" lang="ar" placeholder="Tasbeeh (متن)"></textarea>
+      <textarea class="text-input tas-area" id="tasUr" rows="3" dir="rtl" lang="ur" placeholder="اردو ترجمہ"></textarea>
+      <textarea class="text-input tas-area" id="tasEn" rows="3" placeholder="English translation"></textarea>
+      <textarea class="text-input tas-area" id="tasCtx" rows="4" dir="auto" placeholder="Context / fazilat (kab aur kyun parhni hai)"></textarea>
+      <label class="tas-label">Kab parhni hai
+        <select class="text-input" id="tasSlot"></select></label>
+      <label class="tas-label" id="tasDayWrap" hidden>Kaun sa din
+        <select class="text-input" id="tasDay"></select></label>
+      <label class="tas-label">Kitni baar (count)
+        <input class="text-input" id="tasTarget" type="number" min="1" max="100000" value="33" inputmode="numeric"></label>
+      <p class="form-error" id="tasError" role="alert" hidden></p>
+      <div class="sheet-actions"><button class="secondary-btn" id="tasDelete" hidden>Delete</button><button class="primary-btn" id="tasSave">Save</button></div>
     </section>
   </div>
 

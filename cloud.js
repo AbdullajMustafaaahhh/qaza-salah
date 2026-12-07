@@ -169,11 +169,21 @@
     const leaveCircle = id => rpc("leave_circle", { p_id: id });
     const myCircles = () => rpc("my_circles");
     const circleStatus = day => rpc("circle_status", { p_day: day });
+    // Tasbeeh library: the same list for everybody (readable even when signed out); only the admin can change it.
+    async function tasbeehList() {
+      if (session) return rpc("tasbeeh_list");
+      const r = await raw("/rest/v1/rpc/tasbeeh_list", { method: "POST", body: {} });
+      if (!r.ok) throw fail(errText(r));
+      return r.json;
+    }
+    const tasbeehIsAdmin = async () => session ? (await rpc("tasbeeh_is_admin")) === true : false;
+    const tasbeehSave = item => rpc("tasbeeh_save", { p: item });
+    const tasbeehDelete = id => rpc("tasbeeh_delete", { p_id: id });
 
     load();
     return {
       configured, friendly, signUp, signIn, signOut, refresh, loadProfile, saveProfile, transport,
-      createCircle, joinCircle, leaveCircle, myCircles, circleStatus,
+      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete,
       isSignedIn: () => !!session, getUser: () => (session ? session.user : null), getProfile: () => (session ? session.profile : null)
     };
   }

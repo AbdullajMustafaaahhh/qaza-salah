@@ -190,6 +190,8 @@
     $("habitsSection").hidden = next !== "habits";
     $("trackerSection").hidden = next !== "qaza" && next !== "current";
     $("circlesSection").hidden = next !== "circles";
+    $("tasbeehSection").hidden = next !== "tasbeeh";
+    if (next === "tasbeeh") { renderTasbeeh(); refreshLib(); }
     if (next === "circles") renderCircles(false);
     if (next === "qaza") {
       cal.qaza = qazaStartMonth();                 // month of the last completed Qaza prayer
@@ -661,6 +663,7 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (!$("confirmModal").hidden) closeConfirm(false);
+    else if (!$("tasEditModal").hidden) $("tasEditModal").hidden = true;
     else if (!$("tasbihModal").hidden) closeTasbih();
     else if (!$("qiblaModal").hidden) closeQibla();
     else if (!$("circleModal").hidden) $("circleModal").hidden = true;
@@ -759,46 +762,131 @@
   $("hijriMinus").addEventListener("click", () => nudgeHijri(-1));
   $("hijriPlus").addEventListener("click", () => nudgeHijri(1));
 
-  // ---------- tasbih ----------
-  const TKEY = "qaza-salah-tasbih-v1";
-  const DHIKR = [
-    { id: "sub", name: "SubhanAllah", ar: "سُبْحَانَ ٱللَّٰهِ", target: 33 },
-    { id: "alh", name: "Alhamdulillah", ar: "ٱلْحَمْدُ لِلَّٰهِ", target: 33 },
-    { id: "akb", name: "Allahu Akbar", ar: "ٱللَّٰهُ أَكْبَرُ", target: 34 },
-    { id: "ist", name: "Astaghfirullah", ar: "أَسْتَغْفِرُ ٱللَّٰهَ", target: 100 },
-    { id: "lai", name: "La ilaha illallah", ar: "لَا إِلَٰهَ إِلَّا ٱللَّٰهُ", target: 100 },
-    { id: "dur", name: "Durood", ar: "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ", target: 100 }
+  // ---------- tasbeeh library ----------
+  const TLIB_KEY = "qaza-salah-tasbeeh-lib-v1", TCNT_KEY = "qaza-salah-tasbeeh-counts-v1";
+  const SLOTS = { daily: "Daily", morning: "Morning", evening: "Evening", after_fajr: "After Fajr", after_zuhr: "After Zuhr", after_asr: "After Asr", after_maghrib: "After Maghrib", after_isha: "After Isha", after_prayer: "After every prayer", bedtime: "Before sleeping", weekday: "Special day" };
+  const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const B = n => "00000000-0000-4000-8000-00000000000" + n;
+  const BUILTIN = [   // shown until the online list arrives (same as the first 5 in the database)
+    { id: B(1), title: "SubhanAllah wa bihamdihi", ar: "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ", ur: "اللہ پاک ہے اور اسی کی تعریف ہے۔", en: "Glory be to Allah, and praise is His.", ctx: "حدیث: جس نے دن میں سو مرتبہ \"سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ\" کہا، اس کے گناہ معاف کر دیے جاتے ہیں، چاہے سمندر کی جھاگ کے برابر ہوں۔ (بخاری، مسلم)", slot: "daily", weekday: null, target: 100 },
+    { id: B(2), title: "SubhanAllahi wa bihamdihi, SubhanAllahil Azeem", ar: "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ، سُبْحَانَ اللّٰهِ الْعَظِيمِ", ur: "اللہ پاک ہے اور اسی کی تعریف ہے، عظمت والا اللہ پاک ہے۔", en: "Glory be to Allah and praise is His; glory be to Allah, the Most Great.", ctx: "حدیث: دو کلمے ہیں جو زبان پر ہلکے، میزان میں بھاری اور رحمٰن کو بہت پیارے ہیں۔ (بخاری، مسلم)", slot: "daily", weekday: null, target: 100 },
+    { id: B(3), title: "La hawla wa la quwwata illa billah", ar: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ", ur: "گناہ سے بچنے کی طاقت اور نیکی کرنے کی قوت صرف اللہ کی توفیق سے ہے۔", en: "There is no power and no strength except with Allah.", ctx: "حدیث: یہ کلمہ جنت کے خزانوں میں سے ایک خزانہ ہے۔ (بخاری، مسلم)", slot: "daily", weekday: null, target: 100 },
+    { id: B(4), title: "Astaghfirullah", ar: "أَسْتَغْفِرُ اللّٰهَ", ur: "میں اللہ سے بخشش مانگتا ہوں۔", en: "I seek forgiveness from Allah.", ctx: "حدیث: نبی ﷺ جب نماز سے سلام پھیرتے تو تین مرتبہ \"أَسْتَغْفِرُ اللّٰهَ\" پڑھتے۔ (مسلم)", slot: "after_prayer", weekday: null, target: 3 },
+    { id: B(5), title: "Durood on Friday", ar: "اللّٰهُمَّ صَلِّ عَلٰى مُحَمَّدٍ وَعَلٰى آلِ مُحَمَّدٍ", ur: "اے اللہ! محمد ﷺ اور آلِ محمد پر رحمت نازل فرما۔", en: "O Allah, send blessings upon Muhammad and upon the family of Muhammad.", ctx: "حدیث: جمعہ کے دن مجھ پر کثرت سے درود بھیجا کرو۔ (ابو داؤد، ابن ماجہ)", slot: "weekday", weekday: 5, target: 100 }
   ];
-  let tas = { sel: "sub", counts: {}, total: {} };
-  try { const r = JSON.parse(storage.getItem(TKEY) || "null"); if (r && typeof r === "object") { tas.sel = DHIKR.some(d => d.id === r.sel) ? r.sel : "sub"; ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") DHIKR.forEach(d => { const v = Number(r[k][d.id]); if (Number.isFinite(v) && v >= 0) tas[k][d.id] = Math.floor(v); }); }); } } catch (e) { /* start fresh */ }
-  const tasSave = () => { try { storage.setItem(TKEY, JSON.stringify(tas)); } catch (e) { /* ignore */ } };
-  const tasCur = () => DHIKR.find(d => d.id === tas.sel) || DHIKR[0];
+  const str = (v, n) => String(v === undefined || v === null ? "" : v).slice(0, n);
+  function cleanTas(x) {
+    if (!x || typeof x !== "object" || !x.id || !String(x.title || "").trim()) return null;
+    const slot = Object.prototype.hasOwnProperty.call(SLOTS, x.slot) ? x.slot : "daily";
+    const wd = Number(x.weekday), tg = Math.floor(Number(x.target));
+    return { id: str(x.id, 60), title: str(x.title, 80), ar: str(x.ar, 3000), ur: str(x.ur, 3000), en: str(x.en, 3000), ctx: str(x.ctx, 3000), slot,
+      weekday: slot === "weekday" && wd >= 0 && wd <= 6 && x.weekday !== null ? Math.floor(wd) : null, target: tg >= 1 && tg <= 100000 ? tg : 33 };
+  }
+  let tlib = BUILTIN.map(cleanTas), tAdmin = false, tFilter = "today", tOpen = null, tEditing = null;
+  try { const r = JSON.parse(storage.getItem(TLIB_KEY) || "null"); if (Array.isArray(r)) tlib = r.map(cleanTas).filter(Boolean); } catch (e) { /* use the built-in list */ }
+  let tcnt = { counts: {}, total: {} };
+  try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && typeof r === "object") ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(id => { const v = Math.floor(Number(r[k][id])); if (Number.isFinite(v) && v >= 0) tcnt[k][id] = v; }); }); } catch (e) { /* start fresh */ }
+  const tasSave = () => { try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
+  const tasById = id => tlib.find(t => t.id === id) || null;
+  const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
+  const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
+  const FILTERS = [["today", "Today"], ["all", "All"], ["daily", "Daily"], ["prayer", "After prayer"], ["day", "Special day"]];
+  function tasVisible(t) {
+    if (tFilter === "today") return t.slot !== "weekday" || t.weekday === todayWd();
+    if (tFilter === "daily") return ["daily", "morning", "evening", "bedtime"].indexOf(t.slot) >= 0;
+    if (tFilter === "prayer") return t.slot.indexOf("after_") === 0;
+    if (tFilter === "day") return t.slot === "weekday";
+    return true;
+  }
+  function renderTasbeeh() {
+    $("tasFilters").innerHTML = FILTERS.map(f => '<button class="chip' + (f[0] === tFilter ? " active" : "") + '" data-f="' + f[0] + '">' + f[1] + '</button>').join("");
+    $("tasAddBtn").hidden = !tAdmin;
+    const wd = todayWd();
+    const items = tlib.filter(tasVisible).sort((a, b) => (b.slot === "weekday" && b.weekday === wd) - (a.slot === "weekday" && a.weekday === wd));
+    $("tasList").innerHTML = items.length ? items.map(t => {
+      const c = tcnt.counts[t.id] || 0, isToday = t.slot === "weekday" && t.weekday === wd;
+      return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span>' +
+        '<p class="tas-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</p><p class="tas-tr">' + esc(t.title) + '</p>' + (t.en ? '<p class="tas-en">' + esc(t.en) + '</p>' : '') +
+        (t.ctx ? '<p class="tas-src" dir="auto">' + esc(t.ctx) + '</p>' : '') + '</button>';
+    }).join("") : '<p class="circles-empty">Nothing here yet.</p>';
+  }
+  async function refreshLib() {
+    if (!cloudOn) return;
+    try {
+      const list = await cloud.tasbeehList();
+      if (Array.isArray(list)) { tlib = list.map(cleanTas).filter(Boolean); try { storage.setItem(TLIB_KEY, JSON.stringify(tlib)); } catch (e) { /* ignore */ } }
+    } catch (e) { /* offline: keep the saved copy */ }
+    try { tAdmin = await cloud.tasbeehIsAdmin(); } catch (e) { tAdmin = false; }
+    renderTasbeeh();
+    if (!$("tasbihModal").hidden) renderTasbih();
+  }
   function renderTasbih() {
-    const d = tasCur(), c = tas.counts[d.id] || 0, rounds = Math.floor(c / d.target);
-    $("tasbihPick").innerHTML = DHIKR.map(x => '<button class="seg-btn' + (x.id === d.id ? " active" : "") + '" data-d="' + x.id + '">' + x.name + '</button>').join("");
-    $("tasbihAr").textContent = d.ar;
-    $("tasbihCount").textContent = c % d.target === 0 && c > 0 ? d.target : c % d.target;
-    $("tasbihTarget").textContent = "of " + d.target;
-    $("tasbihInfo").textContent = "Rounds completed: " + rounds + " · Total counted on this phone: " + fmtN(tas.total[d.id] || 0);
+    const t = tasById(tOpen); if (!t) { $("tasbihModal").hidden = true; return; }
+    const c = tcnt.counts[t.id] || 0, shown = c > 0 && c % t.target === 0 ? t.target : c % t.target;
+    $("tasbihSlot").textContent = slotLabel(t).toUpperCase();
+    $("tasbihTitle").textContent = t.title;
+    $("tasbihAr").textContent = t.ar;
+    $("tasbihCount").textContent = shown; $("tasbihTarget").textContent = "of " + t.target;
+    $("tasbihInfo").textContent = "Rounds completed: " + Math.floor(c / t.target) + " · Total counted: " + fmtN(tcnt.total[t.id] || 0);
+    [["tasbihUr", "tasUrBlock", t.ur], ["tasbihEn", "tasEnBlock", t.en], ["tasbihCtx", "tasCtxBlock", t.ctx]].forEach(x => { $(x[0]).textContent = x[2]; $(x[1]).hidden = !x[2]; });
+    $("tasbihCtx").dir = /[؀-ۿ]/.test(t.ctx) ? "rtl" : "ltr";
+    $("tasEditBtn").hidden = !tAdmin;
   }
   function tasTap() {
-    const d = tasCur(); tas.counts[d.id] = (tas.counts[d.id] || 0) + 1; tas.total[d.id] = (tas.total[d.id] || 0) + 1; tasSave();
-    if (tas.counts[d.id] % d.target === 0) { toast(d.name + ": round of " + d.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
+    const t = tasById(tOpen); if (!t) return;
+    tcnt.counts[t.id] = (tcnt.counts[t.id] || 0) + 1; tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasSave();
+    if (tcnt.counts[t.id] % t.target === 0) { toast("Round of " + t.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
     else { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ } }
     renderTasbih();
   }
-  function openTasbih() { renderTasbih(); $("tasbihModal").hidden = false; }
-  function closeTasbih() { $("tasbihModal").hidden = true; }
-  onCard($("tasbihCard"), openTasbih);
+  function openTasbih(id) { tOpen = id; renderTasbih(); $("tasbihModal").hidden = false; }
+  function closeTasbih() { $("tasbihModal").hidden = true; tOpen = null; renderTasbeeh(); }
+  // admin: add / edit
+  function fillSelects() {
+    $("tasSlot").innerHTML = Object.keys(SLOTS).map(k => '<option value="' + k + '">' + SLOTS[k] + '</option>').join("");
+    $("tasDay").innerHTML = WEEKDAYS.map((d, i) => '<option value="' + i + '">' + d + '</option>').join("");
+  }
+  function openTasEdit(t) {
+    tEditing = t ? t.id : null; fillSelects();
+    $("tasEditTitle").textContent = t ? "Edit tasbeeh" : "Add tasbeeh";
+    $("tasTitle").value = t ? t.title : ""; $("tasAr").value = t ? t.ar : ""; $("tasUr").value = t ? t.ur : ""; $("tasEn").value = t ? t.en : ""; $("tasCtx").value = t ? t.ctx : "";
+    $("tasSlot").value = t ? t.slot : "daily"; $("tasDay").value = String(t && t.weekday !== null ? t.weekday : 5); $("tasTarget").value = t ? t.target : 33;
+    $("tasDayWrap").hidden = $("tasSlot").value !== "weekday"; $("tasDelete").hidden = !t; $("tasError").hidden = true; $("tasEditModal").hidden = false;
+  }
+  async function saveTas() {
+    const item = { id: tEditing, title: $("tasTitle").value.trim(), ar: $("tasAr").value.trim(), ur: $("tasUr").value.trim(), en: $("tasEn").value.trim(), ctx: $("tasCtx").value.trim(),
+      slot: $("tasSlot").value, weekday: $("tasSlot").value === "weekday" ? Number($("tasDay").value) : null, target: Math.floor(Number($("tasTarget").value)) };
+    const fail = m => { $("tasError").textContent = m; $("tasError").hidden = false; };
+    if (!item.title) return fail("Please type a short title.");
+    if (!(item.target >= 1 && item.target <= 100000)) return fail("Count must be between 1 and 100000.");
+    $("tasSave").disabled = true;
+    try { await cloud.tasbeehSave(item); $("tasEditModal").hidden = true; toast("Saved for everybody."); await refreshLib(); }
+    catch (e) { fail(e.kind ? e.message : "Could not reach the server. Check your internet and try again."); }
+    $("tasSave").disabled = false;
+  }
+  onCard($("tasbihCard"), () => showView("tasbeeh"));
+  $("tasBack").addEventListener("click", () => showView("overview"));
+  $("tasFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { tFilter = b.dataset.f; renderTasbeeh(); } });
+  $("tasList").addEventListener("click", e => { const b = e.target.closest("[data-id]"); if (b) openTasbih(b.dataset.id); });
+  $("tasAddBtn").addEventListener("click", () => openTasEdit(null));
+  $("tasEditBtn").addEventListener("click", () => { const t = tasById(tOpen); if (t) openTasEdit(t); });
+  $("tasSlot").addEventListener("change", () => { $("tasDayWrap").hidden = $("tasSlot").value !== "weekday"; });
+  $("tasEditClose").addEventListener("click", () => { $("tasEditModal").hidden = true; });
+  $("tasSave").addEventListener("click", saveTas);
+  $("tasDelete").addEventListener("click", async () => {
+    const t = tasById(tEditing); if (!t) return;
+    const ok = await confirmDialog({ title: "Delete this tasbeeh?", message: "\"" + t.title + "\" will be removed for everybody.", ok: "Delete" }); if (!ok) return;
+    try { await cloud.tasbeehDelete(t.id); $("tasEditModal").hidden = true; $("tasbihModal").hidden = true; tOpen = null; toast("Deleted."); await refreshLib(); }
+    catch (e) { toast(e.kind ? e.message : "Could not reach the server."); }
+  });
   $("tasbihClose").addEventListener("click", closeTasbih);
   $("tasbihModal").addEventListener("click", e => { if (e.target === $("tasbihModal")) closeTasbih(); });
   $("tasbihTap").addEventListener("click", tasTap);
-  $("tasbihPick").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (b) { tas.sel = b.dataset.d; tasSave(); renderTasbih(); } });
-  $("tasbihUndo").addEventListener("click", () => { const d = tasCur(); if ((tas.counts[d.id] || 0) > 0) { tas.counts[d.id]--; tas.total[d.id] = Math.max(0, (tas.total[d.id] || 0) - 1); tasSave(); renderTasbih(); } });
+  $("tasbihUndo").addEventListener("click", () => { const t = tasById(tOpen); if (t && (tcnt.counts[t.id] || 0) > 0) { tcnt.counts[t.id]--; tcnt.total[t.id] = Math.max(0, (tcnt.total[t.id] || 0) - 1); tasSave(); renderTasbih(); } });
   $("tasbihReset").addEventListener("click", async () => {
-    const d = tasCur(); if (!(tas.counts[d.id] > 0)) return;
-    const ok = await confirmDialog({ title: "Start this count again?", message: d.name + " will go back to 0. The total on this phone is kept.", ok: "Reset" });
-    if (ok) { tas.counts[d.id] = 0; tasSave(); renderTasbih(); }
+    const t = tasById(tOpen); if (!t || !(tcnt.counts[t.id] > 0)) return;
+    const ok = await confirmDialog({ title: "Start this count again?", message: "The count goes back to 0. The total on this phone is kept.", ok: "Reset" });
+    if (ok) { tcnt.counts[t.id] = 0; tasSave(); renderTasbih(); }
   });
 
   // ---------- start ----------
