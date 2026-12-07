@@ -126,6 +126,7 @@
           // An OLD Code.gs does not know habits: it answers without a "habits" part. Then habits must stay "waiting", never "sent".
           const habitsOk = !habits || (r.records && typeof r.records.habits === "object" && r.records.habits !== null);
           if (habits && habitsOk) habits.clearDirty(changes.habits);
+          if (r.reset) { store.markAllDirty(); if (habits) habits.markAllDirty(); again = true; }   // the server was rebuilt: send it everything again
           let applied = store.applyRemote(r.records);      // may mark a combined result as "still to send"
           if (applied.ok && habits && habitsOk) {
             const h = habits.applyRemote(r.records.habits);
