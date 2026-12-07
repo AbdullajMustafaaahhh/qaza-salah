@@ -295,7 +295,8 @@
     if (box) {
       const last = st.lastSync ? " Last synced: " + new Date(st.lastSync).toLocaleString("en-GB") + "." : "";
       const wait = syncer && syncer.pending() ? " " + syncer.pending() + " change(s) waiting to be sent." : "";
-      box.textContent = (st.state === "error" || st.state === "offline" ? st.message : STATE_TEXT[st.state] || "") + "." + last + wait;
+      const problem = st.lastError && st.state !== "synced" ? " Last problem (" + new Date(st.lastError.at).toLocaleTimeString("en-GB") + "): " + st.lastError.message : "";
+      box.textContent = (st.state === "error" || st.state === "offline" ? st.message : STATE_TEXT[st.state] || "") + "." + last + wait + (st.state === "error" || st.state === "offline" ? "" : problem);
     }
   }
   const syncSoon = () => { if (syncer.isConnected()) syncer.schedule(); };
@@ -458,8 +459,9 @@
     renderSettings();
   });
   $("syncNowBtn").addEventListener("click", async () => {
-    const r = await syncer.syncNow();
-    toast(r.ok ? "Synced with Google Drive." : r.error); renderSettings();
+    const r = await syncer.syncNow(true);          // true = start fresh even if an old attempt looks stuck
+    if (!r.superseded) toast(r.ok ? "Synced with Google Drive." : r.error);
+    renderSettings();
   });
   $("syncCodeBtn").addEventListener("click", async () => {
     const box = $("syncCodeBox"); box.value = syncer.makeCode(); box.hidden = false; box.focus(); box.select();
@@ -495,7 +497,7 @@
   }
   function syncIfStale() {
     const st = syncer.getStatus();
-    if (syncer.isConnected() && !syncer.isRunning() && Date.now() - (st.lastSync || 0) > 15000) syncer.syncNow();
+    if (syncer.isConnected() && !syncer.isRunning() && (Date.now() - (st.lastSync || 0) > 15000 || syncer.pending() > 0)) syncer.syncNow();
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkNewDay(); syncIfStale(); } });
   window.addEventListener("online", () => { if (syncer.isConnected()) syncer.syncNow(); });

@@ -44,13 +44,17 @@
     const setTimer = opts.setTimer || setTimeout, clearTimer = opts.clearTimer || clearTimeout;
     const debounceMs = opts.debounceMs === undefined ? 2000 : opts.debounceMs;
     const timeoutMs = opts.timeoutMs || 30000;
+    const staleMs = opts.staleMs || (timeoutMs + 15000);   // a run older than this is treated as lost (e.g. the phone slept in the middle)
 
-    let cfg = null, running = false, again = false, timer = null;
+    let cfg = null, running = false, again = false, timer = null, runId = 0, runStarted = 0;
+    let lastError = null;                                   // { message, at } - kept so you can see what went wrong
     let status = { state: "off", message: "Not connected", lastSync: 0 };
 
     function setStatus(state, message) {
-      status = { state, message: message || "", lastSync: cfg ? cfg.lastSync || 0 : 0 };
-      onStatus(status);
+      if (state === "error" || state === "offline") lastError = { message: message || "", at: nowMs() };
+      if (state === "synced") lastError = null;
+      status = { state, message: message || "", lastSync: cfg ? cfg.lastSync || 0 : 0, since: runStarted, lastError };
+      try { onStatus(status); } catch (e) { /* a screen problem must never stop the sync */ }
     }
     function loadCfg() {
       try {
@@ -62,16 +66,22 @@
     function saveCfg() { try { storage.setItem(CONFIG_KEY, JSON.stringify(cfg)); return true; } catch (e) { return false; } }
 
     async function post(body) {
-      let ctl = null, to = null;
+      let ctl = null, to = null, hard = null;
       if (typeof AbortController !== "undefined") { ctl = new AbortController(); to = setTimeout(() => ctl.abort(), timeoutMs); }
+      // second, independent timer: gives up even if the phone never answers or never cancels the request
+      const gaveUp = new Promise((_, reject) => { hard = setTimeout(() => reject(new TypeError("The request took too long (no answer from Google).")), timeoutMs + 1000); });
       try {
         // Plain text body: avoids the browser "preflight" check that Google Apps Script does not support.
-        const res = await fetchFn(cfg.url, { method: "POST", body: JSON.stringify(Object.assign({ token: cfg.secret }, body)), redirect: "follow", signal: ctl ? ctl.signal : undefined });
-        const text = await res.text();
-        let json;
-        try { json = JSON.parse(text); } catch (e) { throw Object.assign(new Error("The server did not answer correctly. Check the link and that the deployment access is 'Anyone'."), { kind: "server" }); }
-        return json;
-      } finally { if (to) clearTimeout(to); }
+        const work = (async () => {
+          const res = await fetchFn(cfg.url, { method: "POST", body: JSON.stringify(Object.assign({ token: cfg.secret }, body)), redirect: "follow", signal: ctl ? ctl.signal : undefined });
+          const text = await res.text();
+          let json;
+          try { json = JSON.parse(text); } catch (e) { throw Object.assign(new Error("The server did not answer correctly. Check the link and that the deployment access is 'Anyone'."), { kind: "server" }); }
+          return json;
+        })();
+        work.catch(() => {});                                // a late failure of an abandoned request is ignored
+        return await Promise.race([work, gaveUp]);
+      } finally { if (to) clearTimeout(to); if (hard) clearTimeout(hard); }
     }
     const isNetworkError = e => !e.kind;
 
@@ -95,16 +105,18 @@
       return res.ok ? { ok: true } : res;
     }
 
-    async function syncNow() {
+    async function syncNow(force) {
       if (!cfg) return { ok: false, error: "Not connected" };
-      if (running) { again = true; return { ok: true, queued: true }; }
-      running = true; clearTimer(timer); timer = null;
+      if (running && !force && nowMs() - runStarted < staleMs) { again = true; return { ok: true, queued: true }; }
+      const myRun = ++runId;                               // any older run that is still waiting is now ignored
+      running = true; runStarted = nowMs(); clearTimer(timer); timer = null;
       setStatus("syncing", "Syncing...");
       let result = { ok: true };
       try {
         const changes = store.getChanges();
         if (habits) changes.habits = habits.getChanges();
         const r = await post({ action: "sync", since: cfg.rev, changes });
+        if (myRun !== runId) return { ok: false, error: "Replaced by a newer sync", superseded: true };
         if (!r.ok) {
           result = { ok: false, error: r.error === "unauthorized" ? "Wrong secret code." : "Server error: " + r.error };
           setStatus("error", result.error);
@@ -120,15 +132,17 @@
           else {
             if (pendingCount() > 0) again = true;          // edits made during the request, or a combined result
             cfg.rev = r.rev; cfg.lastSync = nowMs(); saveCfg();
-            if (applied.changed) onDataChanged(applied.changed);
             setStatus("synced", "Synced");
+            if (applied.changed) { try { onDataChanged(applied.changed); } catch (e) { /* screen refresh problem: data is already saved */ } }
           }
         }
       } catch (e) {
+        if (myRun !== runId) return { ok: false, error: "Replaced by a newer sync", superseded: true };
         result = { ok: false, error: e.message };
-        setStatus(isNetworkError(e) ? "offline" : "error", isNetworkError(e) ? "Offline. Will sync when the internet is back." : e.message);
+        setStatus(isNetworkError(e) ? "offline" : "error", isNetworkError(e) ? "Offline or no answer. Will try again. (" + e.message + ")" : e.message);
+      } finally {
+        if (myRun === runId) running = false;              // ALWAYS release, whatever happened above
       }
-      running = false;
       if (again) { again = false; if (result.ok) schedule(0); }
       return result;
     }
@@ -149,7 +163,7 @@
     loadCfg();
     return {
       connect, syncNow, schedule, disconnect, makeCode,
-      isConnected: () => !!cfg, getStatus: () => status, isRunning: () => running,
+      isConnected: () => !!cfg, getStatus: () => status, isRunning: () => running && nowMs() - runStarted < staleMs,
       pending: () => pendingCount()
     };
   }
