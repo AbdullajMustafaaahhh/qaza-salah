@@ -47,6 +47,9 @@
     const timeoutMs = opts.timeoutMs || 30000;
     const staleMs = opts.staleMs || (timeoutMs + 15000);   // a run older than this is treated as lost (e.g. the phone slept in the middle)
 
+    const transport = opts.transport || null;               // set = online account (Supabase) instead of Google Drive
+    const cfgKey = opts.configKey || CONFIG_KEY;
+    let paused = false;
     let cfg = null, running = false, again = false, timer = null, runId = 0, runStarted = 0;
     let lastError = null;                                   // { message, at } - kept so you can see what went wrong
     let status = { state: "off", message: "Not connected", lastSync: 0 };
@@ -59,12 +62,12 @@
     }
     function loadCfg() {
       try {
-        const o = JSON.parse(storage.getItem(CONFIG_KEY));
+        const o = JSON.parse(storage.getItem(cfgKey));
         if (o && typeof o.url === "string" && typeof o.secret === "string") cfg = { url: o.url, secret: o.secret, rev: Number(o.rev) || 0, lastSync: Number(o.lastSync) || 0 };
       } catch (e) { cfg = null; }
       setStatus(cfg ? "idle" : "off", cfg ? "Connected" : "Not connected");
     }
-    function saveCfg() { try { storage.setItem(CONFIG_KEY, JSON.stringify(cfg)); return true; } catch (e) { return false; } }
+    function saveCfg() { try { storage.setItem(cfgKey, JSON.stringify(cfg)); return true; } catch (e) { return false; } }
 
     async function post(body) {
       let ctl = null, to = null, hard = null;
@@ -73,7 +76,7 @@
       const gaveUp = new Promise((_, reject) => { hard = setTimeout(() => reject(new TypeError("The request took too long (no answer from Google).")), timeoutMs + 1000); });
       try {
         // Plain text body: avoids the browser "preflight" check that Google Apps Script does not support.
-        const work = (async () => {
+        const work = transport ? transport(body) : (async () => {
           const res = await fetchFn(cfg.url, { method: "POST", body: JSON.stringify(Object.assign({ token: cfg.secret }, body)), redirect: "follow", signal: ctl ? ctl.signal : undefined });
           const text = await res.text();
           let json;
@@ -85,6 +88,18 @@
       } finally { if (to) clearTimeout(to); if (hard) clearTimeout(hard); }
     }
     const isNetworkError = e => !e.kind;
+
+    // Online account: no link/secret. Everything on this phone is sent once, then it syncs by itself.
+    async function connectAccount() {
+      if (!transport) return { ok: false, error: "No online account in this build." };
+      const prev = cfg;
+      cfg = { url: "account", secret: "", rev: 0, lastSync: 0 };
+      store.makeSnapshot("before connecting the online account");
+      store.markAllDirty();
+      if (habits) habits.markAllDirty();
+      if (!saveCfg()) { cfg = prev; return { ok: false, error: "Could not save on this device." }; }
+      return syncNow(true);
+    }
 
     async function connect(linkOrCode, secret) {
       const p = parseConnection(linkOrCode, secret);
@@ -108,6 +123,7 @@
 
     async function syncNow(force) {
       if (!cfg) return { ok: false, error: "Not connected" };
+      if (paused) return { ok: false, error: "Paused (another sync is in use)", paused: true };
       if (running && !force && nowMs() - runStarted < staleMs) { again = true; return { ok: true, queued: true }; }
       const myRun = ++runId;                               // any older run that is still waiting is now ignored
       running = true; runStarted = nowMs(); clearTimer(timer); timer = null;
@@ -144,7 +160,7 @@
       } catch (e) {
         if (myRun !== runId) return { ok: false, error: "Replaced by a newer sync", superseded: true };
         result = { ok: false, error: e.message };
-        setStatus(isNetworkError(e) ? "offline" : "error", isNetworkError(e) ? "No answer from Google (" + e.message + "). It will try again. Settings > Check connection shows the cause." : e.message);
+        setStatus(isNetworkError(e) ? "offline" : "error", isNetworkError(e) ? "No answer from " + (transport ? "the server" : "Google") + " (" + e.message + "). It will try again. Settings > Check connection shows the cause." : e.message);
       } finally {
         if (myRun === runId) running = false;              // ALWAYS release, whatever happened above
       }
@@ -157,7 +173,17 @@
     async function diagnose() {
       const steps = [];
       const add = (ok, title, detail) => steps.push({ ok, title, detail });
-      if (!cfg) { add(false, "Connection", "This phone is not connected to Google Drive yet."); return { ok: false, steps }; }
+      if (!cfg) { add(false, "Connection", "This phone is not connected yet."); return { ok: false, steps }; }
+      if (transport) {                                    // online account
+        try { await post({ action: "ping" }); add(true, "1. Signed in", "OK, you are signed in."); }
+        catch (e) { add(false, "1. Signed in", e.message + " Open Settings and sign in again."); return { ok: false, steps }; }
+        try {
+          const r = await post({ action: "sync", since: 2147483647, changes: {} });
+          if (r.ok) add(true, "2. Online database", "OK, the online database answered and your records can be saved.");
+          else { add(false, "2. Online database", "Server error: " + r.error); return { ok: false, steps }; }
+        } catch (e) { add(false, "2. Online database", (e.kind ? e.message : "No answer (" + e.message + "). Check your internet, then try again.") + (/function .*sync|schema cache|Could not find/i.test(e.message) ? " The database setup (schema.sql) was not run." : "")); return { ok: false, steps }; }
+        return { ok: true, steps };
+      }
       const limit = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("no answer in " + Math.round(ms / 1000) + " seconds")), ms))]);
       // 1. can the phone reach Google at all? (no-cors: we are not allowed to read the answer, only to see that one came)
       try { await limit(fetchFn(cfg.url, { method: "GET", mode: "no-cors", redirect: "follow" }), 15000); add(true, "1. Reach Google", "OK, the phone can reach your Google server."); }
@@ -193,20 +219,21 @@
     }
 
     function schedule(ms) {
-      if (!cfg) return;
+      if (!cfg || paused) return;
       clearTimer(timer);
       timer = setTimer(() => { timer = null; syncNow(); }, ms === undefined ? debounceMs : ms);
     }
     function disconnect() {
       cfg = null; clearTimer(timer); timer = null;
-      try { storage.removeItem(CONFIG_KEY); } catch (e) { /* ignore */ }
+      try { storage.removeItem(cfgKey); } catch (e) { /* ignore */ }
       setStatus("off", "Not connected");
     }
     function makeCode() { return cfg ? CODE_PREFIX + b64encode(JSON.stringify({ u: cfg.url, s: cfg.secret })) : ""; }
 
     loadCfg();
     return {
-      connect, syncNow, schedule, disconnect, makeCode, diagnose,
+      pause: () => { paused = true; clearTimer(timer); timer = null; }, resume: () => { paused = false; },
+      connect, connectAccount, syncNow, schedule, disconnect, makeCode, diagnose,
       isConnected: () => !!cfg, getStatus: () => status, isRunning: () => running && nowMs() - runStarted < staleMs,
       pending: () => pendingCount()
     };

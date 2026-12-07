@@ -169,6 +169,17 @@
 
   function refreshAll() { renderOverview(); renderCalendar(); renderHabits(); }
 
+  // The greeting shows the name of the signed-in person (Asim Shahzad when nobody is signed in).
+  function applyName() {
+    const pr = cloudOn && cloud.isSignedIn() ? cloud.getProfile() : null;
+    const name = pr && pr.name ? pr.name : "Asim Shahzad";
+    $("welcomeName").textContent = name; $("splashName").textContent = name;
+  }
+  function updateNav() {
+    $("circlesNav").hidden = !cloudOn;
+    document.querySelector(".bottom-nav").classList.toggle("five", cloudOn);
+  }
+
   // ---------- navigation ----------
   function showView(next) {
     view = next; selected = null;
@@ -177,6 +188,8 @@
     $("overviewSection").hidden = next !== "overview";
     $("habitsSection").hidden = next !== "habits";
     $("trackerSection").hidden = next !== "qaza" && next !== "current";
+    $("circlesSection").hidden = next !== "circles";
+    if (next === "circles") renderCircles(false);
     if (next === "qaza") {
       cal.qaza = qazaStartMonth();                 // month of the last completed Qaza prayer
       $("trackerEyebrow").textContent = "HISTORICAL QAZA";
@@ -278,38 +291,151 @@
   const dayWord = n => fmtN(n) + (n === 1 ? " day" : " days");
 
   // ---------- Google Drive sync ----------
-  const STATE_TEXT = { idle: "Connected", syncing: "Syncing...", synced: "Saved to Drive", offline: "Offline", error: "Sync problem" };
-  let syncer = null;
-  syncer = window.SalahSync.createSync({
+  const cloudConf = window.APP_CONFIG || {};
+  const cloud = window.SalahCloud ? window.SalahCloud.createCloud({ url: cloudConf.supabaseUrl, anonKey: cloudConf.supabaseAnonKey, storage, fetchFn: (u, o) => window.fetch(u, o) }) : null;
+  const cloudOn = !!(cloud && cloud.configured);       // online account feature switched on (config.js filled)
+  const SKIP_KEY = "qaza-salah-account-skip-v1";
+  let syncer = null, driveSyncer = null, accountSyncer = null;
+  const accountMode = () => !!accountSyncer && syncer === accountSyncer;
+  const stateText = state => ({ idle: "Connected", syncing: "Syncing...", synced: accountMode() ? "Saved online" : "Saved to Drive", offline: "Offline", error: "Sync problem" })[state] || "";
+  const onDataChanged = () => { refreshAll(); if (!$("settingsModal").hidden) renderSettings(); };
+  driveSyncer = window.SalahSync.createSync({
     store, habits, storage,
     fetchFn: (u, o) => window.fetch(u, o),
-    onStatus: renderSyncStatus,
-    onDataChanged: () => { refreshAll(); if (!$("settingsModal").hidden) renderSettings(); }
+    onStatus: st => { if (syncer === driveSyncer) renderSyncStatus(st); },
+    onDataChanged
   });
+  if (cloudOn) accountSyncer = window.SalahSync.createSync({
+    store, habits, storage, transport: cloud.transport, configKey: "qaza-salah-account-sync-v1",
+    fetchFn: (u, o) => window.fetch(u, o),
+    onStatus: st => { if (syncer === accountSyncer) renderSyncStatus(st); },
+    onDataChanged
+  });
+  syncer = (cloudOn && cloud.isSignedIn() && accountSyncer.isConnected()) ? accountSyncer : driveSyncer;
+  if (accountMode()) driveSyncer.pause();
   function renderSyncStatus(st) {
     const chip = $("syncChip");
     chip.hidden = st.state === "off";
-    chip.textContent = "☁ " + (STATE_TEXT[st.state] || "");
+    chip.textContent = "☁ " + stateText(st.state);
     chip.className = "sync-chip state-" + st.state;
-    const box = $("syncStatusText");
+    const box = accountMode() ? $("accountSyncText") : $("syncStatusText");
     if (box) {
       const last = st.lastSync ? " Last synced: " + new Date(st.lastSync).toLocaleString("en-GB") + "." : "";
       const wait = syncer && syncer.pending() ? " " + syncer.pending() + " change(s) waiting to be sent." : "";
       const problem = st.lastError && st.state !== "synced" ? " Last problem (" + new Date(st.lastError.at).toLocaleTimeString("en-GB") + "): " + st.lastError.message : "";
-      box.textContent = (st.state === "error" || st.state === "offline" ? st.message : STATE_TEXT[st.state] || "") + "." + last + wait + (st.state === "error" || st.state === "offline" ? "" : problem);
+      box.textContent = (st.state === "error" || st.state === "offline" ? st.message : stateText(st.state)) + "." + last + wait + (st.state === "error" || st.state === "offline" ? "" : problem);
     }
   }
   const syncSoon = () => { if (syncer.isConnected()) syncer.schedule(); };
 
+  // ---------- circles (friends) ----------
+  let circlesTimer = null, circlesShown = false;
+  function dotsHtml(m, shared) {
+    if (!shared) return '<span class="dots"><small>private</small></span>';
+    const on = n => (m || "").charAt(n) === "1";
+    const done = [0, 1, 2, 3, 4].filter(on).length;
+    return '<span class="dots">' + [0, 1, 2, 3, 4].map(i => '<i class="' + (on(i) ? "on" : "") + '" style="--c:' + COLORS[i] + '"></i>').join("") + '<small>' + done + '/5</small></span>';
+  }
+  async function renderCircles(quiet) {
+    const list = $("circlesList");
+    const signedIn = cloudOn && cloud.isSignedIn();
+    $("circleJoinBtn").disabled = $("circleCreateBtn").disabled = !signedIn;
+    if (!signedIn) {
+      list.innerHTML = '<p class="circles-empty">Sign in to see your friends here.</p><button class="primary-btn" id="circlesSignIn">Sign in or create account</button>';
+      $("circlesSignIn").addEventListener("click", openAccount);
+      return;
+    }
+    if (!quiet || !circlesShown) list.innerHTML = '<p class="circles-empty">Loading...</p>';
+    try {
+      const day = todayKey();
+      const [circles, status] = await Promise.all([cloud.myCircles(), cloud.circleStatus(day)]);
+      if (view !== "circles") return;
+      circlesShown = true;
+      if (!circles.length) { list.innerHTML = '<p class="circles-empty">You are not in a circle yet.<br>Create one and share its code with your friends, or join a friend\'s circle with their code.</p>'; return; }
+      list.innerHTML = circles.map(c => {
+        const rows = status.filter(x => x.circle_id === c.id).map(x =>
+          '<div class="member-row' + (x.me ? " me" : "") + '"><b>' + esc(x.name) + (x.me ? " (You)" : "") + '</b>' + dotsHtml(x.m, x.shared) + '</div>').join("");
+        return '<div class="circle-card"><div class="circle-top"><h3>' + esc(c.name) + '</h3><button class="circle-code" data-code="' + esc(c.code) + '" aria-label="Share the circle code">' + esc(c.code) + '</button></div>' +
+          '<p class="circle-meta">' + c.members + (c.members === 1 ? " member" : " members") + ' · today ' + longDate(day) + '</p>' + rows +
+          '<button class="circle-leave" data-leave="' + esc(c.id) + '" data-name="' + esc(c.name) + '">Leave circle</button></div>';
+      }).join("");
+    } catch (e) {
+      if (view !== "circles") return;
+      list.innerHTML = '<p class="circles-empty">' + esc(e.kind ? e.message : "Could not reach the server. Check your internet and press Refresh.") + '</p>';
+    }
+  }
+  async function shareCode(code) {
+    const text = "Join my circle on Qaza Salah Tracker. Circle code: " + code;
+    try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(text); toast("Code copied: " + code); } catch (e) { toast("Circle code: " + code); }
+  }
+  // one small input box used for: create circle, join circle, change name
+  let inputGo = null;
+  function openInput(o) {
+    $("circleModalTitle").textContent = o.title; $("circleInput").placeholder = o.placeholder; $("circleInput").value = o.value || "";
+    $("circleInput").setAttribute("autocapitalize", o.caps ? "characters" : "words");
+    $("circleGo").textContent = o.button; $("circleError").hidden = true; inputGo = o.go; $("circleModal").hidden = false;
+    setTimeout(() => $("circleInput").focus(), 50);
+  }
+  async function runInput() {
+    const btn = $("circleGo"); btn.disabled = true; $("circleError").hidden = true;
+    try { await inputGo($("circleInput").value.trim()); $("circleModal").hidden = true; }
+    catch (e) { $("circleError").textContent = e.kind ? e.message : "Could not reach the server. Check your internet and try again."; $("circleError").hidden = false; }
+    btn.disabled = false;
+  }
+
+  // ---------- online account ----------
+  let accMode = "in";
+  function setAccMode(m) {
+    accMode = m;
+    document.querySelectorAll("#accountTabs .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
+    $("accName").hidden = m !== "up"; $("accountTitle").textContent = m === "up" ? "Create account" : "Sign in";
+    $("accGo").textContent = m === "up" ? "Create account" : "Sign in"; $("accError").hidden = true;
+    $("accPass").setAttribute("autocomplete", m === "up" ? "new-password" : "current-password");
+  }
+  function openAccount() { if (!cloudOn) return; setAccMode("in"); $("accError").hidden = true; $("accountModal").hidden = false; }
+  function closeAccount(skip) { $("accountModal").hidden = true; if (skip) { try { storage.setItem(SKIP_KEY, "1"); } catch (e) { /* ignore */ } } }
+  function afterAccountChange() { applyName(); updateNav(); refreshAll(); if (!$("settingsModal").hidden) renderSettings(); if (view === "circles") renderCircles(false); }
+  async function accountGo() {
+    const btn = $("accGo"); btn.disabled = true; $("accError").hidden = true;
+    const r = accMode === "up" ? await cloud.signUp($("accName").value, $("accEmail").value, $("accPass").value) : await cloud.signIn($("accEmail").value, $("accPass").value);
+    btn.disabled = false;
+    if (!r.ok) { $("accError").textContent = r.error; $("accError").hidden = false; return; }
+    $("accPass").value = "";
+    driveSyncer.pause(); syncer = accountSyncer;           // from now on the online account is the one place records are saved
+    closeAccount(false); afterAccountChange(); toast("Signed in. Saving your records online...");
+    const res = await accountSyncer.connectAccount();
+    if (!res.ok && !res.superseded) toast(res.error);
+    else toast("Your records are saved online.");
+    afterAccountChange();
+  }
+  async function accountSignOut() {
+    const ok = await confirmDialog({ title: "Sign out?", message: "Records stay on this phone and in your online account. Sign in again any time.", ok: "Sign out" });
+    if (!ok) return;
+    cloud.signOut(); accountSyncer.disconnect();
+    syncer = driveSyncer; driveSyncer.resume();
+    if (driveSyncer.isConnected()) { store.markAllDirty(); habits.markAllDirty(); driveSyncer.syncNow(true); }   // Google Drive (if you had it) catches up
+    try { storage.setItem(SKIP_KEY, "1"); } catch (e) { /* ignore */ }
+    renderSyncStatus(syncer.getStatus()); afterAccountChange(); toast("Signed out.");
+  }
+
   // ---------- settings ----------
   function renderSettings() {
     const c = store.dayCounts();
-    $("settingsInfo").textContent = (syncer.isConnected() ? "Records are saved on this phone and in your Google Drive. " : "Records are saved on this device only. ") + "Qaza: " + dayWord(c.qaza) + " with records. Current: " + dayWord(c.current) + " with records. Habits: " + dayWord(habits.dayCount()) + " recorded." +
+    $("settingsInfo").textContent = (accountMode() ? "Records are saved on this phone and in your online account. " : driveSyncer.isConnected() ? "Records are saved on this phone and in your Google Drive. " : "Records are saved on this device only. ") + "Qaza: " + dayWord(c.qaza) + " with records. Current: " + dayWord(c.current) + " with records. Habits: " + dayWord(habits.dayCount()) + " recorded." +
       (storageOk ? "" : " WARNING: this browser is blocking storage, so records will be lost when you close the app.") +
       (location.protocol === "file:" ? " NOTE: you opened this as a plain file. Chrome and Edge can lose recent changes in this mode. Download a backup now and use the app from the web address on your iPhone." : "");
-    const on = syncer.isConnected();
-    $("syncOff").hidden = on; $("syncOn").hidden = !on;
-    if (on) renderSyncStatus(syncer.getStatus());
+    const on = driveSyncer.isConnected(), drive = !accountMode();
+    $("driveHeading").hidden = !drive; $("syncOff").hidden = !drive || on; $("syncOn").hidden = !drive || !on;
+    $("accountBox").hidden = !cloudOn;
+    const signedIn = cloudOn && cloud.isSignedIn();
+    $("accountOut").hidden = signedIn; $("accountIn").hidden = !signedIn;
+    if (signedIn) {
+      const u = cloud.getUser(), pr = cloud.getProfile() || {};
+      $("accountWho").textContent = "Signed in as " + (pr.name || "(no name)") + " (" + (u.email || "") + ").";
+      $("accShareTitle").textContent = pr.share_current === false ? "Friends cannot see my Current prayers (tap to allow)" : "Friends can see my Current prayers (tap to stop)";
+    }
+    if (on && drive || accountMode()) renderSyncStatus(syncer.getStatus());
     const snap = store.getSnapshotInfo();
     $("snapshotBtn").hidden = !snap;
     if (snap) $("snapshotInfo").textContent = "Safety copy made " + new Date(snap.createdAt).toLocaleString("en-GB") + " (" + snap.reason + ").";
@@ -481,6 +607,52 @@
     if (!ok) return;
     syncer.disconnect(); $("syncCodeBox").hidden = true; $("syncCodeBox").value = ""; toast("Disconnected."); renderSettings();
   });
+  // online account + circles
+  document.querySelectorAll("#accountTabs .seg-btn").forEach(b => b.addEventListener("click", () => setAccMode(b.dataset.mode)));
+  $("accGo").addEventListener("click", accountGo);
+  $("accPass").addEventListener("keydown", e => { if (e.key === "Enter") accountGo(); });
+  $("accSkip").addEventListener("click", () => closeAccount(true));
+  $("accountClose").addEventListener("click", () => closeAccount(true));
+  $("accountOpenBtn").addEventListener("click", () => { closeSettings(); openAccount(); });
+  $("accOutBtn").addEventListener("click", accountSignOut);
+  $("accNameBtn").addEventListener("click", () => openInput({ title: "Change my name", placeholder: "Your name", button: "Save", value: (cloud.getProfile() || {}).name || "",
+    go: async v => { if (!v) throw new Error("Please type your name."); await cloud.saveProfile({ name: v }); applyName(); renderSettings(); toast("Name saved."); } }));
+  $("accShareBtn").addEventListener("click", async () => {
+    const cur = (cloud.getProfile() || {}).share_current !== false;
+    try { await cloud.saveProfile({ share_current: !cur }); toast(!cur ? "Friends can see your Current prayers." : "Friends can no longer see your Current prayers."); } catch (e) { toast(e.kind ? e.message : "Could not reach the server."); }
+    renderSettings();
+  });
+  $("accSyncNowBtn").addEventListener("click", async () => {
+    const r = await accountSyncer.syncNow(true);
+    if (!r.superseded) toast(r.ok ? "Saved online." : r.error);
+    renderSettings();
+  });
+  $("accCheckBtn").addEventListener("click", async () => {
+    const btn = $("accCheckBtn"); btn.disabled = true; toast("Checking...");
+    let res; try { res = await accountSyncer.diagnose(); } catch (e) { res = { ok: false, steps: [{ ok: false, title: "Check", detail: String(e && e.message || e) }] }; }
+    btn.disabled = false;
+    const lines = res.steps.map(st => (st.ok ? "\u2713 " : "\u2717 ") + st.title + ": " + st.detail);
+    await confirmDialog({ title: res.ok ? "Connection is fine" : "Problem found", message: lines.join("\n\n"), ok: "OK", single: true });
+    renderSettings();
+  });
+  $("circlesRefresh").addEventListener("click", () => renderCircles(false));
+  $("circleCreateBtn").addEventListener("click", () => openInput({ title: "Create circle", placeholder: "Circle name, e.g. Dost", button: "Create",
+    go: async v => { if (!v) throw new Error("Please type a name for the circle."); const c = await cloud.createCircle(v); toast("Circle created. Code: " + c.code); renderCircles(false); } }));
+  $("circleJoinBtn").addEventListener("click", () => openInput({ title: "Join with code", placeholder: "6-letter code", button: "Join", caps: true,
+    go: async v => { if (!v) throw new Error("Please type the 6-letter code."); const c = await cloud.joinCircle(v); toast("Joined " + c.name + "."); renderCircles(false); } }));
+  $("circleGo").addEventListener("click", runInput);
+  $("circleInput").addEventListener("keydown", e => { if (e.key === "Enter") runInput(); });
+  $("circleClose").addEventListener("click", () => { $("circleModal").hidden = true; });
+  $("circlesList").addEventListener("click", async e => {
+    const code = e.target.closest("[data-code]"), leave = e.target.closest("[data-leave]");
+    if (code) shareCode(code.dataset.code);
+    else if (leave) {
+      const ok = await confirmDialog({ title: "Leave this circle?", message: "You will no longer see " + leave.dataset.name + " and they will no longer see you.", ok: "Leave" });
+      if (!ok) return;
+      try { await cloud.leaveCircle(leave.dataset.leave); toast("You left the circle."); } catch (err) { toast(err.kind ? err.message : "Could not reach the server."); }
+      renderCircles(false);
+    }
+  });
   $("confirmOk").addEventListener("click", () => closeConfirm(true));
   $("confirmCancel").addEventListener("click", () => closeConfirm(false));
   $("confirmModal").addEventListener("click", e => { if (e.target === $("confirmModal")) closeConfirm(false); });
@@ -488,6 +660,8 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (!$("confirmModal").hidden) closeConfirm(false);
+    else if (!$("circleModal").hidden) $("circleModal").hidden = true;
+    else if (!$("accountModal").hidden) closeAccount(true);
     else if (!$("settingsModal").hidden) closeSettings();
     else if (!$("habitModal").hidden) closeHabitEditor();
     else if (!$("dayModal").hidden) closeDay();
@@ -511,12 +685,15 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkNewDay(); syncIfStale(); } });
   window.addEventListener("online", () => { if (syncer.isConnected()) syncer.syncNow(); });
   $("syncChip").addEventListener("click", openSettings);
-  setInterval(() => { checkNewDay(); if (!document.hidden) syncIfStale(); }, 60000);
+  setInterval(() => { checkNewDay(); if (!document.hidden) syncIfStale(); if (!document.hidden && view === "circles" && cloudOn && cloud.isSignedIn()) renderCircles(true); }, 60000);
 
   // ---------- start ----------
+  applyName(); updateNav();
   renderOverview();
   renderSyncStatus(syncer.getStatus());
-  if (syncer.isConnected()) syncer.syncNow();
+  if (cloudOn && cloud.isSignedIn() && !accountSyncer.isConnected()) { syncer = accountSyncer; driveSyncer.pause(); accountSyncer.connectAccount(); }
+  else if (syncer.isConnected()) syncer.syncNow();
+  if (cloudOn && !cloud.isSignedIn()) { let skipped = false; try { skipped = storage.getItem(SKIP_KEY) === "1"; } catch (e) { /* ignore */ } if (!skipped) setTimeout(openAccount, 1600); }
   if (loadInfo.migrated) toast("Your earlier records were moved safely (" + loadInfo.moved + " days).");
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");
@@ -524,5 +701,5 @@
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
-  window.__salah = { store, habits, showView, syncer };   // used by the automatic tests
+  window.__salah = { store, habits, showView, syncer, cloud, getSyncer: () => syncer };   // used by the automatic tests
 })();
