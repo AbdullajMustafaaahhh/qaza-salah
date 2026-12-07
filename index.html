@@ -36,6 +36,8 @@
 
     <!-- OVERVIEW -->
     <div id="overviewSection">
+      <button class="aod-head" id="aodCard" aria-label="Ayah of the day - tap to open" hidden><span class="aod-head-ar" id="aodAr" lang="ar" dir="rtl"></span></button>
+
       <section class="welcome">
         <p class="eyebrow">Assalam-o-Alaikum</p>
         <h1 id="welcomeName">Asim Shahzad</h1>
@@ -50,17 +52,17 @@
         </div>
         <div class="hijri-row"><button class="hijri-adj" id="hijriMinus" aria-label="Hijri date one day earlier">−</button><span id="hijriText">--</span><button class="hijri-adj" id="hijriPlus" aria-label="Hijri date one day later">+</button></div>
         <p class="times-count" id="timesCount">--</p>
+        <button class="streak-strip" id="streakStrip" aria-expanded="false" aria-label="Streak and weekly report"><span><b id="streakNow">0</b> day streak</span><span><b id="streakBest">0</b> best</span><span><b id="weekPct">0%</b> this week</span><span class="arrow">⌄</span></button>
+        <div class="week-panel" id="weekPanel" hidden><p class="eyebrow">LAST 7 DAYS · CURRENT</p><div id="weekBars"></div><p class="times-note" id="weekNote"></p></div>
         <div class="times-list" id="timesList"></div>
         <p class="times-note">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
       </section>
 
-      <section class="aod-card" id="aodCard" role="button" tabindex="0" aria-label="Open today's ayah in the Quran" hidden>
-        <p class="aod-top"><span id="aodLabel">AYAH OF THE DAY</span><span class="arrow">↗</span></p>
-        <p class="aod-ar" id="aodAr" lang="ar" dir="rtl"></p>
-        <p class="aod-ur" id="aodUr" lang="ur" dir="rtl"></p>
-        <p class="aod-en" id="aodEn"></p>
+      <section class="tas-ov" id="tasbihCard" role="button" tabindex="0" aria-label="Open Tasbeeh">
+        <p class="card-topline"><span>Tasbeeh</span><span class="arrow">↗</span></p>
+        <div class="tas-ov-row"><div><b id="tasToday">0</b><small>today</small></div><div><b id="tasMonth">0</b><small>this month</small></div><div><b id="tasAll">0</b><small>all time</small></div></div>
+        <span class="tas-ov-bars" id="tasBars"></span>
       </section>
-
 
       <section class="overview-section">
         <div class="section-heading">
@@ -71,44 +73,29 @@
           <span class="today-chip" id="todayLabel"></span>
         </div>
 
-        <!-- 1. Current Month (first) -->
-        <div class="progress-card current-card" id="currentJump" role="button" tabindex="0" aria-label="Open the Current tracker">
-          <span class="card-topline"><span id="currentTitle">Progress</span><span class="arrow">↗</span></span>
-          <span class="progress-number" id="currentDone">0</span>
-          <span class="progress-caption" id="currentCaption">of 0 prayers completed</span>
-          <span class="progress-track"><i id="currentBar"></i></span>
-          <span class="progress-foot"><span id="currentRemaining">0 remaining</span><span id="currentPercent">0%</span></span>
+        <div class="combo-card">
+          <div class="combo-half current-card" id="currentJump" role="button" tabindex="0" aria-label="Open the Current tracker">
+            <span class="card-topline"><span id="currentTitle">Progress</span><span class="arrow">↗</span></span>
+            <span class="progress-number" id="currentDone">0</span>
+            <span class="progress-caption" id="currentCaption">of 0 prayers completed</span>
+            <span class="progress-track"><i id="currentBar"></i></span>
+            <span class="progress-foot"><span id="currentRemaining">0 remaining</span><span id="currentPercent">0%</span></span>
+          </div>
+          <div class="combo-half qaza-card" id="qazaJump" role="button" tabindex="0" aria-label="Open the Qaza tracker">
+            <span class="card-topline"><span>Qaza Progress</span><span class="arrow">↗</span></span>
+            <span class="progress-number" id="qazaDone">0</span>
+            <span class="progress-caption" id="qazaCaption">Qaza prayers completed</span>
+            <span class="progress-track"><i id="qazaBar"></i></span>
+            <span class="progress-foot"><span id="qazaRemaining">0 remaining</span><span id="qazaPercent">0%</span></span>
+          </div>
           <span class="prayer-bars" id="prayerBars"></span>
         </div>
 
-        <!-- 2. Qaza Progress (second) -->
-        <div class="progress-card qaza-card" id="qazaJump" role="button" tabindex="0" aria-label="Open the Qaza tracker">
-          <span class="card-topline"><span>Qaza Progress</span><span class="arrow">↗</span></span>
-          <span class="progress-number" id="qazaDone">0</span>
-          <span class="progress-caption" id="qazaCaption">Qaza prayers completed</span>
-          <span class="progress-track"><i id="qazaBar"></i></span>
-          <span class="progress-foot"><span id="qazaRemaining">0 remaining</span><span id="qazaPercent">0%</span></span>
-        </div>
-
-        <!-- 3. Daily Arc Challenge (habits) -->
         <div class="progress-card habits-card" id="habitsJump" role="button" tabindex="0" aria-label="Open Daily Arc Challenge">
           <span class="card-topline"><span>Daily Arc Challenge</span><span class="arrow">↗</span></span>
           <span class="habit-stats" id="habitStats"></span>
         </div>
       </section>
-
-      <section class="insights-card" id="insightsCard" aria-label="Streak and weekly report">
-        <p class="eyebrow">LAST 7 DAYS · CURRENT</p>
-        <div class="streak-row"><div><b id="streakNow">0</b><small>day streak</small></div><div><b id="streakBest">0</b><small>best streak</small></div><div><b id="weekPct">0%</b><small>this week</small></div></div>
-        <div id="weekBars"></div>
-        <p class="times-note" id="weekNote"></p>
-      </section>
-      <section class="insights-card tasbih-card" id="tasbihCard" role="button" tabindex="0" aria-label="Open Tasbih counter">
-        <p class="eyebrow">DHIKR</p>
-        <div class="tasbih-line"><h2>Tasbih counter</h2><span class="arrow">↗</span></div>
-        <p class="times-note" id="tasbihTodayNote">Tap to count. Your count is saved on this phone.</p>
-      </section>
-
 
     </div>
 
@@ -379,6 +366,18 @@
       <input class="text-input" id="circleInput" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
       <p class="form-error" id="circleError" role="alert" hidden></p>
       <div class="sheet-actions"><button class="primary-btn" id="circleGo">Create</button></div>
+    </section>
+  </div>
+
+  <!-- Ayah of the day -->
+  <div class="modal-backdrop" id="aodModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="aodLabel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><div><p class="eyebrow" id="aodLabel">AYAH OF THE DAY</p></div><button class="close-btn" id="aodClose" aria-label="Close">×</button></div>
+      <p class="aod-full-ar" id="aodFullAr" lang="ar" dir="rtl"></p>
+      <p class="aod-full-ur" id="aodUr" lang="ur" dir="rtl"></p>
+      <p class="aod-full-en" id="aodEn"></p>
+      <div class="sheet-actions"><button class="secondary-btn" id="aodClose2">Close</button><button class="primary-btn" id="aodOpen">Open in Quran</button></div>
     </section>
   </div>
 

@@ -1,3 +1,1 @@
-Is folder ki SAARI files GitHub par upload karo (config.js nahi hai kyunke tumhari keys pehle se wahan hain).
-Nayi files: quran.js, quran-meta.json, quran-ar.json, quran-ur.json, quran-en.json, ayah-of-day.json.
-Phir Supabase mein SUPABASE_MEIN_PASTE_KARO/schema.sql chalao. Poore steps README.txt mein.
+Is folder ki SAARI 26 files GitHub par upload karo (config.js nahi hai). Nayi file: noto-nastaliq-urdu-400.woff2. Supabase mein kuch nahi karna. Steps README.txt mein.

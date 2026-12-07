@@ -517,6 +517,7 @@
   onCard($("currentJump"), () => showView("current"));
   onCard($("qazaJump"), () => showView("qaza"));
   onCard($("habitsJump"), () => showView("habits"));
+  $("prayerBars").addEventListener("click", () => showView("current"));
   $("habitPrev").addEventListener("click", () => shiftHabitDay(-1));
   $("habitNext").addEventListener("click", () => shiftHabitDay(1));
   $("habitTodayBtn").addEventListener("click", () => { habitDate = todayKey(); renderHabits(); });
@@ -668,6 +669,7 @@
     if (!$("confirmModal").hidden) closeConfirm(false);
     else if (!$("tasEditModal").hidden) $("tasEditModal").hidden = true;
     else if (!$("tasbihModal").hidden) closeTasbih();
+    else if (!$("aodModal").hidden) closeAod();
     else if (!$("qiblaModal").hidden) closeQibla();
     else if (!$("circleModal").hidden) $("circleModal").hidden = true;
     else if (!$("accountModal").hidden) closeAccount(true);
@@ -683,7 +685,7 @@
     if (k !== lastDay) {
       const habitsWasToday = habitDate === lastDay;
       lastDay = k;
-      if (typeof loadAyahOfDay === "function") loadAyahOfDay();
+      if (typeof loadAyahOfDay === "function") { loadAyahOfDay(); renderTasOverview(); }
       if (habitsWasToday) habitDate = k;
       if (view === "current") cal.current = C.activeCurrentMonth(k);
       refreshAll();
@@ -757,6 +759,7 @@
     $("hijriText").textContent = h ? h.text + (getAdj() ? " (" + (getAdj() > 0 ? "+1" : "-1") + ")" : "") : "";
   }
   function nudgeHijri(d) { const v = Math.max(-1, Math.min(1, getAdj() + d)); try { storage.setItem(HKEY, String(v)); } catch (e) { /* ignore */ } renderHijri(); }
+  $("streakStrip").addEventListener("click", () => { const open = $("weekPanel").hidden; $("weekPanel").hidden = !open; $("streakStrip").setAttribute("aria-expanded", String(open)); });
   function renderInsights() {
     const get = k => store.getRecord("current", k), t = todayKey();
     const st = SI.streaks(get, t), w = SI.week(get, t);
@@ -789,9 +792,18 @@
   }
   let tlib = BUILTIN.map(cleanTas), tAdmin = false, tFilter = "today", tOpen = null, tEditing = null;
   try { const r = JSON.parse(storage.getItem(TLIB_KEY) || "null"); if (Array.isArray(r)) tlib = r.map(cleanTas).filter(Boolean); } catch (e) { /* use the built-in list */ }
-  let tcnt = { counts: {}, total: {} };
-  try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && typeof r === "object") ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(id => { const v = Math.floor(Number(r[k][id])); if (Number.isFinite(v) && v >= 0) tcnt[k][id] = v; }); }); } catch (e) { /* start fresh */ }
-  const tasSave = () => { try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
+  let tcnt = { counts: {}, total: {}, days: {} };
+  try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && typeof r === "object") ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(id => { const v = Math.floor(Number(r[k][id])); if (Number.isFinite(v) && v >= 0) tcnt[k][id] = v; }); }); if (r && r.days && typeof r.days === "object") Object.keys(r.days).forEach(k => { const v = Math.floor(Number(r.days[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.days[k] = v; }); } catch (e) { /* start fresh */ }
+  const tasDayAdd = n => { const k = ST.nowPlace().key; tcnt.days[k] = Math.max(0, (tcnt.days[k] || 0) + n); if (!tcnt.days[k]) delete tcnt.days[k]; const keys = Object.keys(tcnt.days).sort(); while (keys.length > 400) delete tcnt.days[keys.shift()]; };
+  function renderTasOverview() {
+    const key = ST.nowPlace().key, mon = key.slice(0, 7); let m = 0, all = 0;
+    Object.keys(tcnt.days).forEach(k => { if (k.slice(0, 7) === mon) m += tcnt.days[k]; });
+    Object.keys(tcnt.total).forEach(id => { all += tcnt.total[id]; });
+    $("tasToday").textContent = fmtN(tcnt.days[key] || 0); $("tasMonth").textContent = fmtN(m); $("tasAll").textContent = fmtN(all);
+    const base = new Date(key + "T00:00:00Z"), vals = []; for (let i = 6; i >= 0; i--) { const d = new Date(base.getTime() - i * 864e5).toISOString().slice(0, 10); vals.push(tcnt.days[d] || 0); }
+    const mx = Math.max(1, ...vals); $("tasBars").innerHTML = vals.map(v => '<i style="height:' + Math.max(3, Math.round(v / mx * 14)) + 'px"' + (v ? ' class="on"' : "") + '></i>').join("");
+  }
+  const tasSave = () => { renderTasOverview(); try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
@@ -848,7 +860,7 @@
   }
   function tasTap() {
     const t = tasById(tOpen); if (!t) return;
-    tcnt.counts[t.id] = (tcnt.counts[t.id] || 0) + 1; tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasSave();
+    tcnt.counts[t.id] = (tcnt.counts[t.id] || 0) + 1; tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1); tasSave();
     if (tcnt.counts[t.id] % t.target === 0) { toast("Round of " + t.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
     else { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ } }
     renderTasbih();
@@ -896,7 +908,7 @@
   $("tasbihClose").addEventListener("click", closeTasbih);
   $("tasbihModal").addEventListener("click", e => { if (e.target === $("tasbihModal")) closeTasbih(); });
   $("tasbihTap").addEventListener("click", tasTap);
-  $("tasbihUndo").addEventListener("click", () => { const t = tasById(tOpen); if (t && (tcnt.counts[t.id] || 0) > 0) { tcnt.counts[t.id]--; tcnt.total[t.id] = Math.max(0, (tcnt.total[t.id] || 0) - 1); tasSave(); renderTasbih(); } });
+  $("tasbihUndo").addEventListener("click", () => { const t = tasById(tOpen); if (t && (tcnt.counts[t.id] || 0) > 0) { tcnt.counts[t.id]--; tcnt.total[t.id] = Math.max(0, (tcnt.total[t.id] || 0) - 1); tasDayAdd(-1); tasSave(); renderTasbih(); } });
   $("tasbihReset").addEventListener("click", async () => {
     const t = tasById(tOpen); if (!t || !(tcnt.counts[t.id] > 0)) return;
     const ok = await confirmDialog({ title: "Start this count again?", message: "The count goes back to 0. The total on this phone is kept.", ok: "Reset" });
@@ -1035,13 +1047,17 @@
       const list = await fetchJson("ayah-of-day.json"), d = SQ.ayahOfDay(list, ST.nowPlace().key); if (!d) return;
       aodNow = d;
       $("aodLabel").textContent = "AYAH OF THE DAY · " + d.n.toUpperCase() + " " + d.r;
-      $("aodAr").textContent = d.ar; $("aodUr").textContent = d.ur; $("aodEn").textContent = d.en; $("aodCard").hidden = false;
+      $("aodAr").textContent = d.ar; $("aodFullAr").textContent = d.ar; $("aodUr").textContent = d.ur; $("aodEn").textContent = d.en; $("aodCard").hidden = false;
     } catch (e) { $("aodCard").hidden = true; }
   }
-  onCard($("aodCard"), async () => { if (!aodNow) return; showView("quran"); try { await qLoadMeta(); } catch (e) { /* shown by the reader */ } openReader(aodNow.s, aodNow.a); });
+  const closeAod = () => { $("aodModal").hidden = true; };
+  onCard($("aodCard"), () => { if (aodNow) $("aodModal").hidden = false; });
+  $("aodClose").addEventListener("click", closeAod); $("aodClose2").addEventListener("click", closeAod);
+  $("aodModal").addEventListener("click", e => { if (e.target === $("aodModal")) closeAod(); });
+  $("aodOpen").addEventListener("click", async () => { if (!aodNow) return; closeAod(); showView("quran"); try { await qLoadMeta(); } catch (e) { /* shown by the reader */ } openReader(aodNow.s, aodNow.a); });
 
   // ---------- start ----------
-  loadAyahOfDay();
+  loadAyahOfDay(); renderTasOverview();
   renderTimes(); renderHijri(); renderInsights();
   applyName(); updateNav();
   renderOverview();
