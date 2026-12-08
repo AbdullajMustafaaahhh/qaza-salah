@@ -162,6 +162,7 @@
         </div>
       </div>
       <p class="tracker-hint" id="trackerHint">Select a date to update its five prayer records.</p>
+      <button class="secondary-btn qz-change" id="qazaDatesBtn" hidden>Change my Qaza start date</button>
     </section>
 
     <!-- ARKAN -->
@@ -405,6 +406,45 @@
       <input class="text-input" id="circleInput" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
       <p class="form-error" id="circleError" role="alert" hidden></p>
       <div class="sheet-actions"><button class="primary-btn" id="circleGo">Create</button></div>
+    </section>
+  </div>
+
+  <!-- Qaza start wizard (new people) -->
+  <div class="modal-backdrop" id="qzWizard" hidden>
+    <section class="day-sheet qz-sheet" role="dialog" aria-modal="true" aria-labelledby="qzTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><div><p class="eyebrow" id="qzStepLbl">QAZA TRACKER</p><h2 id="qzTitle">Welcome</h2></div><button class="close-btn" id="qzLater" aria-label="Close">×</button></div>
+      <div class="qz-dots" id="qzDots"><i></i><i></i><i></i><i></i></div>
+
+      <div class="qz-step" data-qz="0">
+        <p class="qz-en">Welcome to the Qaza Tracker. Qaza means the prayers that were missed. Here you record every missed prayer that you make up. First we will find the date from which your Qaza starts. It does not have to be exact, an honest estimate is fine.</p>
+        <p class="qz-ur" lang="ur" dir="rtl">قضا ٹریکر میں خوش آمدید۔ قضا ان نمازوں کو کہتے ہیں جو وقت پر ادا نہ ہو سکیں۔ یہاں آپ اپنی ہر ادا کی ہوئی قضا نماز درج کریں گے۔ پہلے ہم وہ تاریخ معلوم کریں گے جہاں سے آپ کی قضا شروع ہوتی ہے۔ یہ تاریخ بالکل درست ہونا ضروری نہیں، ایک دیانت دارانہ اندازہ کافی ہے۔</p>
+      </div>
+
+      <div class="qz-step" data-qz="1" hidden>
+        <p class="qz-en"><b>Step 1.</b> When did you reach puberty (bulugh)? Choose the date. If you are not sure, choose your best estimate. You may also ask a trusted scholar.</p>
+        <p class="qz-ur" lang="ur" dir="rtl"><b>پہلا مرحلہ:</b> آپ بالغ کب ہوئے؟ تاریخ منتخب کریں۔ اگر یقین نہ ہو تو اپنا بہترین اندازہ لکھ دیں۔ آپ کسی معتبر عالم سے بھی پوچھ سکتے ہیں۔</p>
+        <input class="text-input" type="date" id="qzBulugh" min="1950-01-01">
+        <p class="qz-calc" id="qzSince"></p>
+      </div>
+
+      <div class="qz-step" data-qz="2" hidden>
+        <p class="qz-en"><b>Step 2.</b> Since then you have had <b id="qzYearsEn">0</b> years. About how many of these years do you think you prayed regularly? Write a number (for example 3 or 4.5).</p>
+        <p class="qz-ur" lang="ur" dir="rtl"><b>دوسرا مرحلہ:</b> بلوغت سے اب تک تقریباً <b id="qzYearsUr">۰</b> سال گزرے ہیں۔ آپ کے خیال میں ان میں سے آپ نے کتنے سال باقاعدگی سے نماز پڑھی؟ ایک عدد لکھیں (مثلاً ۳ یا ۴٫۵)۔</p>
+        <input class="text-input" type="number" inputmode="decimal" id="qzRegular" min="0" step="0.5" placeholder="0">
+      </div>
+
+      <div class="qz-step" data-qz="3" hidden>
+        <p class="qz-en"><b>Step 3.</b> Your Qaza starts from this date. Choose the date where your heart is satisfied. This is only an estimate, change it if you feel it was different.</p>
+        <p class="qz-ur" lang="ur" dir="rtl"><b>تیسرا مرحلہ:</b> آپ کی قضا اس تاریخ سے شروع ہو گی۔ وہ تاریخ منتخب کریں جہاں آپ کا دل مطمئن ہو۔ یہ صرف اندازہ ہے، اگر آپ کو کچھ اور لگے تو بدل دیں۔</p>
+        <input class="text-input" type="date" id="qzStart" min="1950-01-01">
+        <p class="qz-calc" id="qzSummary"></p>
+        <p class="qz-en qz-small">How it works: open any date in the Qaza calendar and tick the prayers you have made up. The Overview shows how many are left. The Current tracker is for your daily prayers from today onward.</p>
+        <p class="qz-ur qz-small" lang="ur" dir="rtl">طریقہ: قضا کیلنڈر میں کوئی بھی تاریخ کھولیں اور جو نمازیں آپ نے قضا ادا کر لی ہوں ان پر نشان لگائیں۔ اوورویو میں بقیہ نمازوں کی تعداد نظر آتی ہے۔ کرنٹ ٹریکر آج سے آپ کی روزانہ نمازوں کے لیے ہے۔</p>
+      </div>
+
+      <p class="qz-error" id="qzError" role="alert" hidden></p>
+      <div class="sheet-actions"><button class="secondary-btn" id="qzBack">Back</button><button class="primary-btn" id="qzNext">Next</button></div>
     </section>
   </div>
 

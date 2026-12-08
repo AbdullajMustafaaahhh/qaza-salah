@@ -181,11 +181,13 @@
     const tasbeehDelete = id => rpc("tasbeeh_delete", { p_id: id });
     const quranGet = () => rpc("quran_get");
     const quranSave = p => rpc("quran_save", { p });
+    const settingsGet = () => rpc("settings_get");
+    const settingsSave = p => rpc("settings_save", { p });
 
     load();
     return {
       configured, friendly, signUp, signIn, signOut, refresh, loadProfile, saveProfile, transport,
-      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave,
+      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
       isSignedIn: () => !!session, getUser: () => (session ? session.user : null), getProfile: () => (session ? session.profile : null)
     };
   }

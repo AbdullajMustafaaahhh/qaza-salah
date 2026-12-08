@@ -6,9 +6,11 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const START_QAZA = "2010-03-21";
-  const END_QAZA = "2026-10-28";
-  const START_CURRENT = "2026-10-29";
+  // These three dates can be changed per person (setRanges). Defaults are the original ones.
+  const DEFAULT_RANGES = { qaza: "2010-03-21", current: "2026-10-29" };
+  let START_QAZA = "2010-03-21";
+  let END_QAZA = "2026-10-28";
+  let START_CURRENT = "2026-10-29";
   const NAMES = ["Fajr", "Zuhr", "Asr", "Maghrib", "Isha"];
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
     "August", "September", "October", "November", "December"];
@@ -24,6 +26,14 @@
     dirty: "qaza-salah-dirty-v2"                  // dates changed but not yet sent to Drive
   };
 
+  function addDays(key, n) { const [y, m, d] = key.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(t.getUTCDate()).padStart(2, "0"); }
+  // qaza = first day of Qaza, current = first day of the Current tracker (Qaza ends the day before).
+  function setRanges(qaza, current) {
+    const ok = k => typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k) && (() => { const [y, m, d] = k.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; })();
+    if (!ok(qaza) || !ok(current) || qaza >= current) return false;
+    START_QAZA = qaza; START_CURRENT = current; END_QAZA = addDays(current, -1); return true;
+  }
+  const getRanges = () => ({ qazaStart: START_QAZA, qazaEnd: END_QAZA, currentStart: START_CURRENT });
   const pad = n => String(n).padStart(2, "0");
   const dateKey = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 
@@ -430,7 +440,7 @@
   }
 
   return {
-    START_QAZA, END_QAZA, START_CURRENT, NAMES, MONTHS, KEYS,
+    START_QAZA, END_QAZA, START_CURRENT, DEFAULT_RANGES, setRanges, getRanges, NAMES, MONTHS, KEYS,
     dateKey, isValidKey, dayNumber, daysInMonth, monthTitle, trackerFor, canEdit,
     normalizeRecord, qazaTotalPrayers, activeCurrentMonth, createStore
   };

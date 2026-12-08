@@ -347,3 +347,14 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .todo-row.done .todo-text{text-decoration:line-through;color:var(--muted)}
 .todo-del{border:0;background:transparent;color:var(--muted);font-size:22px;width:34px;height:34px}
 .todo-clear{width:100%;margin:6px 0 4px}
+
+/* Qaza start wizard */
+.qz-sheet{max-height:92dvh}
+.qz-dots{display:flex;gap:6px;margin:10px 0 12px}.qz-dots i{flex:1;height:5px;border-radius:5px;background:#e4ded0}.qz-dots i.on{background:var(--accent)}
+.qz-en{font-size:14px;line-height:1.6;margin:0 0 8px;color:var(--ink)}
+.qz-ur{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15.5px;line-height:2.5;margin:0 0 10px;color:var(--ink)}
+.qz-small{font-size:12px;color:#4a5760}.qz-ur.qz-small{font-size:13.5px;line-height:2.3}
+.qz-calc{font-size:13px;line-height:1.6;background:var(--mint);border-radius:12px;padding:8px 12px;margin:8px 0}.qz-calc:empty{display:none}
+.qz-calc span[lang=ur]{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14px;line-height:2.3;display:block}
+.qz-error{background:#fbe9e6;color:#8a2b1f;border-radius:12px;padding:8px 12px;font-size:13px;margin:8px 0}.qz-error[hidden]{display:none}.qz-error span{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14px;line-height:2.2;display:block}
+.qz-change{width:100%;margin:8px 0 0}.qz-change[hidden]{display:none}

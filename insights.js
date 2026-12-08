@@ -1,7 +1,8 @@
 /* Streaks, last-7-days report and Hijri date. Reads Current records only (Qaza is never touched). */
 (function (root) {
   "use strict";
-  const START = "2026-10-29";
+  let START = "2026-10-29";
+  const setStart = k => { if (/^\d{4}-\d{2}-\d{2}$/.test(k)) START = k; };
   const pad = n => String(n).padStart(2, "0");
   const keyOf = t => t.getUTCFullYear() + "-" + pad(t.getUTCMonth() + 1) + "-" + pad(t.getUTCDate());
   const add = (key, n) => { const p = key.split("-").map(Number); return keyOf(new Date(Date.UTC(p[0], p[1] - 1, p[2] + n))); };
@@ -33,6 +34,6 @@
       return { day: Number(g("day")), m: mn, month: g("month"), year: parseInt(g("year"), 10), text: g("day") + " " + g("month") + " " + parseInt(g("year"), 10) + " AH" };
     } catch (e) { return null; }
   }
-  const api = { START, streaks, week, hijri, add };
+  const api = { get START() { return START; }, setStart, streaks, week, hijri, add };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SalahInsights = api;
 })(typeof window !== "undefined" ? window : globalThis);

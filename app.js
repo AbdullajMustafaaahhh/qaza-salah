@@ -24,6 +24,10 @@
     }
   }
   const storage = pickStorage();
+  const RKEY = "qaza-salah-ranges-v1";
+  const readRanges = () => { try { const r = JSON.parse(storage.getItem(RKEY) || "null"); return r && typeof r.q === "string" && typeof r.c === "string" ? r : null; } catch (e) { return null; } };
+  const savedRanges = readRanges();
+  if (savedRanges) { C.setRanges(savedRanges.q, savedRanges.c); window.SalahInsights.setStart(savedRanges.c); }
   const store = C.createStore(storage, { getTodayKey: todayKey });
   const loadInfo = store.load();
   const habits = window.SalahHabits.createHabits(storage, { getTodayKey: todayKey });
@@ -32,7 +36,7 @@
   // ---------- state ----------
   let view = "overview";          // "overview" | "qaza" | "current"
   let selected = null;            // selected date key (only while the day sheet is open)
-  const cal = { qaza: { year: 2010, month: 2 }, current: C.activeCurrentMonth(todayKey()) };
+  const cal = { qaza: { year: Number(C.getRanges().qazaStart.slice(0, 4)), month: Number(C.getRanges().qazaStart.slice(5, 7)) - 1 }, current: C.activeCurrentMonth(todayKey()) };
   let toastTimer;
   let lastDay = todayKey();
   let habitDate = todayKey();     // the day shown on the Habits screen
@@ -46,7 +50,7 @@
 
   function qazaStartMonth() {
     const last = store.lastCompletedQazaMonth();
-    return last ? { year: last.year, month: last.month } : { year: 2010, month: 2 };
+    return last ? { year: last.year, month: last.month } : { year: Number(C.getRanges().qazaStart.slice(0, 4)), month: Number(C.getRanges().qazaStart.slice(5, 7)) - 1 };
   }
 
   // ---------- overview ----------
@@ -160,10 +164,11 @@
     }
     const idx = monthIndex(c);
     if (tracker === "qaza") {
-      $("prevMonth").disabled = idx <= 2010 * 12 + 2;
-      $("nextMonth").disabled = idx >= 2026 * 12 + 9;
+      const R = C.getRanges(), si = Number(R.qazaStart.slice(0, 4)) * 12 + Number(R.qazaStart.slice(5, 7)) - 1, ei = Number(R.qazaEnd.slice(0, 4)) * 12 + Number(R.qazaEnd.slice(5, 7)) - 1;
+      $("prevMonth").disabled = idx <= si;
+      $("nextMonth").disabled = idx >= ei;
     } else {
-      $("prevMonth").disabled = idx <= 2026 * 12 + 9;
+      const cs = C.getRanges().currentStart; $("prevMonth").disabled = idx <= Number(cs.slice(0, 4)) * 12 + Number(cs.slice(5, 7)) - 1;
       $("nextMonth").disabled = false;
     }
   }
@@ -185,6 +190,7 @@
 
   // ---------- navigation ----------
   function showView(next) {
+    if (typeof wizardGate === "function" && wzReady && wizardGate(next)) next = "overview";
     view = next; selected = null;
     if (next === "habits") habitDate = todayKey();
     document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === next));
@@ -214,6 +220,7 @@
       $("todayBtn").textContent = "Today";
       $("trackerHint").textContent = "Select a date to update its five prayer records. Future days stay locked.";
     }
+    $("qazaDatesBtn").hidden = !(next === "qaza" && readRanges() && store.dayCounts().qaza === 0);
     refreshAll();
     window.scrollTo(0, 0);
   }
@@ -415,6 +422,8 @@
     $("accPass").value = "";
     driveSyncer.pause(); syncer = accountSyncer;           // from now on the online account is the one place records are saved
     closeAccount(false); afterAccountChange(); toast("Signed in. Saving your records online...");
+    if (await pullRanges()) { location.reload(); return; }
+    pushRanges();
     const res = await accountSyncer.connectAccount();
     if (!res.ok && !res.superseded) toast(res.error);
     else toast("Your records are saved online.");
@@ -483,7 +492,7 @@
     const plan = store.planImport(parsed.rows);
     const usable = plan.qaza.length + plan.current.length;
     if (!usable) {
-      await confirmDialog({ title: "Nothing to import", message: "No rows had a date inside the Qaza range (21 Mar 2010 to 28 Oct 2026) or the Current range (29 Oct 2026 to today). Check that the first column is the date, written like 2010-03-21.", ok: "OK", single: true });
+      await confirmDialog({ title: "Nothing to import", message: "No rows had a date inside the Qaza range (" + longDate(C.getRanges().qazaStart) + " to " + longDate(C.getRanges().qazaEnd) + ") or the Current range (" + longDate(C.getRanges().currentStart) + " to today). Check that the first column is the date, written like 2010-03-21.", ok: "OK", single: true });
       return;
     }
     let msg = "Found " + fmtN(usable) + " dates from " + shortDate(plan.first) + " to " + shortDate(plan.last) + ": Qaza " + fmtN(plan.qaza.length) + " days, Current " + fmtN(plan.current.length) + " days. " +
@@ -1085,6 +1094,91 @@
   $("aodModal").addEventListener("click", e => { if (e.target === $("aodModal")) closeAod(); });
   $("aodOpen").addEventListener("click", async () => { if (!aodNow) return; closeAod(); showView("quran"); try { await qLoadMeta(); } catch (e) { /* shown by the reader */ } openReader(aodNow.s, aodNow.a); });
 
+  // ---------- Qaza start wizard (new people) ----------
+  var wzReady = false; const wz = { step: 0, edit: false, pending: null };
+  const wzNeeded = () => cloudOn && cloud.isSignedIn() && !readRanges() && (store.dayCounts().qaza + store.dayCounts().current === 0);
+  const wzYears = (a, b) => (C.dayNumber(b) - C.dayNumber(a)) / 365.25;
+  const wzDate = k => typeof k === "string" && C.isValidKey(k);
+  const wzErr = (en, ur) => { $("qzError").innerHTML = esc(en) + '<br><span lang="ur" dir="rtl">' + esc(ur) + '</span>'; $("qzError").hidden = false; };
+  const wzCurrent = () => wz.edit ? C.getRanges().currentStart : todayKey();
+  const wzTitles = ["Welcome", "Puberty (bulugh)", "Regular years", "Qaza start date"];
+  function wzShow() {
+    document.querySelectorAll("#qzWizard .qz-step").forEach(s => { s.hidden = Number(s.dataset.qz) !== wz.step; });
+    document.querySelectorAll("#qzDots i").forEach((d, i) => d.classList.toggle("on", i <= wz.step));
+    $("qzTitle").textContent = wzTitles[wz.step]; $("qzStepLbl").textContent = "QAZA TRACKER · " + (wz.step + 1) + " / 4";
+    $("qzBack").style.visibility = wz.step === 0 ? "hidden" : "visible";
+    $("qzNext").textContent = wz.step === 3 ? "Start tracking" : "Next"; $("qzError").hidden = true;
+  }
+  function wzSince() {
+    const b = $("qzBulugh").value, cur = wzCurrent();
+    if (!wzDate(b) || b >= cur) { $("qzSince").textContent = ""; return; }
+    const y = wzYears(b, cur), yy = Math.floor(y), mm = Math.floor((y - yy) * 12);
+    $("qzSince").innerHTML = "Since then: <b>" + yy + " years " + mm + " months</b><br><span lang=\"ur\" dir=\"rtl\">اس وقت سے: <b>" + urNum(yy) + " سال " + urNum(mm) + " مہینے</b></span>";
+  }
+  function wzSummary() {
+    const s = $("qzStart").value, cur = wzCurrent();
+    if (!wzDate(s) || s >= cur) { $("qzSummary").textContent = ""; return; }
+    const days = C.dayNumber(cur) - C.dayNumber(s), pr = days * 5, endK = C.getRanges && (function (k) { const [y, m, d] = k.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d - 1)); return t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(t.getUTCDate()).padStart(2, "0"); })(cur);
+    $("qzSummary").innerHTML = "Qaza: <b>" + longDate(s) + "</b> to <b>" + longDate(endK) + "</b> = " + fmtN(days) + " days = <b>" + fmtN(pr) + " prayers</b>." + (wz.edit ? "" : "<br>Your Current tracker starts today (" + longDate(cur) + ").") +
+      '<br><span lang="ur" dir="rtl">قضا: <b>' + urNum(days) + "</b> دن = <b>" + urNum(pr) + "</b> نمازیں۔" + (wz.edit ? "" : " آپ کا کرنٹ ٹریکر آج سے شروع ہو گا۔") + "</span>";
+  }
+  function openWizard(edit) {
+    wz.edit = !!edit; wz.step = edit ? 3 : 0; const r = C.getRanges();
+    $("qzBulugh").max = todayKey(); $("qzStart").max = todayKey();
+    if (edit) { $("qzStart").value = r.qazaStart; $("qzBulugh").value = r.qazaStart; }
+    wzShow(); wzSummary(); $("qzWizard").hidden = false;
+  }
+  function wzNext() {
+    const cur = wzCurrent();
+    if (wz.step === 1) {
+      const b = $("qzBulugh").value; if (!wzDate(b) || b >= cur) return wzErr("Please choose a date before today.", "براہ کرم آج سے پہلے کی کوئی تاریخ منتخب کریں۔");
+      const y = wzYears(b, cur); $("qzYearsEn").textContent = y.toFixed(1); $("qzYearsUr").textContent = urNum(y.toFixed(1)).replace(".", "٫"); $("qzRegular").max = y.toFixed(1);
+    }
+    if (wz.step === 2) {
+      const v = Number($("qzRegular").value), b = $("qzBulugh").value;
+      if ($("qzRegular").value === "" || !Number.isFinite(v) || v < 0 || v > wzYears(b, cur)) return wzErr("Write a number between 0 and " + wzYears(b, cur).toFixed(1) + ".", "۰ اور " + urNum(wzYears(b, cur).toFixed(1)).replace(".", "٫") + " کے درمیان کوئی عدد لکھیں۔");
+      const [y, m, d] = b.split("-").map(Number), t = new Date(Date.UTC(y, m - 1, d + Math.round(v * 365.25)));
+      let s = t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(t.getUTCDate()).padStart(2, "0");
+      if (s >= cur) { const [yy, mm, dd] = cur.split("-").map(Number), u = new Date(Date.UTC(yy, mm - 1, dd - 1)); s = u.getUTCFullYear() + "-" + String(u.getUTCMonth() + 1).padStart(2, "0") + "-" + String(u.getUTCDate()).padStart(2, "0"); }
+      $("qzStart").value = s; wzSummary();
+    }
+    if (wz.step === 3) {
+      const s = $("qzStart").value, b = $("qzBulugh").value;
+      if (!wzDate(s) || s >= cur) return wzErr("Please choose a start date before " + longDate(cur) + ".", longDate(cur) + " سے پہلے کی شروع کی تاریخ منتخب کریں۔");
+      if (!wz.edit && wzDate(b) && s < b) return wzErr("The Qaza start cannot be before puberty.", "قضا کی شروعات بلوغت سے پہلے نہیں ہو سکتی۔");
+      if (!C.setRanges(s, cur)) return wzErr("These dates are not valid.", "یہ تاریخیں درست نہیں ہیں۔");
+      try { storage.setItem(RKEY, JSON.stringify({ q: s, c: cur })); storage.removeItem("qaza-salah-ranges-pushed"); } catch (e) { /* ignore */ }
+      SI.setStart(cur); pushRanges();
+      const want = wz.pending || "qaza"; $("qzWizard").hidden = true;
+      cal.qaza = qazaStartMonth(); cal.current = C.activeCurrentMonth(todayKey());
+      showView(want); toast("Saved. Your Qaza starts on " + longDate(s) + "."); return;
+    }
+    wz.step++; wzShow();
+  }
+  $("qzNext").addEventListener("click", wzNext);
+  $("qzBack").addEventListener("click", () => { if (wz.step > 0 && !(wz.edit && wz.step === 3)) { wz.step--; wzShow(); } });
+  $("qzLater").addEventListener("click", () => { $("qzWizard").hidden = true; showView("overview"); });
+  $("qzBulugh").addEventListener("input", wzSince); $("qzStart").addEventListener("input", wzSummary);
+  $("qazaDatesBtn").addEventListener("click", () => { wz.pending = "qaza"; openWizard(true); });
+  const pushRanges = async () => {
+    const r = readRanges(); if (!r || !cloudOn || !cloud.isSignedIn()) return;
+    try { await cloud.settingsSave({ ranges: { q: r.q, c: r.c } }); storage.setItem("qaza-salah-ranges-pushed", "1"); } catch (e) { /* tries again next start */ }
+  };
+  // A person who already set their dates on another phone gets the same dates here (before records are merged).
+  async function pullRanges() {
+    if (!cloudOn || !cloud.isSignedIn() || readRanges()) return false;
+    try {
+      const s = await cloud.settingsGet();
+      if (s && s.ranges && C.setRanges(s.ranges.q, s.ranges.c)) { storage.setItem(RKEY, JSON.stringify({ q: s.ranges.q, c: s.ranges.c })); storage.setItem("qaza-salah-ranges-pushed", "1"); return true; }
+    } catch (e) { /* offline */ }
+    return false;
+  }
+  wzReady = true;
+  function wizardGate(next) {
+    if ((next === "qaza" || next === "current") && wzNeeded()) { wz.pending = next; openWizard(false); return true; }
+    return false;
+  }
+
   // ---------- Arkan-e-Islam ----------
   var arkReady = false;
   const AKEY = "qaza-salah-arkan-v1";
@@ -1175,6 +1269,10 @@
   applyName(); updateNav();
   renderOverview();
   renderSyncStatus(syncer.getStatus());
+  if (cloudOn && cloud.isSignedIn()) {
+    if (!readRanges()) pullRanges().then(ok => { if (ok) location.reload(); });
+    else { let pushed = null; try { pushed = storage.getItem("qaza-salah-ranges-pushed"); } catch (e) { /* ignore */ } if (!pushed) pushRanges(); }
+  }
   if (cloudOn && cloud.isSignedIn() && !accountSyncer.isConnected()) { syncer = accountSyncer; driveSyncer.pause(); accountSyncer.connectAccount(); }
   else if (syncer.isConnected()) syncer.syncNow();
   if (cloudOn && !cloud.isSignedIn()) { let skipped = false; try { skipped = storage.getItem(SKIP_KEY) === "1"; } catch (e) { /* ignore */ } if (!skipped) setTimeout(openAccount, 1600); }
