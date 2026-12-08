@@ -792,9 +792,21 @@
   }
   let tlib = BUILTIN.map(cleanTas), tAdmin = false, tFilter = "today", tOpen = null, tEditing = null;
   try { const r = JSON.parse(storage.getItem(TLIB_KEY) || "null"); if (Array.isArray(r)) tlib = r.map(cleanTas).filter(Boolean); } catch (e) { /* use the built-in list */ }
-  let tcnt = { counts: {}, total: {}, days: {} };
-  try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && typeof r === "object") ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(id => { const v = Math.floor(Number(r[k][id])); if (Number.isFinite(v) && v >= 0) tcnt[k][id] = v; }); }); if (r && r.days && typeof r.days === "object") Object.keys(r.days).forEach(k => { const v = Math.floor(Number(r.days[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.days[k] = v; }); } catch (e) { /* start fresh */ }
-  const tasDayAdd = n => { const k = ST.nowPlace().key; tcnt.days[k] = Math.max(0, (tcnt.days[k] || 0) + n); if (!tcnt.days[k]) delete tcnt.days[k]; const keys = Object.keys(tcnt.days).sort(); while (keys.length > 400) delete tcnt.days[keys.shift()]; };
+  let tcnt = { counts: {}, total: {}, days: {}, by: {} };
+  try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && typeof r === "object") ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(id => { const v = Math.floor(Number(r[k][id])); if (Number.isFinite(v) && v >= 0) tcnt[k][id] = v; }); }); if (r && r.days && typeof r.days === "object") Object.keys(r.days).forEach(k => { const v = Math.floor(Number(r.days[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.days[k] = v; });
+    if (r && r.by && typeof r.by === "object") Object.keys(r.by).forEach(id => { const o = r.by[id]; if (o && typeof o === "object") { tcnt.by[id] = {}; Object.keys(o).forEach(k => { const v = Math.floor(Number(o[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.by[id][k] = v; }); } }); } catch (e) { /* start fresh */ }
+  const tasPrune = o => { const keys = Object.keys(o).sort(); while (keys.length > 400) delete o[keys.shift()]; };
+  const tasDayAdd = (n, id) => {
+    const k = ST.nowPlace().key;
+    tcnt.days[k] = Math.max(0, (tcnt.days[k] || 0) + n); if (!tcnt.days[k]) delete tcnt.days[k]; tasPrune(tcnt.days);
+    if (id) { const o = tcnt.by[id] || (tcnt.by[id] = {}); o[k] = Math.max(0, (o[k] || 0) + n); if (!o[k]) delete o[k]; tasPrune(o); }
+  };
+  function tasStats(id) {
+    const key = ST.nowPlace().key, mon = key.slice(0, 7), o = tcnt.by[id] || {}; let m = 0;
+    Object.keys(o).forEach(k => { if (k.slice(0, 7) === mon) m += o[k]; });
+    return { today: o[key] || 0, month: m, all: tcnt.total[id] || 0 };
+  }
+  const tasStatLine = id => { const s = tasStats(id); return "Today " + fmtN(s.today) + " · This month " + fmtN(s.month) + " · All time " + fmtN(s.all); };
   function renderTasOverview() {
     const key = ST.nowPlace().key, mon = key.slice(0, 7); let m = 0, all = 0;
     Object.keys(tcnt.days).forEach(k => { if (k.slice(0, 7) === mon) m += tcnt.days[k]; });
@@ -824,7 +836,7 @@
       const c = tcnt.counts[t.id] || 0, isToday = t.slot === "weekday" && t.weekday === wd;
       return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span>' +
         '<p class="tas-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</p><p class="tas-tr">' + esc(t.title) + '</p>' + (t.en ? '<p class="tas-en">' + esc(t.en) + '</p>' : '') +
-        (t.ctx ? '<p class="tas-src" lang="ur" dir="auto">' + esc(t.ctx) + '</p>' : '') + '</button>';
+        (t.ctx ? '<p class="tas-src" lang="ur" dir="auto">' + esc(t.ctx) + '</p>' : '') + '<p class="tas-stats">' + esc(tasStatLine(t.id)) + '</p></button>';
     }).join("") : '<p class="circles-empty">Nothing here yet.</p>';
   }
   const NOTE_DEFAULT = "The same tasbeeh list for everybody. Tap one to read it and count.";
@@ -853,6 +865,7 @@
     $("tasbihTitle").textContent = t.title;
     $("tasbihAr").textContent = t.ar;
     $("tasbihCount").textContent = shown; $("tasbihTarget").textContent = "of " + t.target;
+    $("tasbihStats").textContent = tasStatLine(t.id);
     $("tasbihInfo").textContent = "Rounds completed: " + Math.floor(c / t.target) + " · Total counted: " + fmtN(tcnt.total[t.id] || 0);
     [["tasbihUr", "tasUrBlock", t.ur], ["tasbihEn", "tasEnBlock", t.en], ["tasbihCtx", "tasCtxBlock", t.ctx]].forEach(x => { $(x[0]).textContent = x[2]; $(x[1]).hidden = !x[2]; });
     $("tasbihCtx").dir = /[؀-ۿ]/.test(t.ctx) ? "rtl" : "ltr";
@@ -860,7 +873,7 @@
   }
   function tasTap() {
     const t = tasById(tOpen); if (!t) return;
-    tcnt.counts[t.id] = (tcnt.counts[t.id] || 0) + 1; tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1); tasSave();
+    tcnt.counts[t.id] = (tcnt.counts[t.id] || 0) + 1; tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1, t.id); tasSave();
     if (tcnt.counts[t.id] % t.target === 0) { toast("Round of " + t.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
     else { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ } }
     renderTasbih();
@@ -890,7 +903,13 @@
     catch (e) { fail(e.kind ? e.message : "Could not reach the server. Check your internet and try again."); }
     $("tasSave").disabled = false;
   }
-  onCard($("tasbihCard"), () => showView("tasbeeh"));
+  $("tasManualAdd").addEventListener("click", () => {
+    const t = tasById(tOpen); if (!t) return;
+    const n = Math.floor(Number($("tasManualN").value));
+    if (!Number.isFinite(n) || n < 1 || n > 100000) { toast("Write a number from 1 to 100000"); return; }
+    tcnt.counts[t.id] = (tcnt.counts[t.id] || 0) + n; tcnt.total[t.id] = (tcnt.total[t.id] || 0) + n; tasDayAdd(n, t.id); tasSave();
+    $("tasManualN").value = ""; toast(n + " added"); renderTasbih();
+  });
   $("tasBack").addEventListener("click", () => showView("overview"));
   $("tasFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { tFilter = b.dataset.f; renderTasbeeh(); } });
   $("tasList").addEventListener("click", e => { const b = e.target.closest("[data-id]"); if (b) openTasbih(b.dataset.id); });
@@ -908,7 +927,7 @@
   $("tasbihClose").addEventListener("click", closeTasbih);
   $("tasbihModal").addEventListener("click", e => { if (e.target === $("tasbihModal")) closeTasbih(); });
   $("tasbihTap").addEventListener("click", tasTap);
-  $("tasbihUndo").addEventListener("click", () => { const t = tasById(tOpen); if (t && (tcnt.counts[t.id] || 0) > 0) { tcnt.counts[t.id]--; tcnt.total[t.id] = Math.max(0, (tcnt.total[t.id] || 0) - 1); tasDayAdd(-1); tasSave(); renderTasbih(); } });
+  $("tasbihUndo").addEventListener("click", () => { const t = tasById(tOpen); if (t && (tcnt.counts[t.id] || 0) > 0) { tcnt.counts[t.id]--; tcnt.total[t.id] = Math.max(0, (tcnt.total[t.id] || 0) - 1); tasDayAdd(-1, t.id); tasSave(); renderTasbih(); } });
   $("tasbihReset").addEventListener("click", async () => {
     const t = tasById(tOpen); if (!t || !(tcnt.counts[t.id] > 0)) return;
     const ok = await confirmDialog({ title: "Start this count again?", message: "The count goes back to 0. The total on this phone is kept.", ok: "Reset" });

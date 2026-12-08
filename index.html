@@ -58,12 +58,6 @@
         <p class="times-note">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
       </section>
 
-      <section class="tas-ov" id="tasbihCard" role="button" tabindex="0" aria-label="Open Tasbeeh">
-        <p class="card-topline"><span>Tasbeeh</span><span class="arrow">↗</span></p>
-        <div class="tas-ov-row"><div><b id="tasToday">0</b><small>today</small></div><div><b id="tasMonth">0</b><small>this month</small></div><div><b id="tasAll">0</b><small>all time</small></div></div>
-        <span class="tas-ov-bars" id="tasBars"></span>
-      </section>
-
       <section class="overview-section">
         <div class="section-heading">
           <div>
@@ -199,6 +193,10 @@
         <button class="today-btn" id="tasBack">‹ Overview</button>
       </div>
       <p class="settings-info" id="tasNote">The same tasbeeh list for everybody. Tap one to read it and count.</p>
+      <section class="tas-ov" id="tasOv" aria-label="Tasbeeh totals">
+        <div class="tas-ov-row"><div><b id="tasToday">0</b><small>today</small></div><div><b id="tasMonth">0</b><small>this month</small></div><div><b id="tasAll">0</b><small>all time</small></div></div>
+        <span class="tas-ov-bars" id="tasBars"></span>
+      </section>
       <div class="chips" id="tasFilters"></div>
       <button class="primary-btn tas-add" id="tasAddBtn" hidden>+ Add tasbeeh</button>
       <div id="tasList"></div>
@@ -407,7 +405,9 @@
       <p class="tas-ar" id="tasbihAr" lang="ar" dir="rtl"></p>
       <button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button>
       <p class="settings-info tas-center" id="tasbihInfo"></p>
+      <p class="tas-mini-stats" id="tasbihStats"></p>
       <div class="sheet-actions"><button class="secondary-btn" id="tasbihUndo">Undo one</button><button class="primary-btn" id="tasbihReset">Reset</button></div>
+      <div class="tas-manual"><p class="eyebrow">ADD MANUALLY</p><div class="tas-manual-row"><input class="text-input" id="tasManualN" type="number" inputmode="numeric" min="1" max="100000" placeholder="How many did you recite?"><button class="primary-btn" id="tasManualAdd">Add</button></div></div>
       <div class="tas-block" id="tasUrBlock"><p class="eyebrow">اردو ترجمہ</p><p class="tas-ur" id="tasbihUr" lang="ur" dir="rtl"></p></div>
       <div class="tas-block" id="tasEnBlock"><p class="eyebrow">ENGLISH</p><p class="tas-en" id="tasbihEn"></p></div>
       <div class="tas-block" id="tasCtxBlock"><p class="eyebrow">CONTEXT · فضیلت</p><p class="tas-ur" id="tasbihCtx" lang="ur"></p></div>
