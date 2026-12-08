@@ -371,3 +371,23 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .chat-box{display:grid;grid-template-columns:1fr 76px;gap:8px;align-items:end}
 .chat-box .text-input{margin:0;resize:none;max-height:110px;font-family:inherit}
 .chat-box .primary-btn{height:46px}
+
+/* chat hub, friends, emoji */
+.bottom-nav .nav-item{position:relative}
+.nav-dot{position:absolute;top:6px;right:calc(50% - 20px);width:9px;height:9px;border-radius:50%;background:#d6452f}.nav-dot[hidden]{display:none}
+.hub-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:0 0 12px;box-shadow:var(--shadow)}
+.hub-card h3{margin:0 0 6px;font-size:15px}
+.hub-add{display:grid;grid-template-columns:1fr 92px 64px;gap:6px}.hub-add .text-input{margin:0;padding:11px 10px;font-size:15px}.hub-add .primary-btn{height:46px}
+.hub-h{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:14px 2px 6px}
+.fr-row,.fr-req{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:15px;padding:9px 12px;margin:0 0 7px}
+.fr-av{flex:0 0 36px;height:36px;border-radius:50%;background:var(--mint);color:var(--accent);display:grid;place-items:center;font-weight:750}
+.fr-mid{flex:1;min-width:0}.fr-mid b{display:block;font-size:14.5px}.fr-mid small{display:block;font-size:11.5px;color:var(--muted)}
+.fr-req{flex-wrap:wrap}.fr-btns{display:flex;gap:6px;width:100%;margin-top:4px}.fr-btns button,.fr-req>.secondary-btn{padding:8px 12px;font-size:12px}
+.hub-circles{width:100%;margin:4px 0 16px}
+.qz-error{background:#fbe9e6;color:#8a2b1f;border-radius:12px;padding:8px 12px;font-size:13px;margin:8px 0}.qz-error[hidden]{display:none}
+.chat-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}.chat-actions[hidden]{display:none}.chat-actions button{padding:9px 6px;font-size:12px}.danger{color:#a4402f}
+.chat-box{grid-template-columns:44px 1fr 76px}
+.emoji-btn{height:46px;border:1px solid var(--line);background:#f3efe4;border-radius:12px;font-size:21px;padding:0}
+.emoji-panel{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;margin:0 0 8px;max-height:150px;overflow-y:auto}.emoji-panel[hidden]{display:none}
+.emoji-panel button{border:0;background:transparent;font-size:22px;padding:5px 0;border-radius:8px}.emoji-panel button:active{background:var(--mint)}
+.bottom-nav.six .nav-item small{font-size:9px}

@@ -172,6 +172,16 @@
     const chatList = circle => rpc("chat_list", { p_circle: circle });
     const chatDelete = id => rpc("chat_delete", { p_id: id });
     const chatLatest = () => rpc("chat_latest");
+    const setUsername = u => rpc("set_username", { p: u });
+    const friendsOverview = () => rpc("friends_overview");
+    const friendRequest = (u, label) => rpc("friend_request", { p_username: u, p_label: label });
+    const friendRespond = (id, accept, label) => rpc("friend_respond", { p_id: id, p_accept: accept, p_label: label });
+    const friendRemove = id => rpc("friend_remove", { p_id: id });
+    const friendLabel = (id, label) => rpc("friend_label", { p_id: id, p_label: label });
+    const dmSend = (to, body) => rpc("dm_send", { p_to: to, p_body: body });
+    const dmList = who => rpc("dm_list", { p_with: who });
+    const dmDelete = id => rpc("dm_delete", { p_id: id });
+    const dmLatest = () => rpc("dm_latest");
     const circleStatus = day => rpc("circle_status", { p_day: day });
     // Tasbeeh library: the same list for everybody (readable even when signed out); only the admin can change it.
     async function tasbeehList() {
@@ -191,7 +201,7 @@
     load();
     return {
       configured, friendly, signUp, signIn, signOut, refresh, loadProfile, saveProfile, transport,
-      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, chatSend, chatList, chatDelete, chatLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
+      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, chatSend, chatList, chatDelete, chatLatest, setUsername, friendsOverview, friendRequest, friendRespond, friendRemove, friendLabel, dmSend, dmList, dmDelete, dmLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
       isSignedIn: () => !!session, getUser: () => (session ? session.user : null), getProfile: () => (session ? session.profile : null)
     };
   }

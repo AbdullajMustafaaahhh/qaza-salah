@@ -183,7 +183,7 @@
     $("welcomeName").textContent = ur || (name === "Asim Shahzad" ? "عاصم شہزاد" : name); $("splashName").textContent = name;
   }
   function updateNav() {
-    $("circlesNav").hidden = !cloudOn;
+    $("chatNav").hidden = !cloudOn;
     document.querySelector(".bottom-nav").classList.toggle("five", !cloudOn);
     document.querySelector(".bottom-nav").classList.toggle("six", cloudOn);
   }
@@ -193,13 +193,15 @@
     if (typeof wizardGate === "function" && wzReady && wizardGate(next)) next = "overview";
     view = next; selected = null;
     if (next === "habits") habitDate = todayKey();
-    document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === (next === "chat" ? "circles" : next)));
+    document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === (next === "chat" ? "chats" : next)));
     $("overviewSection").hidden = next !== "overview";
     $("habitsSection").hidden = next !== "habits";
     $("trackerSection").hidden = next !== "qaza" && next !== "current";
     $("circlesSection").hidden = next !== "circles";
     $("tasbeehSection").hidden = next !== "tasbeeh";
     $("chatSection").hidden = next !== "chat";
+    $("chatsSection").hidden = next !== "chats";
+    if (next === "chats") renderChats();
     if (next !== "chat") stopChatPoll();
     $("quranSection").hidden = next !== "quran";
     $("arkanSection").hidden = next !== "arkan";
@@ -671,7 +673,7 @@
   $("circleClose").addEventListener("click", () => { $("circleModal").hidden = true; });
   $("circlesList").addEventListener("click", async e => {
     const code = e.target.closest("[data-code]"), leave = e.target.closest("[data-leave]"), chat = e.target.closest("[data-chat]");
-    if (chat) { openChat(chat.dataset.chat, chat.dataset.name); return; }
+    if (chat) { openChat("circle", chat.dataset.chat, chat.dataset.name); return; }
     if (code) shareCode(code.dataset.code);
     else if (leave) {
       const ok = await confirmDialog({ title: "Leave this circle?", message: "You will no longer see " + leave.dataset.name + " and they will no longer see you.", ok: "Leave" });
@@ -1100,9 +1102,10 @@
   $("aodModal").addEventListener("click", e => { if (e.target === $("aodModal")) closeAod(); });
   $("aodOpen").addEventListener("click", async () => { if (!aodNow) return; closeAod(); showView("quran"); try { await qLoadMeta(); } catch (e) { /* shown by the reader */ } openReader(aodNow.s, aodNow.a); });
 
-  // ---------- circle chat ----------
-  var chatCircle = null, chatTimer = null, chatLastId = 0, chatBusy = false;
+  // ---------- chat: circles (group) and friends (private) ----------
+  var chatKind = "circle", chatCircle = null, chatTimer = null, chatLastId = 0, chatBusy = false, chatFrom = "chats", chatFriend = null;
   function stopChatPoll() { clearInterval(chatTimer); chatTimer = null; }
+  const seenKey = () => "qaza-salah-chat-seen-" + (chatKind === "dm" ? "dm-" : "") + chatCircle;
   const chatTime = iso => { const d = new Date(iso); if (isNaN(d)) return ""; const h = d.getHours() % 12 || 12, m = String(d.getMinutes()).padStart(2, "0"); return d.getDate() + " " + C.MONTHS[d.getMonth()].slice(0, 3) + ", " + h + ":" + m + (d.getHours() >= 12 ? " PM" : " AM"); };
   function paintChat(msgs, force) {
     const box = $("chatList"), last = msgs.length ? msgs[msgs.length - 1].id : 0;
@@ -1111,31 +1114,112 @@
     chatLastId = last;
     box.innerHTML = msgs.length ? msgs.map(m => '<div class="chat-msg' + (m.me ? " me" : "") + '"><p class="chat-who">' + (m.me ? "You" : esc(m.name)) + ' · ' + esc(chatTime(m.at)) + (m.me ? ' <button class="chat-del" data-del="' + m.id + '" aria-label="Delete message">×</button>' : "") + '</p><p class="chat-body" dir="auto">' + esc(m.body) + '</p></div>').join("") : '<p class="circles-empty">No messages yet. Say Assalam-o-Alaikum!</p>';
     if (near) box.scrollTop = box.scrollHeight;
-    try { if (last) storage.setItem("qaza-salah-chat-seen-" + chatCircle, String(last)); } catch (e) { /* ignore */ }
+    try { if (last) storage.setItem(seenKey(), String(last)); } catch (e) { /* ignore */ }
+    checkUnread();
   }
   async function loadChat(force) {
     if (!chatCircle || chatBusy || view !== "chat") return; chatBusy = true;
-    try { paintChat(await cloud.chatList(chatCircle), force); } catch (e) { if (force) $("chatList").innerHTML = '<p class="circles-empty">' + esc(e.kind ? e.message : "Could not reach the server. Check your internet.") + '</p>'; }
+    try { paintChat(await (chatKind === "dm" ? cloud.dmList(chatCircle) : cloud.chatList(chatCircle)), force); } catch (e) { if (force) $("chatList").innerHTML = '<p class="circles-empty">' + esc(e.kind ? e.message : "Could not reach the server. Check your internet.") + '</p>'; }
     chatBusy = false;
   }
-  function openChat(id, name) {
-    chatCircle = id; chatLastId = 0; $("chatTitle").textContent = name; $("chatList").innerHTML = '<p class="circles-empty">Loading...</p>';
+  function openChat(kind, id, name, friend) {
+    chatKind = kind; chatCircle = id; chatLastId = 0; chatFriend = friend || null; chatFrom = view === "circles" ? "circles" : "chats";
+    $("chatTitle").textContent = name; $("chatList").innerHTML = '<p class="circles-empty">Loading...</p>';
+    $("chatNote").textContent = kind === "dm" ? "Only you and " + name + " can read this." : "Only people in this circle can read this.";
+    $("chatActions").hidden = kind !== "dm"; $("emojiPanel").hidden = true;
+    if (kind === "dm" && friend) $("chatLabelBtn").textContent = friend.label === "family" ? "Move to Friends" : "Move to Family";
     showView("chat"); loadChat(true); stopChatPoll(); chatTimer = setInterval(() => { if (!document.hidden) loadChat(false); }, 5000);
   }
   async function sendChat() {
     const v = $("chatInput").value.trim(); if (!v || !chatCircle) return;
     $("chatSend").disabled = true;
-    try { await cloud.chatSend(chatCircle, v); $("chatInput").value = ""; chatLastId = 0; await loadChat(true); }
+    try { await (chatKind === "dm" ? cloud.dmSend(chatCircle, v) : cloud.chatSend(chatCircle, v)); $("chatInput").value = ""; chatLastId = 0; await loadChat(true); }
     catch (e) { toast(e.kind ? e.message : "Could not send. Check your internet."); }
     $("chatSend").disabled = false;
   }
   $("chatSend").addEventListener("click", sendChat);
   $("chatInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
-  $("chatBack").addEventListener("click", () => { showView("circles"); });
+  $("chatBack").addEventListener("click", () => { showView(chatFrom); });
   $("chatList").addEventListener("click", async e => {
     const b = e.target.closest("[data-del]"); if (!b) return;
-    try { await cloud.chatDelete(Number(b.dataset.del)); chatLastId = 0; loadChat(true); } catch (err) { toast("Could not delete."); }
+    try { await (chatKind === "dm" ? cloud.dmDelete(Number(b.dataset.del)) : cloud.chatDelete(Number(b.dataset.del))); chatLastId = 0; loadChat(true); } catch (err) { toast("Could not delete."); }
   });
+  const EMOJIS = "😊 😀 😂 🤣 😍 🥰 😘 😇 🙂 😉 😎 🤗 🤔 😢 😭 😔 😴 🤲 🙏 🕋 🕌 🌙 ⭐ 📿 📖 ❤️ 💚 💙 🤍 🌹 🌸 ☀️ 🌧️ ✨ 🎉 🎁 👍 👏 💪 🤝 👋 ✅ ❌ 🔥 💯 🍽️ ☕ 🍎 🏠 🚗 ✈️ 📞 💬 🎂 😅 😁 🥹 😌 🤲🏻 🫶".split(" ");
+  $("emojiPanel").innerHTML = EMOJIS.map(x => '<button type="button" data-emo="' + x + '">' + x + '</button>').join("");
+  $("emojiBtn").addEventListener("click", () => { $("emojiPanel").hidden = !$("emojiPanel").hidden; });
+  $("emojiPanel").addEventListener("click", e => {
+    const b = e.target.closest("[data-emo]"); if (!b) return; const t = $("chatInput"), s = t.selectionStart == null ? t.value.length : t.selectionStart, en = t.selectionEnd == null ? s : t.selectionEnd;
+    t.value = t.value.slice(0, s) + b.dataset.emo + t.value.slice(en); const p = s + b.dataset.emo.length; try { t.setSelectionRange(p, p); } catch (x) { /* ignore */ } t.focus();
+  });
+  $("chatLabelBtn").addEventListener("click", async () => {
+    if (!chatFriend) return; const to = chatFriend.label === "family" ? "friend" : "family";
+    try { await cloud.friendLabel(chatFriend.id, to); chatFriend.label = to; $("chatLabelBtn").textContent = to === "family" ? "Move to Friends" : "Move to Family"; toast("Moved to " + (to === "family" ? "Family" : "Friends") + "."); } catch (e) { toast(e.kind ? e.message : "Could not change."); }
+  });
+  $("chatRemoveBtn").addEventListener("click", async () => {
+    if (!chatFriend) return;
+    const ok = await confirmDialog({ title: "Remove " + chatFriend.name + "?", message: "You will no longer be friends and your messages with them are deleted.", ok: "Remove" });
+    if (!ok) return;
+    try { await cloud.friendRemove(chatFriend.id); toast("Removed."); showView("chats"); } catch (e) { toast(e.kind ? e.message : "Could not remove."); }
+  });
+
+  // ---------- chat hub: username, requests, friends, circles ----------
+  let hubData = null, dmNew = {}, circNew = {};
+  const dmSeen = id => { try { return Number(storage.getItem("qaza-salah-chat-seen-dm-" + id)) || 0; } catch (e) { return 0; } };
+  async function checkUnread() {
+    if (!cloudOn || !cloud.isSignedIn()) { $("chatNavDot").hidden = true; return; }
+    try {
+      const [d, c] = await Promise.all([cloud.dmLatest(), cloud.chatLatest()]);
+      dmNew = {}; circNew = {};
+      (d || []).forEach(x => { if (x.last_id > dmSeen(x.friend_id)) dmNew[x.friend_id] = true; });
+      (c || []).forEach(x => { if (x.last_id > chatSeen(x.circle_id)) circNew[x.circle_id] = true; });
+      $("chatNavDot").hidden = !(Object.keys(dmNew).length || Object.keys(circNew).length);
+    } catch (e) { /* offline */ }
+  }
+  const friendRow = f => '<button class="fr-row" data-open="' + esc(f.id) + '"><span class="fr-av">' + esc((f.name || "?").trim().charAt(0).toUpperCase()) + '</span><span class="fr-mid"><b>' + esc(f.name) + '</b><small>@' + esc(f.username || "") + '</small></span>' + (dmNew[f.id] ? '<i class="chat-dot"></i>' : "") + '<span class="arrow">›</span></button>';
+  async function renderChats() {
+    const body = $("chatsBody");
+    if (!(cloudOn && cloud.isSignedIn())) { body.innerHTML = '<p class="circles-empty">Sign in to chat with friends and family.</p><button class="primary-btn" id="chatsSignIn">Sign in or create account</button>'; $("chatsSignIn").addEventListener("click", openAccount); return; }
+    if (!hubData) body.innerHTML = '<p class="circles-empty">Loading...</p>';
+    try {
+      const [ov, circles] = await Promise.all([cloud.friendsOverview(), cloud.myCircles(), checkUnread()]);
+      if (view !== "chats") return;
+      hubData = ov;
+      if (!ov.username) { body.innerHTML = '<div class="hub-card"><h3>Choose your username</h3><p class="settings-info">Friends will find you with it. 3 to 20 letters, numbers or _ (for example asim_s). You can use it only once, choose carefully.</p><input class="text-input" id="chUser" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="username"><button class="primary-btn" id="chUserSave" style="width:100%">Save username</button><p class="qz-error" id="chUserErr" hidden></p></div>'; return; }
+      const acc = ov.items.filter(x => x.status === "accepted"), inc = ov.items.filter(x => x.status === "pending_in"), out = ov.items.filter(x => x.status === "pending_out");
+      const fam = acc.filter(x => x.label === "family"), fr = acc.filter(x => x.label !== "family");
+      body.innerHTML = '<p class="settings-info">Your username: <b>@' + esc(ov.username) + '</b></p>' +
+        '<div class="hub-card"><h3>Add by username</h3><div class="hub-add"><input class="text-input" id="chAddUser" maxlength="21" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="@username"><select class="text-input" id="chAddLabel"><option value="friend">Friend</option><option value="family">Family</option></select><button class="primary-btn" id="chAddBtn">Add</button></div><p class="qz-error" id="chAddErr" hidden></p></div>' +
+        (inc.length ? '<h3 class="hub-h">Requests</h3>' + inc.map(x => '<div class="fr-req"><span class="fr-av">' + esc((x.name || "?").charAt(0).toUpperCase()) + '</span><span class="fr-mid"><b>' + esc(x.name) + '</b><small>@' + esc(x.username || "") + ' wants to add you</small></span><span class="fr-btns"><button class="primary-btn" data-acc="' + esc(x.id) + '" data-lab="friend">Friend</button><button class="primary-btn" data-acc="' + esc(x.id) + '" data-lab="family">Family</button><button class="secondary-btn" data-dec="' + esc(x.id) + '">No</button></span></div>').join("") : "") +
+        (fam.length ? '<h3 class="hub-h">Family</h3>' + fam.map(friendRow).join("") : "") +
+        '<h3 class="hub-h">Friends</h3>' + (fr.length ? fr.map(friendRow).join("") : '<p class="circles-empty">No friends yet. Add someone by username above.</p>') +
+        (out.length ? '<h3 class="hub-h">Waiting for answer</h3>' + out.map(x => '<div class="fr-req"><span class="fr-av">' + esc((x.name || "?").charAt(0).toUpperCase()) + '</span><span class="fr-mid"><b>' + esc(x.name) + '</b><small>@' + esc(x.username || "") + ' · request sent</small></span><button class="secondary-btn" data-cancel="' + esc(x.id) + '">Cancel</button></div>').join("") : "") +
+        '<h3 class="hub-h">Circles</h3>' + (circles.length ? circles.map(c => '<button class="fr-row" data-circ="' + esc(c.id) + '" data-name="' + esc(c.name) + '"><span class="fr-av">◎</span><span class="fr-mid"><b>' + esc(c.name) + '</b><small>' + c.members + (c.members === 1 ? " member" : " members") + ' · group chat</small></span>' + (circNew[c.id] ? '<i class="chat-dot"></i>' : "") + '<span class="arrow">›</span></button>').join("") : '<p class="circles-empty">You are not in a circle yet.</p>') +
+        '<button class="secondary-btn hub-circles" id="chManageCircles">Create or join a circle</button>';
+    } catch (e) {
+      if (view !== "chats") return;
+      body.innerHTML = '<p class="circles-empty">' + esc(e.kind ? e.message : "Could not reach the server. Check your internet and press Refresh.") + '</p>';
+    }
+  }
+  $("chatsRefresh").addEventListener("click", () => { hubData = null; renderChats(); });
+  $("chatsBody").addEventListener("click", async e => {
+    const t = e.target, q = s => t.closest(s);
+    try {
+      if (q("#chUserSave")) {
+        const r = await cloud.setUsername($("chUser").value); toast("Username saved: @" + r.username); renderChats();
+      } else if (q("#chAddBtn")) {
+        const r = await cloud.friendRequest($("chAddUser").value, $("chAddLabel").value); toast(r.accepted ? "You are now connected." : "Request sent."); renderChats();
+      } else if (q("[data-acc]")) { await cloud.friendRespond(q("[data-acc]").dataset.acc, true, q("[data-acc]").dataset.lab); renderChats(); }
+      else if (q("[data-dec]")) { await cloud.friendRespond(q("[data-dec]").dataset.dec, false, "friend"); renderChats(); }
+      else if (q("[data-cancel]")) { await cloud.friendRemove(q("[data-cancel]").dataset.cancel); renderChats(); }
+      else if (q("[data-open]")) { const f = hubData.items.find(x => x.id === q("[data-open]").dataset.open); if (f) openChat("dm", f.id, f.name, f); }
+      else if (q("[data-circ]")) openChat("circle", q("[data-circ]").dataset.circ, q("[data-circ]").dataset.name);
+      else if (q("#chManageCircles")) showView("circles");
+    } catch (err) {
+      const box = $("chUserErr") && q("#chUserSave") ? $("chUserErr") : $("chAddErr");
+      if (box && (q("#chUserSave") || q("#chAddBtn"))) { box.textContent = err.kind ? err.message : "Could not reach the server."; box.hidden = false; } else toast(err.kind ? err.message : "Could not reach the server.");
+    }
+  });
+  setInterval(() => { if (!document.hidden) checkUnread(); }, 60000);
 
   // ---------- Qaza start wizard (new people) ----------
   var wzReady = false; const wz = { step: 0, edit: false, pending: null };
@@ -1296,7 +1380,7 @@
   $("todoBack").addEventListener("click", () => showView("overview"));
 
   // ---------- side menu ----------
-  function openDrawer() { $("drawerCircles").hidden = !cloudOn; $("drawer").hidden = false; $("menuBtn").setAttribute("aria-expanded", "true"); }
+  function openDrawer() { $("drawerCircles").hidden = !cloudOn; $("drawerChats").hidden = !cloudOn; $("drawer").hidden = false; $("menuBtn").setAttribute("aria-expanded", "true"); }
   function closeDrawer() { $("drawer").hidden = true; $("menuBtn").setAttribute("aria-expanded", "false"); }
   $("menuBtn").addEventListener("click", openDrawer);
   $("drawerClose").addEventListener("click", closeDrawer);
@@ -1306,7 +1390,7 @@
   $("urNameInput").addEventListener("input", e => { try { storage.setItem("qaza-salah-urdu-name", e.target.value.trim()); } catch (x) { /* ignore */ } applyName(); });
 
   // ---------- start ----------
-  renderArkanSummary(); renderTodoSummary();
+  renderArkanSummary(); renderTodoSummary(); checkUnread();
   loadAyahOfDay(); renderTasOverview();
   renderTimes(); renderHijri(); renderInsights();
   applyName(); updateNav();

@@ -255,15 +255,27 @@
       <div id="circlesList"></div>
     </section>
 
+    <!-- CHAT HUB -->
+    <section class="tracker-section" id="chatsSection" hidden>
+      <div class="section-heading tracker-heading">
+        <div><p class="eyebrow">MESSAGES</p><h2>Chat</h2></div>
+        <button class="today-btn" id="chatsRefresh">Refresh</button>
+      </div>
+      <div id="chatsBody"></div>
+    </section>
+
     <!-- CHAT -->
     <section class="tracker-section" id="chatSection" hidden>
       <div class="section-heading tracker-heading">
         <div><p class="eyebrow">CIRCLE CHAT</p><h2 id="chatTitle">Chat</h2></div>
-        <button class="today-btn" id="chatBack">‹ Circles</button>
+        <button class="today-btn" id="chatBack">‹ Back</button>
       </div>
-      <p class="settings-info">Only people in this circle can read this. Text only. Messages disappear after 7 days.</p>
+      <p class="settings-info"><span id="chatNote">Only people in this circle can read this.</span> Text and emojis only. Messages disappear after 7 days.</p>
+      <div class="chat-actions" id="chatActions" hidden><button class="secondary-btn" id="chatLabelBtn">Mark as family</button><button class="secondary-btn danger" id="chatRemoveBtn">Remove</button></div>
       <div class="chat-list" id="chatList"></div>
+      <div class="emoji-panel" id="emojiPanel" hidden></div>
       <div class="chat-box">
+        <button class="emoji-btn" id="emojiBtn" aria-label="Emojis">😊</button>
         <textarea class="text-input" id="chatInput" rows="1" maxlength="1000" placeholder="Write a message" dir="auto"></textarea>
         <button class="primary-btn" id="chatSend">Send</button>
       </div>
@@ -271,11 +283,11 @@
 
     <nav class="bottom-nav five" aria-label="Main navigation">
       <button class="nav-item active" data-tab="overview"><span>⌂</span><small>Overview</small></button>
+      <button class="nav-item" data-tab="chats" id="chatNav" hidden><span>✉</span><small>Chat</small><i class="nav-dot" id="chatNavDot" hidden></i></button>
       <button class="nav-item" data-tab="quran"><span>☪</span><small>Quran</small></button>
       <button class="nav-item" data-tab="tasbeeh"><span>✦</span><small>Tasbeeh</small></button>
       <button class="nav-item" data-tab="qaza"><span>☾</span><small>Qaza Tracker</small></button>
       <button class="nav-item" data-tab="current"><span>◷</span><small>Current</small></button>
-      <button class="nav-item" data-tab="circles" id="circlesNav" hidden><span>☺</span><small>Circles</small></button>
     </nav>
   </main>
 
@@ -468,6 +480,7 @@
       <div class="drawer-head"><b>Menu</b><button class="close-btn" id="drawerClose" aria-label="Close menu">×</button></div>
       <div class="drawer-list" id="drawerList">
         <button data-go="overview"><span>⌂</span>Overview</button>
+        <button data-go="chats" id="drawerChats" hidden><span>✉</span>Chat and Friends</button>
         <button data-go="quran"><span>☪</span>Quran</button>
         <button data-go="tasbeeh"><span>✦</span>Tasbeeh</button>
         <button data-go="qaza"><span>☾</span>Qaza Tracker</button>
