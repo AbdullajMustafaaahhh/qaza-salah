@@ -873,14 +873,9 @@
     try {
       const list = await cloud.tasbeehList();
       if (Array.isArray(list)) { tlib = list.map(cleanTas).filter(Boolean); try { storage.setItem(TLIB_KEY, JSON.stringify(tlib)); } catch (e) { /* ignore */ } }
-    } catch (e) { listOk = false; note = e && e.kind ? "The online tasbeeh list is not ready yet. Run schema.sql in Supabase (README, Hissa 1, steps 1-2)." : "No internet. Showing the saved list."; }
+    } catch (e) { listOk = false; note = e && e.kind ? NOTE_DEFAULT + " (The online list is not available right now. Showing the saved list.)" : "No internet. Showing the saved list."; }
     tAdmin = false;
-    try { tAdmin = await cloud.tasbeehIsAdmin(); } catch (e) { tAdmin = false; if (listOk && e && e.kind) note = "Admin check failed. Run schema.sql in Supabase again (README, Hissa 1, steps 1-2)."; }
-    if (listOk && !tAdmin) {
-      const u = cloud.getUser();
-      note = cloud.isSignedIn() ? NOTE_DEFAULT + " Only the admin can add tasbeehs. To become admin, run the admin line in Supabase (README Hissa 1, step 3) with this account's email: " + (u && u.email ? u.email : "(your email)")
-        : NOTE_DEFAULT + " Sign in with the admin account to add tasbeehs.";
-    }
+    try { tAdmin = await cloud.tasbeehIsAdmin(); } catch (e) { tAdmin = false;  }
     $("tasNote").textContent = note;
     renderTasbeeh();
     if (!$("tasbihModal").hidden) renderTasbih();
