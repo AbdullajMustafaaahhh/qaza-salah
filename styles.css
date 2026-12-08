@@ -358,3 +358,16 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .qz-calc span[lang=ur]{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14px;line-height:2.3;display:block}
 .qz-error{background:#fbe9e6;color:#8a2b1f;border-radius:12px;padding:8px 12px;font-size:13px;margin:8px 0}.qz-error[hidden]{display:none}.qz-error span{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14px;line-height:2.2;display:block}
 .qz-change{width:100%;margin:8px 0 0}.qz-change[hidden]{display:none}
+
+/* circle chat */
+.chat-open{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#f3efe4;color:var(--accent);border-radius:14px;padding:7px 13px;font-size:12.5px;font-weight:700;margin:8px 0 2px}
+.chat-dot{width:8px;height:8px;border-radius:50%;background:#d6452f;display:inline-block}
+.chat-list{background:#fff;border:1px solid var(--line);border-radius:18px;padding:10px;height:min(52dvh,460px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.chat-msg{max-width:84%;align-self:flex-start;background:#f3efe4;border-radius:14px 14px 14px 4px;padding:7px 11px}
+.chat-msg.me{align-self:flex-end;background:var(--mint);border-radius:14px 14px 4px 14px}
+.chat-who{font-size:10.5px;color:var(--muted);margin:0 0 2px;font-weight:650}
+.chat-body{margin:0;font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.chat-del{border:0;background:transparent;color:var(--muted);font-size:14px;padding:0 0 0 6px}
+.chat-box{display:grid;grid-template-columns:1fr 76px;gap:8px;align-items:end}
+.chat-box .text-input{margin:0;resize:none;max-height:110px;font-family:inherit}
+.chat-box .primary-btn{height:46px}

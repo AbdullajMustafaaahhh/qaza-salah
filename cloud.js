@@ -168,6 +168,10 @@
     const joinCircle = code => rpc("join_circle", { p_code: code });
     const leaveCircle = id => rpc("leave_circle", { p_id: id });
     const myCircles = () => rpc("my_circles");
+    const chatSend = (circle, body) => rpc("chat_send", { p_circle: circle, p_body: body });
+    const chatList = circle => rpc("chat_list", { p_circle: circle });
+    const chatDelete = id => rpc("chat_delete", { p_id: id });
+    const chatLatest = () => rpc("chat_latest");
     const circleStatus = day => rpc("circle_status", { p_day: day });
     // Tasbeeh library: the same list for everybody (readable even when signed out); only the admin can change it.
     async function tasbeehList() {
@@ -187,7 +191,7 @@
     load();
     return {
       configured, friendly, signUp, signIn, signOut, refresh, loadProfile, saveProfile, transport,
-      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
+      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, chatSend, chatList, chatDelete, chatLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
       isSignedIn: () => !!session, getUser: () => (session ? session.user : null), getProfile: () => (session ? session.profile : null)
     };
   }
