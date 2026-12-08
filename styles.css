@@ -293,3 +293,57 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .tas-manual-row{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:start}
 .tas-manual-row .text-input{margin:0}
 .tas-manual-row .primary-btn{height:46px}
+
+/* greeting + date card */
+.top-bism{font-size:22px;line-height:1.8;text-align:center;margin:0 0 2px}
+.aod-head{margin:0 0 8px}
+.greet{text-align:center;padding:2px 0 8px}
+.greet-ar{font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:24px;line-height:1.7;color:var(--accent);margin:0}
+.greet-name{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:20px;line-height:2.1;font-weight:400;margin:0;color:var(--ink)}
+.date-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:10px 14px;margin:0 0 10px;box-shadow:var(--shadow)}
+.date-en small{display:block;font-size:9.5px;letter-spacing:1.4px;font-weight:750;color:var(--muted)}
+.date-en b{font-size:16px;letter-spacing:-.2px}
+.date-ur{display:flex;align-items:center;gap:6px}
+.date-ur #hijriText{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.2;color:var(--accent)}
+.date-ur .hijri-adj{width:24px;height:24px;font-size:14px;opacity:.55}
+/* overview duo cards */
+.ov-duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
+.ov-duo .progress-card{margin:0;padding:12px 14px}
+.duo-big{display:block;font-size:26px;font-weight:760;letter-spacing:-.8px;margin-top:6px;color:var(--accent)}
+.ov-duo .progress-caption{margin:0}
+/* side menu */
+.brand-mark{border:0;cursor:pointer}
+.drawer-backdrop{position:fixed;inset:0;z-index:30;background:rgba(18,29,38,.4)}.drawer-backdrop[hidden]{display:none}
+.drawer-panel{width:min(78vw,320px);height:100%;background:#fbf8f0;padding:12px 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;box-shadow:8px 0 30px rgba(0,0,0,.2);animation:slideIn .18s ease-out}
+@keyframes slideIn{from{transform:translateX(-30px);opacity:.4}to{transform:none;opacity:1}}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.drawer-head b{font-size:18px}
+.drawer-list{overflow:auto;flex:1;display:grid;align-content:start;gap:4px}
+.drawer-list button{display:flex;align-items:center;gap:12px;border:0;background:transparent;border-radius:12px;padding:13px 10px;font-size:15px;font-weight:650;color:var(--ink);text-align:left}
+.drawer-list button[hidden]{display:none}
+.drawer-list button:active{background:var(--mint)}
+.drawer-list span{width:26px;text-align:center;color:var(--accent);font-size:18px}
+.drawer-foot{font-size:11px;color:var(--muted);margin:8px 4px 0}
+/* arkan */
+.ark-intro{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.4;background:var(--mint);color:var(--ink);border-radius:16px;padding:10px 14px;margin:0 0 12px}
+.ark-intro small{display:block;text-align:left;font-family:inherit;font-size:11px;color:var(--muted);line-height:1.4}
+.ark-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;margin:0 0 12px;box-shadow:var(--shadow)}
+.ark-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px}.ark-title b{font-size:17px}.ark-title span{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:19px;color:var(--accent)}
+.ark-ar{font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:28px;line-height:2.2;text-align:center;color:var(--accent);margin:4px 0}
+.ark-tr{font-size:15.5px;line-height:2.3;margin:2px 0 8px}
+.ark-tick{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:#f3efe4;border-radius:14px;padding:11px 12px;font-size:14px;font-weight:700;color:var(--ink);margin:6px 0 8px}
+.ark-tick span{flex:0 0 26px;height:26px;border-radius:8px;border:2px solid var(--accent);display:grid;place-items:center;color:#fff;font-size:15px}
+.ark-tick.on{background:var(--mint);border-color:var(--accent)}.ark-tick.on span{background:var(--accent)}
+.ark-tick.auto{cursor:default}
+.ark-extra{white-space:pre-wrap;font-size:14.5px;line-height:2.3;margin:4px 0 8px;color:var(--ink);background:#faf6ea;border-radius:12px;padding:8px 12px}
+.ark-had{border-top:1px dashed var(--line);padding-top:8px;margin-top:6px}
+.ark-had p{margin:2px 0}.ark-had p[lang=ur]{font-size:15px;line-height:2.3}.ark-had .en{font-size:12.5px;color:#4a5760;line-height:1.5}.ark-had small{font-size:11px;color:var(--muted);font-weight:700}
+[lang="ur"],.ark-tr,.ark-extra{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif}
+/* todo */
+.todo-add{display:grid;grid-template-columns:1fr 80px;gap:8px;margin:0 0 12px}.todo-add .text-input{margin:0}.todo-add .primary-btn{height:46px}
+.todo-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 10px;margin:0 0 8px}
+.todo-check{flex:0 0 28px;height:28px;border-radius:9px;border:2px solid var(--accent);background:#fff;color:#fff;font-size:16px;padding:0}
+.todo-row.done .todo-check{background:var(--accent)}
+.todo-text{flex:1;min-width:0;font-size:15px;word-break:break-word}
+.todo-row.done .todo-text{text-decoration:line-through;color:var(--muted)}
+.todo-del{border:0;background:transparent;color:var(--muted);font-size:22px;width:34px;height:34px}
+.todo-clear{width:100%;margin:6px 0 4px}

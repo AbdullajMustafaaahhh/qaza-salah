@@ -168,13 +168,14 @@
     }
   }
 
-  function refreshAll() { renderOverview(); renderCalendar(); renderHabits(); }
+  function refreshAll() { renderOverview(); renderCalendar(); renderHabits(); if (arkReady) renderArkanSummary(); }
 
   // The greeting shows the name of the signed-in person (Asim Shahzad when nobody is signed in).
   function applyName() {
     const pr = cloudOn && cloud.isSignedIn() ? cloud.getProfile() : null;
     const name = pr && pr.name ? pr.name : "Asim Shahzad";
-    $("welcomeName").textContent = name; $("splashName").textContent = name;
+    let ur = ""; try { ur = (storage.getItem("qaza-salah-urdu-name") || "").trim(); } catch (e) { /* ignore */ }
+    $("welcomeName").textContent = ur || (name === "Asim Shahzad" ? "عاصم شہزاد" : name); $("splashName").textContent = name;
   }
   function updateNav() {
     $("circlesNav").hidden = !cloudOn;
@@ -193,6 +194,10 @@
     $("circlesSection").hidden = next !== "circles";
     $("tasbeehSection").hidden = next !== "tasbeeh";
     $("quranSection").hidden = next !== "quran";
+    $("arkanSection").hidden = next !== "arkan";
+    $("todoSection").hidden = next !== "todo";
+    if (next === "arkan") renderArkan();
+    if (next === "todo") renderTodo();
     if (next === "quran") openQuranHome();
     if (next === "tasbeeh") { renderTasbeeh(); refreshLib(); }
     if (next === "circles") renderCircles(false);
@@ -446,7 +451,7 @@
     $("snapshotBtn").hidden = !snap;
     if (snap) $("snapshotInfo").textContent = "Safety copy made " + new Date(snap.createdAt).toLocaleString("en-GB") + " (" + snap.reason + ").";
   }
-  function openSettings() { renderSettings(); $("settingsModal").hidden = false; }
+  function openSettings() { try { $("urNameInput").value = storage.getItem("qaza-salah-urdu-name") || ""; } catch (e) { /* ignore */ } renderSettings(); $("settingsModal").hidden = false; }
   function closeSettings() { $("settingsModal").hidden = true; }
 
   async function doBackup() {
@@ -669,6 +674,7 @@
     if (!$("confirmModal").hidden) closeConfirm(false);
     else if (!$("tasEditModal").hidden) $("tasEditModal").hidden = true;
     else if (!$("tasbihModal").hidden) closeTasbih();
+    else if (!$("drawer").hidden) closeDrawer();
     else if (!$("aodModal").hidden) closeAod();
     else if (!$("qiblaModal").hidden) closeQibla();
     else if (!$("circleModal").hidden) $("circleModal").hidden = true;
@@ -753,10 +759,14 @@
   // ---------- streak, weekly report, Hijri ----------
   const SI = window.SalahInsights, HKEY = "qaza-salah-hijri-adjust";
   const getAdj = () => { try { const v = Number(storage.getItem(HKEY)); return v === -1 || v === 1 ? v : 0; } catch (e) { return 0; } };
+  const UR_DIG = "۰۱۲۳۴۵۶۷۸۹", urNum = n => String(n).replace(/\d/g, d => UR_DIG[d]);
+  const UR_HMONTH = ["محرم", "صفر", "ربیع الاول", "ربیع الثانی", "جمادی الاول", "جمادی الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذوالقعدہ", "ذوالحجہ"];
+  const EN_MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function renderHijri() {
     const n = ST.nowPlace(), t = ST.times(Number(n.key.slice(0, 4)), Number(n.key.slice(5, 7)), Number(n.key.slice(8, 10)));
+    $("dateEn").textContent = Number(n.key.slice(8, 10)) + " " + EN_MONTH[Number(n.key.slice(5, 7)) - 1] + " " + n.key.slice(0, 4);
     const h = SI.hijri(n.key, getAdj(), n.hours >= t.maghrib);
-    $("hijriText").textContent = h ? h.text + (getAdj() ? " (" + (getAdj() > 0 ? "+1" : "-1") + ")" : "") : "";
+    $("hijriText").textContent = h ? urNum(h.day) + " " + UR_HMONTH[h.m - 1] + " " + urNum(h.year) + (getAdj() ? " (" + (getAdj() > 0 ? "+۱" : "-۱") + ")" : "") : "";
   }
   function nudgeHijri(d) { const v = Math.max(-1, Math.min(1, getAdj() + d)); try { storage.setItem(HKEY, String(v)); } catch (e) { /* ignore */ } renderHijri(); }
   $("streakStrip").addEventListener("click", () => { const open = $("weekPanel").hidden; $("weekPanel").hidden = !open; $("streakStrip").setAttribute("aria-expanded", String(open)); });
@@ -811,9 +821,9 @@
     const key = ST.nowPlace().key, mon = key.slice(0, 7); let m = 0, all = 0;
     Object.keys(tcnt.days).forEach(k => { if (k.slice(0, 7) === mon) m += tcnt.days[k]; });
     Object.keys(tcnt.total).forEach(id => { all += tcnt.total[id]; });
-    $("tasToday").textContent = fmtN(tcnt.days[key] || 0); $("tasMonth").textContent = fmtN(m); $("tasAll").textContent = fmtN(all);
+    [["", ""], ["2", "2"]].forEach(x => { const s = x[0]; if (!$("tasToday" + s)) return; $("tasToday" + s).textContent = fmtN(tcnt.days[key] || 0); $("tasMonth" + s).textContent = fmtN(m); $("tasAll" + s).textContent = fmtN(all); });
     const base = new Date(key + "T00:00:00Z"), vals = []; for (let i = 6; i >= 0; i--) { const d = new Date(base.getTime() - i * 864e5).toISOString().slice(0, 10); vals.push(tcnt.days[d] || 0); }
-    const mx = Math.max(1, ...vals); $("tasBars").innerHTML = vals.map(v => '<i style="height:' + Math.max(3, Math.round(v / mx * 14)) + 'px"' + (v ? ' class="on"' : "") + '></i>').join("");
+    const mx = Math.max(1, ...vals); const bars = vals.map(v => '<i style="height:' + Math.max(3, Math.round(v / mx * 14)) + 'px"' + (v ? ' class="on"' : "") + '></i>').join(""); $("tasBars").innerHTML = bars; $("tasBars2").innerHTML = bars;
   }
   const tasSave = () => { renderTasOverview(); try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
   const tasById = id => tlib.find(t => t.id === id) || null;
@@ -1075,7 +1085,91 @@
   $("aodModal").addEventListener("click", e => { if (e.target === $("aodModal")) closeAod(); });
   $("aodOpen").addEventListener("click", async () => { if (!aodNow) return; closeAod(); showView("quran"); try { await qLoadMeta(); } catch (e) { /* shown by the reader */ } openReader(aodNow.s, aodNow.a); });
 
+  // ---------- Arkan-e-Islam ----------
+  var arkReady = false;
+  const AKEY = "qaza-salah-arkan-v1";
+  let ark = { kalma: {}, roza: {} };
+  try { const r = JSON.parse(storage.getItem(AKEY) || "null"); if (r && typeof r === "object") ["kalma", "roza"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && r[k][d] === true) ark[k][d] = true; }); }); } catch (e) { /* start fresh */ }
+  const arkSave = () => { try { storage.setItem(AKEY, JSON.stringify(ark)); } catch (e) { /* ignore */ } };
+  const arkToday = () => ST.nowPlace().key;
+  const namazToday = () => { try { return store.getRecord("current", arkToday()).filter(Boolean).length; } catch (e) { return 0; } };
+  const ARK_TEXT = [
+    { id: "kalma", title: "Kalma", ur: "کلمۂ طیبہ", ar: "لَا إِلَٰهَ إِلَّا ٱللَّهُ مُحَمَّدٌ رَسُولُ ٱللَّهِ", tr: "اللہ کے سوا کوئی معبود نہیں، محمد ﷺ اللہ کے رسول ہیں۔",
+      q: "Kya aaj aap ne Kalma parha?", hUr: "ذکر میں سب سے افضل «لَا إِلَٰهَ إِلَّا ٱللَّهُ» ہے۔", hEn: "The best remembrance is “La ilaha illallah”.", ref: "Tirmidhi 3383" },
+    { id: "namaz", title: "Namaz", ur: "نماز", ar: "", tr: "نماز دین کا ستون ہے۔ پانچوں نمازیں پوری ہوں تو یہ خود ٹک ہو جاتا ہے۔",
+      q: "Aaj ki 5 namazain", hUr: "قیامت کے دن بندے سے سب سے پہلے نماز کا حساب لیا جائے گا۔", hEn: "The first thing a servant will be asked about on the Day of Judgement is prayer.", ref: "Tirmidhi 413, Nasai 465" },
+    { id: "zakat", title: "Zakat", ur: "زکوٰۃ", ar: "", tr: "اللہ فرماتا ہے: «نماز قائم کرو اور زکوٰۃ ادا کرو» (البقرہ 2:43)۔ صاحبِ نصاب مسلمان پر سال گزرنے کے بعد بچت کا ڈھائی فیصد فرض ہے۔ اپنے حساب کے لیے کسی عالم سے پوچھ لیں۔",
+      q: "", hUr: "صدقہ مال میں کمی نہیں کرتا۔", hEn: "Charity never decreases wealth.", ref: "Muslim 2588" },
+    { id: "roza", title: "Roza", ur: "روزہ", ar: "", tr: "اللہ فرماتا ہے: «اے ایمان والو! تم پر روزے فرض کیے گئے» (البقرہ 2:183)۔",
+      q: "Kya aaj aap ne roza rakha?", hUr: "جو شخص جھوٹ بولنا اور اس پر عمل کرنا نہ چھوڑے، اللہ کو اس کے بھوکا پیاسا رہنے کی کوئی ضرورت نہیں۔", hEn: "Whoever does not give up false speech and acting upon it, Allah has no need of his giving up food and drink.", ref: "Bukhari 1903",
+      extra: "روزہ صرف بھوکا رہنے کا نام نہیں۔ علماء روزے کے مزید درجے بتاتے ہیں:\n• آنکھ کا روزہ: غلط چیز دیکھنے سے نظر کی حفاظت\n• زبان کا روزہ: جھوٹ، غیبت اور گالی سے بچنا\n• کان کا روزہ: بری بات سننے سے بچنا\n• دل کا روزہ: حسد، کینہ اور دنیا کی فکر سے دل کو بچانا\n• نفس کا روزہ: خواہشات پر قابو رکھنا" },
+    { id: "hajj", title: "Hajj", ur: "حج", ar: "", tr: "اللہ فرماتا ہے: «لوگوں پر اللہ کا حق ہے کہ جو اس گھر تک پہنچنے کی طاقت رکھے وہ اس کا حج کرے» (آل عمران 3:97)۔",
+      q: "", hUr: "جس نے اللہ کے لیے حج کیا، نہ فحش بات کی اور نہ گناہ کیا، وہ ایسے لوٹا جیسے اس دن جب اس کی ماں نے اسے جنم دیا تھا۔", hEn: "Whoever performs Hajj for Allah, without obscenity or wrongdoing, returns as on the day his mother bore him.", ref: "Bukhari 1521, Muslim 1350",
+      extra: "ماں کا مقام: ایک شخص نے پوچھا: میرے حسنِ سلوک کا سب سے زیادہ حق دار کون ہے؟ فرمایا: تمہاری ماں۔ تین بار یہی فرمایا، پھر چوتھی بار فرمایا: تمہارا باپ۔ (بخاری 5971، مسلم 2548)" }
+  ];
+  function arkanStats() {
+    const k = arkToday(), n = namazToday(); let done = 0;
+    if (ark.kalma[k]) done++; if (n >= 5) done++; if (ark.roza[k]) done++;
+    return { done, n };
+  }
+  function renderArkanSummary() { const s = arkanStats(); $("arkanSummary").textContent = s.done + " / 3"; }
+  function renderArkan() {
+    const k = arkToday(), n = namazToday();
+    $("arkanList").innerHTML = ARK_TEXT.map(x => {
+      let tick = "";
+      if (x.id === "kalma" || x.id === "roza") { const on = !!ark[x.id][k]; tick = '<button class="ark-tick' + (on ? " on" : "") + '" data-ark="' + x.id + '"><span>' + (on ? "✓" : "") + '</span>' + x.q + '</button>'; }
+      if (x.id === "namaz") { const on = n >= 5; tick = '<div class="ark-tick auto' + (on ? " on" : "") + '"><span>' + (on ? "✓" : "") + '</span>' + x.q + ': ' + n + ' / 5' + (on ? " ✓" : "") + '</div>'; }
+      return '<section class="ark-card"><p class="ark-title"><b>' + x.title + '</b><span lang="ur">' + x.ur + '</span></p>' + (x.ar ? '<p class="ark-ar" lang="ar" dir="rtl">' + esc(x.ar) + '</p>' : "") +
+        '<p class="ark-tr" lang="ur" dir="rtl">' + esc(x.tr) + '</p>' + tick + (x.extra ? '<p class="ark-extra" lang="ur" dir="rtl">' + esc(x.extra) + '</p>' : "") +
+        '<div class="ark-had"><p lang="ur" dir="rtl">' + esc(x.hUr) + '</p><p class="en">' + esc(x.hEn) + '</p><small>' + esc(x.ref) + '</small></div></section>';
+    }).join("");
+    renderArkanSummary();
+  }
+  $("arkanList").addEventListener("click", e => {
+    const b = e.target.closest("[data-ark]"); if (!b) return;
+    const id = b.dataset.ark, k = arkToday(); if (ark[id][k]) delete ark[id][k]; else ark[id][k] = true;
+    arkSave(); renderArkan();
+  });
+  onCard($("arkanJump"), () => showView("arkan"));
+  $("arkanBack").addEventListener("click", () => showView("overview"));
+
+  arkReady = true;
+
+  // ---------- To-do ----------
+  const TKEY = "qaza-salah-todo-v1";
+  let todos = [];
+  try { const r = JSON.parse(storage.getItem(TKEY) || "null"); if (Array.isArray(r)) todos = r.filter(x => x && typeof x.t === "string" && x.t.trim()).slice(0, 500).map(x => ({ id: String(x.id || Math.random()), t: x.t.slice(0, 120), done: x.done === true })); } catch (e) { /* start fresh */ }
+  const todoSave = () => { try { storage.setItem(TKEY, JSON.stringify(todos)); } catch (e) { /* ignore */ } };
+  function renderTodoSummary() { const o = todos.filter(x => !x.done).length; $("todoSummary").textContent = o; $("todoCaption").textContent = o === 1 ? "task open" : "tasks open"; }
+  function renderTodo() {
+    $("todoList").innerHTML = todos.length ? todos.map(x => '<div class="todo-row' + (x.done ? " done" : "") + '" data-id="' + esc(x.id) + '"><button class="todo-check" data-act="t" aria-label="Done">' + (x.done ? "✓" : "") + '</button><span class="todo-text" dir="auto">' + esc(x.t) + '</span><button class="todo-del" data-act="d" aria-label="Delete">×</button></div>').join("") : '<p class="circles-empty">No tasks yet. Write one above.</p>';
+    $("todoClear").hidden = !todos.some(x => x.done); renderTodoSummary();
+  }
+  function addTodo() { const v = $("todoInput").value.trim(); if (!v) return; todos.unshift({ id: Date.now() + "" + Math.floor(Math.random() * 1000), t: v.slice(0, 120), done: false }); $("todoInput").value = ""; todoSave(); renderTodo(); }
+  $("todoAddBtn").addEventListener("click", addTodo);
+  $("todoInput").addEventListener("keydown", e => { if (e.key === "Enter") addTodo(); });
+  $("todoList").addEventListener("click", e => {
+    const b = e.target.closest("[data-act]"), row = e.target.closest(".todo-row"); if (!b || !row) return;
+    const i = todos.findIndex(x => x.id === row.dataset.id); if (i < 0) return;
+    if (b.dataset.act === "t") todos[i].done = !todos[i].done; else todos.splice(i, 1);
+    todoSave(); renderTodo();
+  });
+  $("todoClear").addEventListener("click", () => { todos = todos.filter(x => !x.done); todoSave(); renderTodo(); });
+  onCard($("todoJump"), () => showView("todo"));
+  $("todoBack").addEventListener("click", () => showView("overview"));
+
+  // ---------- side menu ----------
+  function openDrawer() { $("drawerCircles").hidden = !cloudOn; $("drawer").hidden = false; $("menuBtn").setAttribute("aria-expanded", "true"); }
+  function closeDrawer() { $("drawer").hidden = true; $("menuBtn").setAttribute("aria-expanded", "false"); }
+  $("menuBtn").addEventListener("click", openDrawer);
+  $("drawerClose").addEventListener("click", closeDrawer);
+  $("drawer").addEventListener("click", e => { if (e.target === $("drawer")) closeDrawer(); });
+  $("drawerList").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return; closeDrawer(); showView(b.dataset.go); });
+  onCard($("tasOv2"), () => showView("tasbeeh"));
+  $("urNameInput").addEventListener("input", e => { try { storage.setItem("qaza-salah-urdu-name", e.target.value.trim()); } catch (x) { /* ignore */ } applyName(); });
+
   // ---------- start ----------
+  renderArkanSummary(); renderTodoSummary();
   loadAyahOfDay(); renderTasOverview();
   renderTimes(); renderHijri(); renderInsights();
   applyName(); updateNav();

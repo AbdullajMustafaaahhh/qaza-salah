@@ -29,7 +29,8 @@
     try {
       const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).formatToParts(d);
       const g = t => (parts.find(x => x.type === t) || {}).value;
-      return { day: Number(g("day")), month: g("month"), year: parseInt(g("year"), 10), text: g("day") + " " + g("month") + " " + parseInt(g("year"), 10) + " AH" };
+      const mn = Number(new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric", timeZone: "UTC" }).formatToParts(d).find(x => x.type === "month").value);
+      return { day: Number(g("day")), m: mn, month: g("month"), year: parseInt(g("year"), 10), text: g("day") + " " + g("month") + " " + parseInt(g("year"), 10) + " AH" };
     } catch (e) { return null; }
   }
   const api = { START, streaks, week, hijri, add };

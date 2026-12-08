@@ -27,7 +27,7 @@
   </div>
   <main class="app-shell">
     <header class="topbar">
-      <div class="brand-mark" aria-hidden="true">☾</div>
+      <button class="brand-mark" id="menuBtn" aria-label="Open menu" aria-expanded="false">☾</button>
       <div class="topbar-right">
         <button class="sync-chip" id="syncChip" hidden aria-label="Google Drive sync status"></button>
         <button class="settings-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
@@ -36,13 +36,17 @@
 
     <!-- OVERVIEW -->
     <div id="overviewSection">
+      <p class="bismillah top-bism" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
       <button class="aod-head" id="aodCard" aria-label="Ayah of the day - tap to open" hidden><span class="aod-head-ar" id="aodAr" lang="ar" dir="rtl"></span></button>
 
-      <section class="welcome">
-        <p class="eyebrow">Assalam-o-Alaikum</p>
-        <h1 id="welcomeName">Asim Shahzad</h1>
-        <p class="bismillah" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
-        <p class="welcome-note">Your salah journey, one day at a time.</p>
+      <section class="greet">
+        <p class="greet-ar" lang="ar" dir="rtl">السَّلَامُ عَلَيْكُمْ</p>
+        <h1 class="greet-name" id="welcomeName" lang="ur" dir="rtl">Asim Shahzad</h1>
+      </section>
+
+      <section class="date-card" id="dateCard">
+        <div class="date-en"><small>TODAY</small><b id="dateEn">--</b></div>
+        <div class="date-ur"><button class="hijri-adj" id="hijriMinus" aria-label="Hijri date one day earlier">−</button><span id="hijriText" lang="ur" dir="rtl">--</span><button class="hijri-adj" id="hijriPlus" aria-label="Hijri date one day later">+</button></div>
       </section>
 
       <section class="times-card" id="timesCard" aria-label="Prayer times">
@@ -50,7 +54,6 @@
           <div><p class="eyebrow" id="timesPlace">PRAYER TIMES · LAHORE</p><h2 id="timesNext">Next prayer</h2></div>
           <button class="qibla-btn" id="qiblaBtn" aria-label="Qibla compass">Qibla ➤</button>
         </div>
-        <div class="hijri-row"><button class="hijri-adj" id="hijriMinus" aria-label="Hijri date one day earlier">−</button><span id="hijriText">--</span><button class="hijri-adj" id="hijriPlus" aria-label="Hijri date one day later">+</button></div>
         <p class="times-count" id="timesCount">--</p>
         <button class="streak-strip" id="streakStrip" aria-expanded="false" aria-label="Streak and weekly report"><span><b id="streakNow">0</b> day streak</span><span><b id="streakBest">0</b> best</span><span><b id="weekPct">0%</b> this week</span><span class="arrow">⌄</span></button>
         <div class="week-panel" id="weekPanel" hidden><p class="eyebrow">LAST 7 DAYS · CURRENT</p><div id="weekBars"></div><p class="times-note" id="weekNote"></p></div>
@@ -59,13 +62,7 @@
       </section>
 
       <section class="overview-section">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">YOUR JOURNEY</p>
-            <h2>Overview</h2>
-          </div>
-          <span class="today-chip" id="todayLabel"></span>
-        </div>
+        <span id="todayLabel" hidden></span>
 
         <div class="combo-card">
           <div class="combo-half current-card" id="currentJump" role="button" tabindex="0" aria-label="Open the Current tracker">
@@ -85,11 +82,29 @@
           <span class="prayer-bars" id="prayerBars"></span>
         </div>
 
+      </section>
+
+      <section class="tas-ov" id="tasOv2" role="button" tabindex="0" aria-label="Open Tasbeeh">
+        <p class="card-topline"><span>Tasbeeh</span><span class="arrow">↗</span></p>
+        <div class="tas-ov-row"><div><b id="tasToday2">0</b><small>today</small></div><div><b id="tasMonth2">0</b><small>this month</small></div><div><b id="tasAll2">0</b><small>all time</small></div></div>
+        <span class="tas-ov-bars" id="tasBars2"></span>
+      </section>
+
+      <div class="ov-duo">
+        <div class="progress-card" id="arkanJump" role="button" tabindex="0" aria-label="Open Arkan-e-Islam">
+          <span class="card-topline"><span>Arkan-e-Islam</span><span class="arrow">↗</span></span>
+          <span class="duo-big" id="arkanSummary">0 / 3</span><span class="progress-caption">done today</span>
+        </div>
+        <div class="progress-card" id="todoJump" role="button" tabindex="0" aria-label="Open To-do list">
+          <span class="card-topline"><span>To-do</span><span class="arrow">↗</span></span>
+          <span class="duo-big" id="todoSummary">0</span><span class="progress-caption" id="todoCaption">tasks open</span>
+        </div>
+      </div>
+
         <div class="progress-card habits-card" id="habitsJump" role="button" tabindex="0" aria-label="Open Daily Arc Challenge">
           <span class="card-topline"><span>Daily Arc Challenge</span><span class="arrow">↗</span></span>
           <span class="habit-stats" id="habitStats"></span>
         </div>
-      </section>
 
     </div>
 
@@ -147,6 +162,29 @@
         </div>
       </div>
       <p class="tracker-hint" id="trackerHint">Select a date to update its five prayer records.</p>
+    </section>
+
+    <!-- ARKAN -->
+    <section class="tracker-section" id="arkanSection" hidden>
+      <div class="section-heading tracker-heading">
+        <div><p class="eyebrow">ISLAM</p><h2>Arkan-e-Islam</h2></div>
+        <button class="today-btn" id="arkanBack">‹ Overview</button>
+      </div>
+      <div class="ark-intro" lang="ur" dir="rtl">اسلام کی بنیاد پانچ چیزوں پر ہے: اس بات کی گواہی کہ اللہ کے سوا کوئی معبود نہیں اور محمد ﷺ اللہ کے رسول ہیں، نماز قائم کرنا، زکوٰۃ دینا، حج کرنا اور رمضان کے روزے رکھنا۔<small dir="ltr">Bukhari 8, Muslim 16</small></div>
+      <div id="arkanList"></div>
+      <p class="times-note">Hadith ke hawale (kitab aur number) saath likhe hain. Kisi masle mein kisi mustanad aalim se zaroor poochein.</p>
+    </section>
+
+    <!-- TODO -->
+    <section class="tracker-section" id="todoSection" hidden>
+      <div class="section-heading tracker-heading">
+        <div><p class="eyebrow">PLANNER</p><h2>To-do list</h2></div>
+        <button class="today-btn" id="todoBack">‹ Overview</button>
+      </div>
+      <div class="todo-add"><input class="text-input" id="todoInput" maxlength="120" placeholder="Write a task" autocomplete="off"><button class="primary-btn" id="todoAddBtn">Add</button></div>
+      <div id="todoList"></div>
+      <button class="secondary-btn todo-clear" id="todoClear" hidden>Clear finished tasks</button>
+      <p class="times-note">Saved on this phone.</p>
     </section>
 
     <!-- QURAN -->
@@ -275,6 +313,9 @@
         <button class="close-btn" id="closeSettings" aria-label="Close">×</button>
       </div>
       <p class="settings-info" id="settingsInfo"></p>
+      <h3 class="settings-h">Greeting</h3>
+      <p class="settings-info">Your name in Urdu, shown under the Salam on the Overview.</p>
+      <input class="text-input" id="urNameInput" lang="ur" dir="rtl" maxlength="40" placeholder="اپنا نام اردو میں لکھیں" autocomplete="off">
 
       <div id="accountBox" hidden>
         <h3 class="settings-h">Online account</h3>
@@ -365,6 +406,25 @@
       <p class="form-error" id="circleError" role="alert" hidden></p>
       <div class="sheet-actions"><button class="primary-btn" id="circleGo">Create</button></div>
     </section>
+  </div>
+
+  <!-- Side menu -->
+  <div class="drawer-backdrop" id="drawer" hidden>
+    <nav class="drawer-panel" aria-label="All sections">
+      <div class="drawer-head"><b>Menu</b><button class="close-btn" id="drawerClose" aria-label="Close menu">×</button></div>
+      <div class="drawer-list" id="drawerList">
+        <button data-go="overview"><span>⌂</span>Overview</button>
+        <button data-go="quran"><span>☪</span>Quran</button>
+        <button data-go="tasbeeh"><span>✦</span>Tasbeeh</button>
+        <button data-go="qaza"><span>☾</span>Qaza Tracker</button>
+        <button data-go="current"><span>◷</span>Current</button>
+        <button data-go="habits"><span>☑</span>Daily Arc Challenge</button>
+        <button data-go="arkan"><span>◈</span>Arkan-e-Islam</button>
+        <button data-go="todo"><span>✓</span>To-do list</button>
+        <button data-go="circles" id="drawerCircles" hidden><span>◎</span>Circles</button>
+      </div>
+      <p class="drawer-foot">More sections will appear here.</p>
+    </nav>
   </div>
 
   <!-- Ayah of the day -->
