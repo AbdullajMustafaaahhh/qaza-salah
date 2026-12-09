@@ -1,0 +1,173 @@
+[
+{
+"id": 1,
+"te": "Before eating",
+"tu": "کھانا کھانے سے پہلے",
+"ar": "بِسْمِ اللَّهِ",
+"ur": "اللہ کے نام سے (شروع کرتا ہوں)۔",
+"en": "In the name of Allah.",
+"src": "Abu Dawud 3767. اگر شروع میں بھول جائیں تو یاد آنے پر کہیں: بِسْمِ اللَّهِ أَوَّلَهُ وَآخِرَهُ"
+},
+{
+"id": 2,
+"te": "After eating",
+"tu": "کھانا کھانے کے بعد",
+"ar": "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مُسْلِمِينَ",
+"ur": "سب تعریف اللہ کے لیے ہے جس نے ہمیں کھلایا، پلایا اور مسلمان بنایا۔",
+"en": "All praise is for Allah who fed us, gave us drink and made us Muslims.",
+"src": "Abu Dawud 3850"
+},
+{
+"id": 3,
+"te": "Before any work",
+"tu": "ہر اچھا کام شروع کرنے سے پہلے",
+"ar": "بِسْمِ اللَّهِ",
+"ur": "اللہ کے نام سے۔ (پڑھائی، لکھنا، سفر، پانی پینا… ہر کام سے پہلے)",
+"en": "In the name of Allah. (Before studying, writing, drinking, travelling, every good work.)",
+"src": "Bukhari 5376 (کھانے میں) اور عمومی سنت"
+},
+{
+"id": 4,
+"te": "Leaving the house",
+"tu": "گھر سے نکلتے وقت",
+"ar": "بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+"ur": "اللہ کے نام سے، میں نے اللہ پر بھروسا کیا، گناہ سے بچنے اور نیکی کرنے کی طاقت اللہ ہی کی طرف سے ہے۔",
+"en": "In the name of Allah, I trust in Allah; there is no power or might except with Allah.",
+"src": "Abu Dawud 5095, Tirmidhi 3426"
+},
+{
+"id": 5,
+"te": "Entering the house",
+"tu": "گھر میں داخل ہوتے وقت",
+"ar": "بِسْمِ اللَّهِ وَلَجْنَا وَبِسْمِ اللَّهِ خَرَجْنَا وَعَلَى رَبِّنَا تَوَكَّلْنَا",
+"ur": "اللہ کے نام سے ہم اندر آئے، اللہ کے نام سے ہم باہر نکلے اور اپنے رب پر ہم نے بھروسا کیا۔ (پھر گھر والوں کو سلام کریں۔)",
+"en": "In the name of Allah we enter, in the name of Allah we leave, and upon our Lord we rely. (Then greet the family with salam.)",
+"src": "Abu Dawud 5096"
+},
+{
+"id": 6,
+"te": "Before the washroom",
+"tu": "بیت الخلا جانے سے پہلے",
+"ar": "بِسْمِ اللَّهِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ",
+"ur": "اللہ کے نام سے۔ اے اللہ! میں ناپاک جنوں اور ناپاک چیزوں سے تیری پناہ مانگتا ہوں۔ (پہلے بایاں پاؤں اندر رکھیں۔)",
+"en": "In the name of Allah. O Allah, I seek refuge in You from the male and female evil ones. (Enter with the left foot.)",
+"src": "Bukhari 142"
+},
+{
+"id": 7,
+"te": "After the washroom",
+"tu": "بیت الخلا سے نکل کر",
+"ar": "غُفْرَانَكَ",
+"ur": "اے اللہ! میں تیری بخشش مانگتا ہوں۔ (پہلے دایاں پاؤں باہر رکھیں۔)",
+"en": "I ask for Your forgiveness. (Leave with the right foot.)",
+"src": "Abu Dawud 30, Tirmidhi 7"
+},
+{
+"id": 8,
+"te": "Entering the masjid",
+"tu": "مسجد میں داخل ہوتے وقت",
+"ar": "اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ",
+"ur": "اے اللہ! میرے لیے اپنی رحمت کے دروازے کھول دے۔ (پہلے دایاں پاؤں اندر رکھیں۔)",
+"en": "O Allah, open for me the doors of Your mercy. (Enter with the right foot.)",
+"src": "Muslim 713"
+},
+{
+"id": 9,
+"te": "Leaving the masjid",
+"tu": "مسجد سے نکلتے وقت",
+"ar": "اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ",
+"ur": "اے اللہ! میں تجھ سے تیرا فضل مانگتا ہوں۔ (پہلے بایاں پاؤں باہر رکھیں۔)",
+"en": "O Allah, I ask You for Your bounty. (Leave with the left foot.)",
+"src": "Muslim 713"
+},
+{
+"id": 10,
+"te": "Before sleeping",
+"tu": "سونے سے پہلے",
+"ar": "بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا",
+"ur": "اے اللہ! تیرے ہی نام سے میں مرتا ہوں (سوتا ہوں) اور جیتا ہوں (جاگتا ہوں)۔",
+"en": "In Your name, O Allah, I die and I live.",
+"src": "Bukhari 6324"
+},
+{
+"id": 11,
+"te": "Waking up",
+"tu": "نیند سے جاگنے پر",
+"ar": "الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ",
+"ur": "سب تعریف اللہ کے لیے ہے جس نے ہمیں موت (نیند) کے بعد زندگی دی، اور اسی کی طرف لوٹ کر جانا ہے۔",
+"en": "All praise is for Allah who gave us life after causing us to die, and to Him is the return.",
+"src": "Bukhari 6312"
+},
+{
+"id": 12,
+"te": "Wearing new clothes",
+"tu": "نیا کپڑا پہنتے وقت",
+"ar": "الْحَمْدُ لِلَّهِ الَّذِي كَسَانِي هَٰذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
+"ur": "سب تعریف اللہ کے لیے ہے جس نے مجھے یہ پہنایا اور میری کسی طاقت اور کوشش کے بغیر مجھے عطا کیا۔",
+"en": "All praise is for Allah who clothed me with this and provided it for me, without any power or might from me.",
+"src": "Abu Dawud 4023, Tirmidhi 3458"
+},
+{
+"id": 13,
+"te": "Looking in the mirror",
+"tu": "آئینہ دیکھتے وقت",
+"ar": "اللَّهُمَّ أَنْتَ حَسَّنْتَ خَلْقِي فَحَسِّنْ خُلُقِي",
+"ur": "اے اللہ! تو نے میری صورت اچھی بنائی، تو میرے اخلاق بھی اچھے کر دے۔",
+"en": "O Allah, as You made my form beautiful, make my character beautiful too.",
+"src": "Musnad Ahmad 3823"
+},
+{
+"id": 14,
+"te": "When sneezing",
+"tu": "چھینک آنے پر",
+"ar": "الْحَمْدُ لِلَّهِ",
+"ur": "سب تعریف اللہ کے لیے ہے۔ (سننے والا کہے: يَرْحَمُكَ اللَّهُ، یعنی اللہ تجھ پر رحم کرے۔ چھینکنے والا جواب دے: يَهْدِيكُمُ اللَّهُ وَيُصْلِحُ بَالَكُمْ، یعنی اللہ تمہیں ہدایت دے اور تمہارا حال درست کرے۔)",
+"en": "All praise is for Allah. (The listener says: Yarhamuk Allah. Reply: Yahdikum Allah wa yuslih balakum.)",
+"src": "Bukhari 6224"
+},
+{
+"id": 15,
+"te": "Travelling / riding",
+"tu": "سواری یا سفر پر بیٹھتے وقت",
+"ar": "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنقَلِبُونَ",
+"ur": "پاک ہے وہ ذات جس نے اسے ہمارے قابو میں کر دیا، ورنہ ہم اسے قابو میں لانے والے نہ تھے، اور ہم اپنے رب ہی کی طرف لوٹنے والے ہیں۔",
+"en": "Glory to Him who subjected this to us, and we could not have done it ourselves; and to our Lord we will return.",
+"src": "Quran 43:13-14, Muslim 1342"
+},
+{
+"id": 16,
+"te": "For parents",
+"tu": "والدین کے لیے دعا",
+"ar": "رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا",
+"ur": "اے میرے رب! ان دونوں پر رحم فرما جیسے انہوں نے بچپن میں میری پرورش کی۔",
+"en": "My Lord, have mercy on them as they raised me when I was small.",
+"src": "Quran 17:24"
+},
+{
+"id": 17,
+"te": "For knowledge",
+"tu": "علم میں اضافے کی دعا",
+"ar": "رَبِّ زِدْنِي عِلْمًا",
+"ur": "اے میرے رب! میرے علم میں اضافہ فرما۔",
+"en": "My Lord, increase me in knowledge.",
+"src": "Quran 20:114"
+},
+{
+"id": 18,
+"te": "Thanking someone",
+"tu": "کسی کا شکریہ ادا کرنا",
+"ar": "جَزَاكَ اللَّهُ خَيْرًا",
+"ur": "اللہ آپ کو بہترین بدلہ دے۔",
+"en": "May Allah reward you with good.",
+"src": "Tirmidhi 2035"
+},
+{
+"id": 19,
+"te": "Greeting",
+"tu": "ملتے وقت سلام",
+"ar": "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ",
+"ur": "تم پر سلامتی ہو اور اللہ کی رحمت اور برکتیں۔ (جواب: وَعَلَيْكُمُ السَّلَامُ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ)",
+"en": "Peace be upon you and the mercy of Allah and His blessings. (Reply: Wa alaykum us-salam wa rahmatullahi wa barakatuh.)",
+"src": "Abu Dawud 5195, Tirmidhi 2689"
+}
+]

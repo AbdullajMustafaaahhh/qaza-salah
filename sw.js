@@ -1,7 +1,7 @@
 /* Offline support. Tries the network first (so updates arrive), falls back to the saved copy when offline. */
-const CACHE = "qaza-salah-v6-6-1";
+const CACHE = "qaza-salah-v6-8";
 const FILES = ["./", "index.html", "styles.css", "core.js", "habits.js", "prayertimes.js", "insights.js", "quran.js", "sync.js", "config.js", "cloud.js", "app.js", "manifest.webmanifest",
-  "icon-192.png", "icon-512.png", "apple-touch-icon.png", "splash-1290x2796.png", "quran-meta.json", "ayah-of-day.json", "amiri-arabic-400.woff2", "noto-nastaliq-urdu-400.woff2", "amiri-arabic-700.woff2"];
+  "icon-192.png", "icon-512.png", "apple-touch-icon.png", "splash-1290x2796.png", "quran-meta.json", "ayah-of-day.json", "hadith.json", "kids-duas.json", "learn.json", "amiri-arabic-400.woff2", "noto-nastaliq-urdu-400.woff2", "amiri-arabic-700.woff2"];
 self.addEventListener("install", e => {
   // each file on its own: if one is missing, the others are still saved
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => null)))).then(() => self.skipWaiting()));
@@ -17,4 +17,17 @@ self.addEventListener("fetch", e => {
       return res;
     }).catch(() => caches.match(e.request).then(r => r || caches.match("index.html")))
   );
+});
+
+// Prayer-time notifications sent by the Supabase function
+self.addEventListener("push", e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = {}; }
+  e.waitUntil(self.registration.showNotification(d.title || "Qaza Salah", { body: d.body || "", tag: d.tag || "salah", icon: "icon-192.png", badge: "icon-192.png", renotify: true }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ("focus" in c) return c.focus(); }
+    return self.clients.openWindow("./index.html");
+  }));
 });

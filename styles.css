@@ -120,6 +120,11 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .dots i.on{background:var(--c)}
 .dots small{font-size:11px;color:var(--muted)}
 .circle-leave{border:0;background:transparent;color:#a4402f;font-size:12px;padding:8px 0 0;font-weight:650}
+.circle-foot{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.circle-act{border:0;background:transparent;color:var(--accent);font-size:12px;padding:8px 0 0;font-weight:650}
+.circle-act.danger{color:#a4402f}
+.admin-tag{font-style:normal;font-size:10px;font-weight:750;letter-spacing:.6px;text-transform:uppercase;color:var(--accent);background:#e7f0ee;border-radius:6px;padding:2px 6px;margin-left:5px}
+.mem-remove{border:1px solid #e3c9c3;background:#fff;color:#a4402f;font-size:11px;font-weight:650;border-radius:8px;padding:4px 8px}
 .circles-empty{text-align:center;color:var(--muted);font-size:13px;padding:22px 8px;line-height:1.5}
 
 /* prayer times + qibla */
@@ -391,3 +396,74 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .emoji-panel{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;margin:0 0 8px;max-height:150px;overflow-y:auto}.emoji-panel[hidden]{display:none}
 .emoji-panel button{border:0;background:transparent;font-size:22px;padding:5px 0;border-radius:8px}.emoji-panel button:active{background:var(--mint)}
 .bottom-nav.six .nav-item small{font-size:9px}
+
+/* ===== v6.8 ===== */
+/* page behind a pop-up must not scroll */
+body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+.modal-backdrop,.drawer-backdrop,.day-sheet,.drawer-panel{overscroll-behavior:contain}
+/* top bar: menu + back */
+.topbar-left{display:flex;align-items:center;gap:8px}
+.back-btn{border:0;background:#fff;border:1px solid var(--line);color:var(--accent);font-weight:750;font-size:13px;height:34px;padding:0 12px;border-radius:17px;box-shadow:var(--shadow)}
+/* startup screen: logo + namaz ayah */
+.splash-ayah{max-width:340px;margin:2px auto 0}
+.splash-ar{font-family:"AmiriLocal","Amiri","Geeza Pro","Noto Naskh Arabic","Traditional Arabic",Georgia,serif;font-size:25px;line-height:2;color:var(--accent);margin:0}
+.splash-ur{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.4;color:var(--ink);margin:4px 0 0!important}
+.splash-en{font-size:13px;line-height:1.5;color:#4a5760;margin:6px 0 0!important}
+.splash-ref{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:12px;color:var(--muted);margin-top:8px!important}
+/* captions + bordered ayah / hadith cards */
+.ov-cap{display:flex;align-items:center;justify-content:space-between;margin:8px 4px 4px;font-size:11px;letter-spacing:.12em;font-weight:750;color:var(--muted)}
+.ov-cap span[lang]{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;letter-spacing:0;font-size:13px;line-height:1.9}
+.aod-head{background:var(--surface);color:var(--ink);border:1.5px solid var(--accent);border-radius:16px;padding:8px 14px;margin:0 0 4px;box-shadow:var(--shadow);flex-direction:column;align-items:stretch;gap:2px}
+.aod-head-ur{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.4;text-align:center;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.had-head{margin-bottom:8px}
+.had-head small{display:block;text-align:center;font-size:11px;font-weight:700;color:var(--accent)}
+.had-head .aod-head-ur{-webkit-line-clamp:3}
+.greet-name{font-weight:700;-webkit-text-stroke:.5px currentColor;font-size:21px}
+.greet-name[lang="en"]{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:21px;line-height:1.5;-webkit-text-stroke:0}
+/* Current and Qaza: two cards side by side */
+.split-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.sc-card{display:block;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:19px;padding:13px 12px;box-shadow:var(--shadow);cursor:pointer}
+.sc-card .card-topline{font-size:12px}
+.sc-card .progress-number{font-size:26px;margin-top:6px}
+.sc-card .progress-caption{font-size:10.5px;margin-bottom:8px;line-height:1.35}
+.sc-card .progress-foot{font-size:10.5px}
+.sc-card .prayer-bars{gap:8px;margin-top:12px;padding-top:11px}
+.sc-card .pbar-row{grid-template-columns:44px minmax(0,1fr) 30px;gap:5px;font-size:10px}
+.sc-card .pbar-track{height:6px}
+.sc-card .pbar-count{font-size:9.5px}
+/* hadith / kids / learn */
+.q-had-link{width:100%;margin:0 0 10px;font-size:13px}
+.sec-intro{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14.5px;line-height:2.3;margin:0 0 10px;color:#4a5760}
+.had-chips{margin-top:0}
+.had-row{display:block;width:100%;text-align:right;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 10px;box-shadow:var(--shadow)}
+.had-row-ur{display:block;font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.4;color:var(--ink)}
+.had-row small{display:block;text-align:left;margin-top:4px;font-size:11px;font-weight:700;color:var(--accent)}
+.had-ref{border-top:1px dashed var(--line);margin:6px 0 14px;padding-top:8px}
+.had-ref p{display:flex;justify-content:space-between;gap:10px;margin:4px 0;font-size:13px;align-items:baseline}
+.had-ref p b{font-weight:700;color:var(--muted);flex:0 0 auto;font-size:13px}
+.had-ref p span{flex:1;text-align:right}
+.kid-card{background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:14px;margin:0 0 12px;box-shadow:var(--shadow);cursor:pointer}
+.kid-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}.kid-title b{font-size:15px}.kid-title span{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14px;color:var(--accent);line-height:2}
+.kid-ar{font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:26px;line-height:2.2;text-align:right;color:var(--accent);margin:2px 0}
+.kid-ur{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.4;margin:2px 0}
+.kid-en{font-size:12.5px;line-height:1.5;color:#4a5760;margin:2px 0 4px}
+.kid-card small{display:block;font-size:11px;color:var(--muted)}
+.kid-card.big .kid-ar{font-size:38px}.kid-card.big .kid-ur{font-size:19px}
+.learn-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:13px 14px;margin:0 0 10px;box-shadow:var(--shadow)}
+.learn-ic{flex:0 0 42px;height:42px;border-radius:14px;background:var(--mint);display:grid;place-items:center;font-size:21px}
+.learn-t{flex:1;min-width:0}.learn-t b{display:block;font-size:15px}.learn-t span{display:block;font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14px;color:var(--accent);line-height:2}
+.learn-card .arrow{color:var(--muted);font-size:20px}
+.learn-back{margin:0 0 10px;font-size:12px}
+.learn-h1{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:22px;line-height:2.1;margin:4px 0;color:var(--ink)}
+.learn-intro{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.5;background:#faf6ea;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0 12px}
+.learn-block{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.learn-block h4{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:16px;line-height:2.2;margin:0 0 4px;color:var(--accent)}
+.learn-block ol,.learn-block ul{margin:0;padding:0 22px 0 0;font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14.5px;line-height:2.5}
+.learn-block li{margin:0 0 4px}
+.learn-ar{background:#f3f8f5;border-radius:12px;padding:6px 12px;margin:8px 0 0}
+.learn-ar small{display:block;font-size:12px;color:var(--muted);line-height:1.9}
+.learn-ar p{font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:22px;line-height:2.2;text-align:right;color:var(--accent);margin:0}
+.how-card{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin:0 0 12px;background:var(--mint);border:1.5px solid var(--accent);border-radius:16px;padding:12px 14px;color:var(--accent);text-align:left}
+.how-card[hidden]{display:none}
+.how-card b{font-size:13.5px}.how-card span{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14px;line-height:2}
+.sc-card .progress-caption{min-height:2.75em}

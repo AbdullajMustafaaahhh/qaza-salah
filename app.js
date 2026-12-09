@@ -26,8 +26,16 @@
   const storage = pickStorage();
   const RKEY = "qaza-salah-ranges-v1";
   const readRanges = () => { try { const r = JSON.parse(storage.getItem(RKEY) || "null"); return r && typeof r.q === "string" && typeof r.c === "string" ? r : null; } catch (e) { return null; } };
-  const savedRanges = readRanges();
-  if (savedRanges) { C.setRanges(savedRanges.q, savedRanges.c); window.SalahInsights.setStart(savedRanges.c); }
+  const needRanges = () => { const r = readRanges(); return !r || !!r.blank; };   // true until the person has chosen their own dates
+  let savedRanges = readRanges();
+  if (!savedRanges) {
+    // Somebody who already uses the app on this phone keeps the dates they have always had.
+    // A brand-new visitor starts completely blank (no name, no Qaza), so nobody sees anyone else's numbers.
+    let had = false; try { had = !!(storage.getItem(C.KEYS.qaza) || storage.getItem(C.KEYS.current) || storage.getItem(C.KEYS.legacy)); } catch (e) { had = false; }
+    try { const t = todayKey(); storage.setItem(RKEY, JSON.stringify(had ? { q: C.DEFAULT_RANGES.qaza, c: C.DEFAULT_RANGES.current } : { q: t, c: t, blank: true })); } catch (e) { /* ignore */ }
+    savedRanges = readRanges();
+  }
+  if (savedRanges) { C.setRanges(savedRanges.q, savedRanges.c, true); window.SalahInsights.setStart(savedRanges.c); }
   const store = C.createStore(storage, { getTodayKey: todayKey });
   const loadInfo = store.load();
   const habits = window.SalahHabits.createHabits(storage, { getTodayKey: todayKey });
@@ -74,6 +82,11 @@
     $("qazaRemaining").textContent = fmtN(q.remaining) + " remaining";
     $("qazaPercent").textContent = pct1(q.pct);
     $("qazaBar").style.width = q.pct + "%";
+    if (!q.total) $("qazaCaption").textContent = "Tap to set up your Qaza";
+    $("qazaBars").innerHTML = NAMES.map((n, i) =>
+      `<span class="pbar-row" data-qprayer="${n}"><span class="pbar-name">${n}</span>` +
+      `<span class="pbar-track"><i style="width:${q.perPrayerPct[i]}%;background:${COLORS[i]}"></i></span>` +
+      `<span class="pbar-count">${Math.round(q.perPrayerPct[i])}%</span></span>`).join("");
     renderHabitStats();
     if (typeof renderInsights === "function") { try { renderInsights(); } catch (e) { /* not ready yet */ } }
     $("todayLabel").textContent = now().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -173,14 +186,25 @@
     }
   }
 
-  function refreshAll() { renderOverview(); renderCalendar(); renderHabits(); if (arkReady) renderArkanSummary(); }
+  function refreshAll() { renderOverview(); renderCalendar(); renderHabits(); }
 
-  // The greeting shows the name of the signed-in person (Asim Shahzad when nobody is signed in).
+  // The greeting shows the person's own name in Urdu (bold). Nobody's name is built into the app.
   function applyName() {
     const pr = cloudOn && cloud.isSignedIn() ? cloud.getProfile() : null;
-    const name = pr && pr.name ? pr.name : "Asim Shahzad";
+    const name = pr && pr.name ? pr.name : "";
     let ur = ""; try { ur = (storage.getItem("qaza-salah-urdu-name") || "").trim(); } catch (e) { /* ignore */ }
-    $("welcomeName").textContent = ur || (name === "Asim Shahzad" ? "عاصم شہزاد" : name); $("splashName").textContent = name;
+    const show = ur || name, el = $("welcomeName");
+    el.textContent = show; el.hidden = !show; el.setAttribute("lang", ur ? "ur" : "en"); el.setAttribute("dir", ur ? "rtl" : "ltr");
+  }
+  // After signing in, ask once for the name in Urdu (it is written in the Urdu greeting).
+  function maybeAskUrduName() {
+    if (!(cloudOn && cloud.isSignedIn())) return;
+    let have = "", asked = ""; try { have = (storage.getItem("qaza-salah-urdu-name") || "").trim(); asked = storage.getItem("qaza-salah-urdu-asked") || ""; } catch (e) { /* ignore */ }
+    if (have || asked === "1" || overlayOpen()) return;
+    try { storage.setItem("qaza-salah-urdu-asked", "1"); } catch (e) { /* ignore */ }
+    openInput({ title: "Your name in Urdu · اپنا نام اردو میں لکھیں", placeholder: "مثلاً عاصم شہزاد", button: "Save", value: "", caps: false,
+      go: async v => { try { storage.setItem("qaza-salah-urdu-name", v.trim()); } catch (e) { /* ignore */ } applyName(); } });
+    $("circleInput").setAttribute("lang", "ur"); $("circleInput").setAttribute("dir", "rtl");
   }
   function updateNav() {
     $("chatNav").hidden = !cloudOn;
@@ -189,9 +213,36 @@
   }
 
   // ---------- navigation ----------
-  function showView(next) {
+  const LASTKEY = "qaza-salah-last-view-v1";
+  const VIEWS = ["overview", "habits", "qaza", "current", "circles", "tasbeeh", "quran", "hadith", "kids", "learn", "todo", "chats"];
+  var navDepth = 0, lockY = 0, lockOn = false;
+  const overlays = () => Array.from(document.querySelectorAll(".modal-backdrop, .drawer-backdrop"));
+  function overlayOpen() { return overlays().some(m => !m.hidden); }
+  function closeOverlays() {
+    overlays().filter(m => !m.hidden).forEach(m => { const b = m.querySelector(".close-btn") || m.querySelector("#confirmCancel") || m.querySelector("#qzLater"); if (b) b.click(); else m.click(); });
+  }
+  // While a pop-up is open the page behind it must not scroll (also stops "scroll chaining" on iPhone).
+  function syncLock() {
+    const open = overlayOpen();
+    if (open && !lockOn) { lockY = window.scrollY; document.body.style.top = -lockY + "px"; document.body.classList.add("lock"); lockOn = true; }
+    else if (!open && lockOn) { document.body.classList.remove("lock"); document.body.style.top = ""; lockOn = false; window.scrollTo(0, lockY); }
+  }
+  // Back: iPhone has no back button, so the app has its own; Android's back button uses the same history.
+  function goBack() { if (navDepth > 0) { try { history.back(); return; } catch (e) { /* fall through */ } } showView("overview"); }
+  window.addEventListener("popstate", e => {
+    if (overlayOpen()) { closeOverlays(); try { history.pushState({ v: view, d: navDepth }, ""); } catch (x) { /* ignore */ } return; }
+    const st = e.state;
+    if (!st || !st.v) { navDepth = 0; showView("overview", { pop: true }); return; }
+    navDepth = st.d || 0; showView(st.v === "chat" ? "chats" : st.v, { pop: true });
+  });
+  function showView(next, opts) {
+    opts = opts || {};
     if (typeof wizardGate === "function" && wzReady && wizardGate(next)) next = "overview";
+    const prevView = view;
     view = next; selected = null;
+    $("backBtn").hidden = next === "overview";
+    if (next !== "chat") { try { storage.setItem(LASTKEY, next); } catch (e) { /* ignore */ } }
+    if (!opts.pop && next !== prevView) { navDepth++; try { history.pushState({ v: next, d: navDepth }, ""); } catch (e) { /* ignore */ } }
     if (next === "habits") habitDate = todayKey();
     document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === (next === "chat" ? "chats" : next)));
     $("overviewSection").hidden = next !== "overview";
@@ -204,9 +255,13 @@
     if (next === "chats") renderChats();
     if (next !== "chat") stopChatPoll();
     $("quranSection").hidden = next !== "quran";
-    $("arkanSection").hidden = next !== "arkan";
+    $("hadithSection").hidden = next !== "hadith";
+    $("kidsSection").hidden = next !== "kids";
+    $("learnSection").hidden = next !== "learn";
     $("todoSection").hidden = next !== "todo";
-    if (next === "arkan") renderArkan();
+    if (next === "hadith") renderHadithSection();
+    if (next === "kids") renderKids();
+    if (next === "learn") renderLearn(learnOpen);
     if (next === "todo") renderTodo();
     if (next === "quran") openQuranHome();
     if (next === "tasbeeh") { renderTasbeeh(); refreshLib(); }
@@ -224,9 +279,10 @@
       $("todayBtn").textContent = "Today";
       $("trackerHint").textContent = "Select a date to update its five prayer records. Future days stay locked.";
     }
-    $("qazaDatesBtn").hidden = !(next === "qaza" && readRanges() && store.dayCounts().qaza === 0);
+    $("qazaDatesBtn").hidden = !(next === "qaza" && store.dayCounts().qaza === 0);
+    $("qazaHowBtn").hidden = next !== "qaza";
     refreshAll();
-    window.scrollTo(0, 0);
+    lockY = 0; window.scrollTo(0, 0);
   }
 
   function shiftMonth(delta) {
@@ -379,10 +435,12 @@
       if (!circles.length) { list.innerHTML = '<p class="circles-empty">You are not in a circle yet.<br>Create one and share its code with your friends, or join a friend\'s circle with their code.</p>'; return; }
       list.innerHTML = circles.map(c => {
         const rows = status.filter(x => x.circle_id === c.id).map(x =>
-          '<div class="member-row' + (x.me ? " me" : "") + '"><b>' + esc(x.name) + (x.me ? " (You)" : "") + '</b>' + dotsHtml(x.m, x.shared) + '</div>').join("");
+          '<div class="member-row' + (x.me ? " me" : "") + '"><b>' + esc(x.name) + (x.me ? " (You)" : "") + (x.owner ? ' <em class="admin-tag">Admin</em>' : "") + '</b>' + dotsHtml(x.m, x.shared) +
+          (c.owner && !x.me ? '<button class="mem-remove" data-rm="' + esc(x.user_id) + '" data-circle="' + esc(c.id) + '" data-name="' + esc(x.name) + '" data-cname="' + esc(c.name) + '" aria-label="Remove ' + esc(x.name) + '">Remove</button>' : "") + '</div>').join("");
         return '<div class="circle-card"><div class="circle-top"><h3>' + esc(c.name) + '</h3><button class="circle-code" data-code="' + esc(c.code) + '" aria-label="Share the circle code">' + esc(c.code) + '</button></div>' +
           '<button class="chat-open" data-chat="' + esc(c.id) + '" data-name="' + esc(c.name) + '">💬 Chat' + (chatNew[c.id] ? ' <i class="chat-dot"></i>' : '') + '</button><p class="circle-meta">' + c.members + (c.members === 1 ? " member" : " members") + ' · today ' + longDate(day) + '</p>' + rows +
-          '<button class="circle-leave" data-leave="' + esc(c.id) + '" data-name="' + esc(c.name) + '">Leave circle</button></div>';
+          '<div class="circle-foot">' + (c.owner ? '<button class="circle-act" data-rename="' + esc(c.id) + '" data-name="' + esc(c.name) + '">✎ Rename</button><button class="circle-act danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">Delete circle</button>' : "") +
+          '<button class="circle-leave" data-leave="' + esc(c.id) + '" data-name="' + esc(c.name) + '">Leave circle</button></div></div>';
       }).join("");
     } catch (e) {
       if (view !== "circles") return;
@@ -673,7 +731,22 @@
   $("circleClose").addEventListener("click", () => { $("circleModal").hidden = true; });
   $("circlesList").addEventListener("click", async e => {
     const code = e.target.closest("[data-code]"), leave = e.target.closest("[data-leave]"), chat = e.target.closest("[data-chat]");
+    const ren = e.target.closest("[data-rename]"), del = e.target.closest("[data-del]"), rm = e.target.closest("[data-rm]");
     if (chat) { openChat("circle", chat.dataset.chat, chat.dataset.name); return; }
+    if (ren) { openInput({ title: "Rename circle", placeholder: "Circle name", button: "Save", value: ren.dataset.name,
+      go: async v => { if (!v) throw new Error("Please type a name for the circle."); await cloud.circleRename(ren.dataset.rename, v); toast("Circle renamed."); renderCircles(false); } }); return; }
+    if (del) {
+      const ok = await confirmDialog({ title: "Delete this circle?", message: del.dataset.name + " will be deleted for everybody, with its group chat. This cannot be undone.", ok: "Delete" });
+      if (!ok) return;
+      try { await cloud.circleDelete(del.dataset.del); toast("Circle deleted."); } catch (err) { toast(err.kind ? err.message : "Could not reach the server."); }
+      renderCircles(false); return;
+    }
+    if (rm) {
+      const ok = await confirmDialog({ title: "Remove " + rm.dataset.name + "?", message: rm.dataset.name + " will no longer be in " + rm.dataset.cname + ". They can join again with the code.", ok: "Remove" });
+      if (!ok) return;
+      try { await cloud.circleRemoveMember(rm.dataset.circle, rm.dataset.rm); toast("Removed."); } catch (err) { toast(err.kind ? err.message : "Could not reach the server."); }
+      renderCircles(false); return;
+    }
     if (code) shareCode(code.dataset.code);
     else if (leave) {
       const ok = await confirmDialog({ title: "Leave this circle?", message: "You will no longer see " + leave.dataset.name + " and they will no longer see you.", ok: "Leave" });
@@ -694,6 +767,7 @@
     else if (!$("drawer").hidden) closeDrawer();
     else if (!$("aodModal").hidden) closeAod();
     else if (!$("qiblaModal").hidden) closeQibla();
+    else if (!$("notifModal").hidden) $("notifModal").hidden = true;
     else if (!$("circleModal").hidden) $("circleModal").hidden = true;
     else if (!$("accountModal").hidden) closeAccount(true);
     else if (!$("settingsModal").hidden) closeSettings();
@@ -1088,7 +1162,7 @@
       const list = await fetchJson("ayah-of-day.json"), d = SQ.ayahOfDay(list, ST.nowPlace().key); if (!d) return;
       aodNow = d;
       $("aodLabel").textContent = "AYAH OF THE DAY · " + d.n.toUpperCase() + " " + d.r;
-      $("aodAr").textContent = d.ar; $("aodFullAr").textContent = d.ar; $("aodUr").textContent = d.ur; $("aodEn").textContent = d.en; $("aodCard").hidden = false;
+      $("aodAr").textContent = d.ur; $("aodFullAr").textContent = d.ar; $("aodUr").textContent = d.ur; $("aodEn").textContent = d.en; $("aodCard").hidden = false;
     } catch (e) { $("aodCard").hidden = true; }
   }
   const closeAod = () => { $("aodModal").hidden = true; };
@@ -1096,6 +1170,72 @@
   $("aodClose").addEventListener("click", closeAod); $("aodClose2").addEventListener("click", closeAod);
   $("aodModal").addEventListener("click", e => { if (e.target === $("aodModal")) closeAod(); });
   $("aodOpen").addEventListener("click", async () => { if (!aodNow) return; closeAod(); showView("quran"); try { await qLoadMeta(); } catch (e) { /* shown by the reader */ } openReader(aodNow.s, aodNow.a); });
+
+  // ---------- prayer notifications (Web Push) ----------
+  const VAPID_PUBLIC = "BCncyKznesmwjLyFP_d8PoRJ5QzY3teZgyij6IgRNbECDWkyXsGGmRVSgVmkglbe0kIqYsvGGbNOjJfPWccJm_o";
+  const NOTIF_DEFAULT = { enabled: false, lead: 0, prayers: "11111" };
+  var notif = { enabled: false, lead: 0, prayers: "11111" }, notifSub = null;
+  const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const b64ToBytes = b => { const p = "=".repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+  async function currentSub() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; } }
+  const subKeys = sub => { const j = sub.toJSON(); return { endpoint: j.endpoint, p256dh: j.keys && j.keys.p256dh, auth: j.keys && j.keys.auth }; };
+  function paintNotif() {
+    const on = notif.enabled && !!notifSub && typeof Notification !== "undefined" && Notification.permission === "granted";
+    $("notifBody").hidden = !on; $("notifOnBtn").hidden = on || !pushSupported();
+    document.querySelectorAll("#notifLead .chip").forEach(b => b.classList.toggle("active", Number(b.dataset.lead) === notif.lead));
+    document.querySelectorAll("#notifPrayers .chip").forEach(b => b.classList.toggle("active", notif.prayers.charAt(Number(b.dataset.p)) === "1"));
+    $("notifOpenSub").textContent = on ? "On · " + (notif.lead ? notif.lead + " min before" : "at prayer time") : "Get an alert at prayer time, even when the app is closed.";
+    if (!pushSupported()) $("notifStatus").textContent = isIOS()
+      ? "On iPhone, notifications work only from the Home Screen app (iOS 16.4 or newer). Open Qaza Salah from its Home Screen icon, not from Safari, then come back here."
+      : "This browser does not support notifications.";
+    else if (typeof Notification !== "undefined" && Notification.permission === "denied") $("notifStatus").textContent = "Notifications are blocked for this app. On iPhone: Settings, Notifications, Qaza Salah, Allow Notifications. Then come back here.";
+    else if (on) $("notifStatus").textContent = "Notifications are on for this phone. Times are for Lahore.";
+    else $("notifStatus").textContent = "Tap the button to get a notification at prayer time. iPhone will ask once for permission.";
+  }
+  async function openNotif() {
+    $("notifModal").hidden = false; closeSettings();
+    if (!(cloudOn && cloud.isSignedIn())) { $("notifStatus").textContent = "Sign in to your online account first."; $("notifBody").hidden = true; $("notifOnBtn").hidden = true; return; }
+    paintNotif();
+    try { const g = await cloud.pushGet(); notif = g ? { enabled: !!g.enabled, lead: Number(g.lead) || 0, prayers: g.prayers || "11111" } : Object.assign({}, NOTIF_DEFAULT); } catch (e) { /* offline: keep what we have */ }
+    notifSub = pushSupported() ? await currentSub() : null; paintNotif();
+  }
+  async function notifTurnOn() {
+    const btn = $("notifOnBtn"); btn.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();                       // must be called straight from the tap
+      if (perm !== "granted") { paintNotif(); return; }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+      notif.enabled = true; notifSub = sub;
+      await cloud.pushSave(subKeys(sub), true, notif.lead, notif.prayers);
+      toast("Notifications are on.");
+    } catch (e) { toast(e && e.kind ? e.message : "Could not turn on notifications. Check your internet and try again."); }
+    finally { btn.disabled = false; paintNotif(); }
+  }
+  async function notifSave() {
+    try { await cloud.pushSave(notifSub ? subKeys(notifSub) : null, notif.enabled, notif.lead, notif.prayers); } catch (e) { toast(e && e.kind ? e.message : "Could not reach the server."); }
+    paintNotif();
+  }
+  async function notifTurnOff() {
+    notif.enabled = false;
+    try { if (notifSub) { const ep = notifSub.endpoint; await cloud.pushRemove(ep); await notifSub.unsubscribe(); notifSub = null; } await cloud.pushSave(null, false, notif.lead, notif.prayers); toast("Notifications are off."); }
+    catch (e) { toast(e && e.kind ? e.message : "Could not reach the server."); }
+    paintNotif();
+  }
+  $("notifOpenBtn").addEventListener("click", openNotif);
+  $("notifClose").addEventListener("click", () => { $("notifModal").hidden = true; });
+  $("notifModal").addEventListener("click", e => { if (e.target === $("notifModal")) $("notifModal").hidden = true; });
+  $("notifOnBtn").addEventListener("click", notifTurnOn);
+  $("notifOffBtn").addEventListener("click", notifTurnOff);
+  $("notifLead").addEventListener("click", e => { const b = e.target.closest("[data-lead]"); if (!b) return; notif.lead = Number(b.dataset.lead); notifSave(); });
+  $("notifPrayers").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; const i = Number(b.dataset.p), a = notif.prayers.split(""); a[i] = a[i] === "1" ? "0" : "1"; notif.prayers = a.join(""); notifSave(); });
+  $("notifTestBtn").addEventListener("click", async () => {
+    const btn = $("notifTestBtn"); btn.disabled = true; toast("Sending...");
+    try { const r = await cloud.pushTest(); toast(r && r.sent ? "Test sent. Look at your notifications." : "Nothing was sent. Turn notifications off and on again."); }
+    catch (e) { toast(e && e.kind ? e.message : "Could not reach the server."); }
+    finally { btn.disabled = false; }
+  });
 
   // ---------- chat: circles (group) and friends (private) ----------
   var chatKind = "circle", chatCircle = null, chatTimer = null, chatLastId = 0, chatBusy = false, chatFrom = "chats", chatFriend = null;
@@ -1218,7 +1358,7 @@
 
   // ---------- Qaza start wizard (new people) ----------
   var wzReady = false; const wz = { step: 0, edit: false, pending: null };
-  const wzNeeded = () => cloudOn && cloud.isSignedIn() && !readRanges() && (store.dayCounts().qaza + store.dayCounts().current === 0);
+  const wzNeeded = () => needRanges() && (store.dayCounts().qaza + store.dayCounts().current === 0);
   const wzYears = (a, b) => (C.dayNumber(b) - C.dayNumber(a)) / 365.25;
   const wzDate = k => typeof k === "string" && C.isValidKey(k);
   const wzErr = (en, ur) => { $("qzError").innerHTML = esc(en) + '<br><span lang="ur" dir="rtl">' + esc(ur) + '</span>'; $("qzError").hidden = false; };
@@ -1283,12 +1423,12 @@
   $("qzBulugh").addEventListener("input", wzSince); $("qzStart").addEventListener("input", wzSummary);
   $("qazaDatesBtn").addEventListener("click", () => { wz.pending = "qaza"; openWizard(true); });
   const pushRanges = async () => {
-    const r = readRanges(); if (!r || !cloudOn || !cloud.isSignedIn()) return;
+    const r = readRanges(); if (!r || r.blank || !cloudOn || !cloud.isSignedIn()) return;
     try { await cloud.settingsSave({ ranges: { q: r.q, c: r.c } }); storage.setItem("qaza-salah-ranges-pushed", "1"); } catch (e) { /* tries again next start */ }
   };
   // A person who already set their dates on another phone gets the same dates here (before records are merged).
   async function pullRanges() {
-    if (!cloudOn || !cloud.isSignedIn() || readRanges()) return false;
+    if (!cloudOn || !cloud.isSignedIn() || !needRanges()) return false;
     try {
       const s = await cloud.settingsGet();
       if (s && s.ranges && C.setRanges(s.ranges.q, s.ranges.c)) { storage.setItem(RKEY, JSON.stringify({ q: s.ranges.q, c: s.ranges.c })); storage.setItem("qaza-salah-ranges-pushed", "1"); return true; }
@@ -1301,55 +1441,72 @@
     return false;
   }
 
-  // ---------- Arkan-e-Islam ----------
-  var arkReady = false;
-  const AKEY = "qaza-salah-arkan-v1";
-  let ark = { kalma: {}, roza: {} };
-  try { const r = JSON.parse(storage.getItem(AKEY) || "null"); if (r && typeof r === "object") ["kalma", "roza"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && r[k][d] === true) ark[k][d] = true; }); }); } catch (e) { /* start fresh */ }
-  const arkSave = () => { try { storage.setItem(AKEY, JSON.stringify(ark)); } catch (e) { /* ignore */ } };
-  const arkToday = () => ST.nowPlace().key;
-  const namazToday = () => { try { return store.getRecord("current", arkToday()).filter(Boolean).length; } catch (e) { return 0; } };
-  const ARK_TEXT = [
-    { id: "kalma", title: "Kalma", ur: "کلمۂ طیبہ", ar: "لَا إِلَٰهَ إِلَّا ٱللَّهُ مُحَمَّدٌ رَسُولُ ٱللَّهِ", tr: "اللہ کے سوا کوئی معبود نہیں، محمد ﷺ اللہ کے رسول ہیں۔",
-      q: "Kya aaj aap ne Kalma parha?", hUr: "ذکر میں سب سے افضل «لَا إِلَٰهَ إِلَّا ٱللَّهُ» ہے۔", hEn: "The best remembrance is “La ilaha illallah”.", ref: "Tirmidhi 3383" },
-    { id: "namaz", title: "Namaz", ur: "نماز", ar: "", tr: "نماز دین کا ستون ہے۔ پانچوں نمازیں پوری ہوں تو یہ خود ٹک ہو جاتا ہے۔",
-      q: "Aaj ki 5 namazain", hUr: "قیامت کے دن بندے سے سب سے پہلے نماز کا حساب لیا جائے گا۔", hEn: "The first thing a servant will be asked about on the Day of Judgement is prayer.", ref: "Tirmidhi 413, Nasai 465" },
-    { id: "zakat", title: "Zakat", ur: "زکوٰۃ", ar: "", tr: "اللہ فرماتا ہے: «نماز قائم کرو اور زکوٰۃ ادا کرو» (البقرہ 2:43)۔ صاحبِ نصاب مسلمان پر سال گزرنے کے بعد بچت کا ڈھائی فیصد فرض ہے۔ اپنے حساب کے لیے کسی عالم سے پوچھ لیں۔",
-      q: "", hUr: "صدقہ مال میں کمی نہیں کرتا۔", hEn: "Charity never decreases wealth.", ref: "Muslim 2588" },
-    { id: "roza", title: "Roza", ur: "روزہ", ar: "", tr: "اللہ فرماتا ہے: «اے ایمان والو! تم پر روزے فرض کیے گئے» (البقرہ 2:183)۔",
-      q: "Kya aaj aap ne roza rakha?", hUr: "جو شخص جھوٹ بولنا اور اس پر عمل کرنا نہ چھوڑے، اللہ کو اس کے بھوکا پیاسا رہنے کی کوئی ضرورت نہیں۔", hEn: "Whoever does not give up false speech and acting upon it, Allah has no need of his giving up food and drink.", ref: "Bukhari 1903",
-      extra: "روزہ صرف بھوکا رہنے کا نام نہیں۔ علماء روزے کے مزید درجے بتاتے ہیں:\n• آنکھ کا روزہ: غلط چیز دیکھنے سے نظر کی حفاظت\n• زبان کا روزہ: جھوٹ، غیبت اور گالی سے بچنا\n• کان کا روزہ: بری بات سننے سے بچنا\n• دل کا روزہ: حسد، کینہ اور دنیا کی فکر سے دل کو بچانا\n• نفس کا روزہ: خواہشات پر قابو رکھنا" },
-    { id: "hajj", title: "Hajj", ur: "حج", ar: "", tr: "اللہ فرماتا ہے: «لوگوں پر اللہ کا حق ہے کہ جو اس گھر تک پہنچنے کی طاقت رکھے وہ اس کا حج کرے» (آل عمران 3:97)۔",
-      q: "", hUr: "جس نے اللہ کے لیے حج کیا، نہ فحش بات کی اور نہ گناہ کیا، وہ ایسے لوٹا جیسے اس دن جب اس کی ماں نے اسے جنم دیا تھا۔", hEn: "Whoever performs Hajj for Allah, without obscenity or wrongdoing, returns as on the day his mother bore him.", ref: "Bukhari 1521, Muslim 1350",
-      extra: "ماں کا مقام: ایک شخص نے پوچھا: میرے حسنِ سلوک کا سب سے زیادہ حق دار کون ہے؟ فرمایا: تمہاری ماں۔ تین بار یہی فرمایا، پھر چوتھی بار فرمایا: تمہارا باپ۔ (بخاری 5971، مسلم 2548)" }
-  ];
-  function arkanStats() {
-    const k = arkToday(), n = namazToday(); let done = 0;
-    if (ark.kalma[k]) done++; if (n >= 5) done++; if (ark.roza[k]) done++;
-    return { done, n };
+  // ---------- Hadith (today's hadith + all hadith) ----------
+  var HAD = null, hadTopic = "", hadNow = null, learnOpen = null, LEARN = null, KIDS = null;
+  async function hadLoad() { if (!HAD) HAD = await fetchJson("hadith.json"); return HAD; }
+  async function loadHadithOfDay() {
+    try { await hadLoad(); const d = SQ.ayahOfDay(HAD, ST.nowPlace().key); if (!d) return; hadNow = d; $("hadUr").textContent = d.ur; $("hadSrc").textContent = d.src + " · " + d.num; $("hadCard").hidden = false; }
+    catch (e) { $("hadCard").hidden = true; }
   }
-  function renderArkanSummary() { const s = arkanStats(); $("arkanSummary").textContent = s.done + " / 3"; }
-  function renderArkan() {
-    const k = arkToday(), n = namazToday();
-    $("arkanList").innerHTML = ARK_TEXT.map(x => {
-      let tick = "";
-      if (x.id === "kalma" || x.id === "roza") { const on = !!ark[x.id][k]; tick = '<button class="ark-tick' + (on ? " on" : "") + '" data-ark="' + x.id + '"><span>' + (on ? "✓" : "") + '</span>' + x.q + '</button>'; }
-      if (x.id === "namaz") { const on = n >= 5; tick = '<div class="ark-tick auto' + (on ? " on" : "") + '"><span>' + (on ? "✓" : "") + '</span>' + x.q + ': ' + n + ' / 5' + (on ? " ✓" : "") + '</div>'; }
-      return '<section class="ark-card"><p class="ark-title"><b>' + x.title + '</b><span lang="ur">' + x.ur + '</span></p>' + (x.ar ? '<p class="ark-ar" lang="ar" dir="rtl">' + esc(x.ar) + '</p>' : "") +
-        '<p class="ark-tr" lang="ur" dir="rtl">' + esc(x.tr) + '</p>' + tick + (x.extra ? '<p class="ark-extra" lang="ur" dir="rtl">' + esc(x.extra) + '</p>' : "") +
-        '<div class="ark-had"><p lang="ur" dir="rtl">' + esc(x.hUr) + '</p><p class="en">' + esc(x.hEn) + '</p><small>' + esc(x.ref) + '</small></div></section>';
-    }).join("");
-    renderArkanSummary();
+  function openHadith(d) {
+    if (!d) return; hadNow = d;
+    $("hadLabel").textContent = "HADITH · " + d.src.toUpperCase() + " " + d.num;
+    $("hadAr").textContent = d.ar || ""; $("hadAr").hidden = !d.ar; $("hadUrFull").textContent = d.ur; $("hadEn").textContent = d.en;
+    $("hadRef").innerHTML = '<p><b lang="ur">حوالہ</b><span>' + esc(d.src) + ", Hadith " + esc(d.num) + '</span></p>' +
+      '<p><b lang="ur">راوی</b><span lang="ur" dir="rtl">' + esc(d.nar) + '</span></p>' +
+      '<p><b lang="ur">کتاب / باب</b><span lang="ur" dir="rtl">' + esc(d.kit) + '</span></p>' +
+      '<p><b lang="ur">موضوع</b><span lang="ur" dir="rtl">' + esc(d.topic) + '</span></p>' +
+      '<p><b lang="ur">درجہ</b><span lang="ur" dir="rtl">' + esc(d.grade) + '</span></p>';
+    $("hadModal").hidden = false;
   }
-  $("arkanList").addEventListener("click", e => {
-    const b = e.target.closest("[data-ark]"); if (!b) return;
-    const id = b.dataset.ark, k = arkToday(); if (ark[id][k]) delete ark[id][k]; else ark[id][k] = true;
-    arkSave(); renderArkan();
-  });
-  onCard($("arkanJump"), () => showView("arkan"));
-  $("arkanBack").addEventListener("click", () => showView("overview"));
+  async function renderHadithSection() {
+    try { await hadLoad(); } catch (e) { $("hadList").innerHTML = '<p class="times-note">Could not load the hadith list. Check your internet and open this page again.</p>'; return; }
+    const topics = Array.from(new Set(HAD.map(h => h.topic)));
+    $("hadChips").innerHTML = ['<button class="chip' + (hadTopic ? "" : " active") + '" data-topic="" lang="ur">سب</button>'].concat(topics.map(t => '<button class="chip' + (hadTopic === t ? " active" : "") + '" data-topic="' + esc(t) + '" lang="ur">' + esc(t) + '</button>')).join("");
+    $("hadList").innerHTML = HAD.filter(h => !hadTopic || h.topic === hadTopic).map(h =>
+      '<button class="had-row" data-had="' + h.id + '"><span class="had-row-ur" lang="ur" dir="rtl">' + esc(h.ur) + '</span><small>' + esc(h.src) + " · " + esc(h.num) + " · " + esc(h.topic) + '</small></button>').join("");
+  }
+  onCard($("hadCard"), () => { if (hadNow) openHadith(hadNow); });
+  $("hadChips").addEventListener("click", e => { const b = e.target.closest("[data-topic]"); if (!b) return; hadTopic = b.dataset.topic; renderHadithSection(); });
+  $("hadList").addEventListener("click", e => { const b = e.target.closest("[data-had]"); if (!b || !HAD) return; openHadith(HAD.find(h => String(h.id) === b.dataset.had)); });
+  const closeHad = () => { $("hadModal").hidden = true; };
+  $("hadClose").addEventListener("click", closeHad); $("hadClose2").addEventListener("click", closeHad);
+  $("hadModal").addEventListener("click", e => { if (e.target === $("hadModal")) closeHad(); });
+  $("hadOpen").addEventListener("click", () => { closeHad(); showView("hadith"); });
+  $("hadithQuranBtn").addEventListener("click", () => showView("quran"));
+  $("qHadithBtn").addEventListener("click", () => showView("hadith"));
 
-  arkReady = true;
+  // ---------- Kids duas ----------
+  async function renderKids() {
+    try { if (!KIDS) KIDS = await fetchJson("kids-duas.json"); } catch (e) { $("kidsList").innerHTML = '<p class="times-note">Could not load the duas. Check your internet and open this page again.</p>'; return; }
+    $("kidsList").innerHTML = KIDS.map(k =>
+      '<section class="kid-card" data-kid="' + k.id + '"><p class="kid-title"><b>' + esc(k.te) + '</b><span lang="ur">' + esc(k.tu) + '</span></p>' +
+      '<p class="kid-ar" lang="ar" dir="rtl">' + esc(k.ar) + '</p><p class="kid-ur" lang="ur" dir="rtl">' + esc(k.ur) + '</p><p class="kid-en">' + esc(k.en) + '</p><small>' + esc(k.src) + '</small></section>').join("");
+  }
+  $("kidsList").addEventListener("click", e => { const c = e.target.closest("[data-kid]"); if (c) c.classList.toggle("big"); });
+
+  // ---------- Learn Islam (cards) ----------
+  async function renderLearn(open) {
+    try { if (!LEARN) LEARN = await fetchJson("learn.json"); } catch (e) { $("learnList").innerHTML = '<p class="times-note">Could not load the guides. Check your internet and open this page again.</p>'; $("learnList").hidden = false; $("learnDetail").hidden = true; return; }
+    const item = open && LEARN.find(c => c.id === open);
+    $("learnList").hidden = !!item; $("learnDetail").hidden = !item;
+    $("learnTitle").textContent = item ? item.te : "Islam seekhain";
+    if (!item) {
+      $("learnList").innerHTML = LEARN.map(c => '<button class="learn-card" data-learn="' + esc(c.id) + '"><span class="learn-ic">' + c.ic + '</span><span class="learn-t"><b>' + esc(c.te) + '</b><span lang="ur">' + esc(c.tu) + '</span></span><span class="arrow">›</span></button>').join("") +
+        '<p class="times-note">Ye guides hanafi fiqh ke mutabiq hain. Kisi masle mein kisi mustanad aalim se zaroor poochein.</p>';
+      return;
+    }
+    $("learnDetail").innerHTML = '<button class="secondary-btn learn-back" data-learn-back>‹ All guides</button><h3 class="learn-h1" lang="ur" dir="rtl">' + esc(item.tu) + '</h3><p class="learn-intro" lang="ur" dir="rtl">' + esc(item.intro) + '</p>' +
+      item.blocks.map(b => {
+        const list = b.t === "steps" ? "ol" : "ul";
+        return '<section class="learn-block"><h4 lang="ur" dir="rtl">' + esc(b.h) + '</h4><' + list + ' lang="ur" dir="rtl">' + b.items.map(i => "<li>" + esc(i) + "</li>").join("") + '</' + list + '>' +
+          (b.ar || []).map(a => '<div class="learn-ar"><small lang="ur" dir="rtl">' + esc(a.l) + '</small><p lang="ar" dir="rtl">' + esc(a.t) + '</p></div>').join("") + '</section>';
+      }).join("");
+  }
+  $("learnList").addEventListener("click", e => { const b = e.target.closest("[data-learn]"); if (!b) return; learnOpen = b.dataset.learn; renderLearn(learnOpen); lockY = 0; window.scrollTo(0, 0); });
+  $("learnDetail").addEventListener("click", e => { if (e.target.closest("[data-learn-back]")) { learnOpen = null; renderLearn(null); lockY = 0; window.scrollTo(0, 0); } });
+  onCard($("learnJump"), () => { learnOpen = null; showView("learn"); });
+  $("qazaHowBtn").addEventListener("click", () => { learnOpen = "qaza"; showView("learn"); });
 
   // ---------- To-do ----------
   const TKEY = "qaza-salah-todo-v1";
@@ -1385,19 +1542,24 @@
   $("urNameInput").addEventListener("input", e => { try { storage.setItem("qaza-salah-urdu-name", e.target.value.trim()); } catch (x) { /* ignore */ } applyName(); });
 
   // ---------- start ----------
-  renderArkanSummary(); renderTodoSummary(); checkUnread();
-  loadAyahOfDay(); renderTasOverview();
+  $("backBtn").addEventListener("click", goBack);
+  { const mo = new MutationObserver(() => { syncLock(); if (!overlayOpen()) setTimeout(maybeAskUrduName, 700); }); overlays().forEach(m => mo.observe(m, { attributes: true, attributeFilter: ["hidden"] })); }
+  try { history.replaceState({ v: "overview", d: 0 }, ""); } catch (e) { /* ignore */ }
+  renderTodoSummary(); checkUnread();
+  loadAyahOfDay(); loadHadithOfDay(); renderTasOverview();
   renderTimes(); renderHijri(); renderInsights();
   applyName(); updateNav();
   renderOverview();
   renderSyncStatus(syncer.getStatus());
   if (cloudOn && cloud.isSignedIn()) {
-    if (!readRanges()) pullRanges().then(ok => { if (ok) location.reload(); });
+    if (needRanges()) pullRanges().then(ok => { if (ok) location.reload(); });
     else { let pushed = null; try { pushed = storage.getItem("qaza-salah-ranges-pushed"); } catch (e) { /* ignore */ } if (!pushed) pushRanges(); }
   }
   if (cloudOn && cloud.isSignedIn() && !accountSyncer.isConnected()) { syncer = accountSyncer; driveSyncer.pause(); accountSyncer.connectAccount(); }
   else if (syncer.isConnected()) syncer.syncNow();
   if (cloudOn && !cloud.isSignedIn()) { let skipped = false; try { skipped = storage.getItem(SKIP_KEY) === "1"; } catch (e) { /* ignore */ } if (!skipped) setTimeout(openAccount, 1600); }
+  { let lv = null; try { lv = storage.getItem(LASTKEY); } catch (e) { /* ignore */ } if (lv && lv !== "overview" && VIEWS.indexOf(lv) >= 0) showView(lv); }   // reload keeps you on the same screen
+  if (cloudOn && cloud.isSignedIn()) setTimeout(maybeAskUrduName, 2200);
   if (loadInfo.migrated) toast("Your earlier records were moved safely (" + loadInfo.moved + " days).");
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");

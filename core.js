@@ -28,9 +28,9 @@
 
   function addDays(key, n) { const [y, m, d] = key.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(t.getUTCDate()).padStart(2, "0"); }
   // qaza = first day of Qaza, current = first day of the Current tracker (Qaza ends the day before).
-  function setRanges(qaza, current) {
+  function setRanges(qaza, current, allowEmpty) {
     const ok = k => typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k) && (() => { const [y, m, d] = k.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; })();
-    if (!ok(qaza) || !ok(current) || qaza >= current) return false;
+    if (!ok(qaza) || !ok(current) || qaza > current || (qaza === current && !allowEmpty)) return false;   // allowEmpty: a new person starts with no Qaza at all
     START_QAZA = qaza; START_CURRENT = current; END_QAZA = addDays(current, -1); return true;
   }
   const getRanges = () => ({ qazaStart: START_QAZA, qazaEnd: END_QAZA, currentStart: START_CURRENT });
@@ -196,10 +196,10 @@
     function countTrue(s) { let n = 0; for (let i = 0; i < 5; i++) if (s[i] === "1") n++; return n; }
 
     function qazaStats() {
-      let done = 0;
-      Object.keys(state.qaza).forEach(k => { if (trackerFor(k) === "qaza") done += countTrue(state.qaza[k]); });
-      const total = qazaTotalPrayers();
-      return { done, total, remaining: Math.max(0, total - done), pct: total ? Math.min(100, done / total * 100) : 0 };
+      let done = 0; const perPrayer = [0, 0, 0, 0, 0];
+      Object.keys(state.qaza).forEach(k => { if (trackerFor(k) === "qaza") { done += countTrue(state.qaza[k]); for (let i = 0; i < 5; i++) if (state.qaza[k][i] === "1") perPrayer[i]++; } });
+      const total = qazaTotalPrayers(), each = total / 5;
+      return { done, total, remaining: Math.max(0, total - done), pct: total ? Math.min(100, done / total * 100) : 0, perPrayer, perPrayerTotal: each, perPrayerPct: perPrayer.map(n => each ? Math.min(100, n / each * 100) : 0) };
     }
 
     function monthStats(tracker, y, m0) {
