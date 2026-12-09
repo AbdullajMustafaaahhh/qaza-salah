@@ -170,6 +170,7 @@
       </div>
       <p class="tracker-hint" id="trackerHint">Select a date to update its five prayer records.</p>
       <button class="secondary-btn qz-change" id="qazaDatesBtn" hidden>Change my Qaza start date</button>
+      <button class="secondary-btn qz-change" id="qazaBulkBtn" hidden>＋ Add many Qaza at once</button>
       <button class="how-card" id="qazaHowBtn" hidden><b>Qaza namaz parhne ka aasan tareeqa</b><span lang="ur" dir="rtl">قضا نماز پڑھنے کا آسان طریقہ</span></button>
     </section>
 
@@ -189,6 +190,7 @@
     <section class="tracker-section" id="kidsSection" hidden>
       <div class="section-heading tracker-heading">
         <div><p class="eyebrow">KIDS</p><h2>Duain</h2></div>
+        <button class="mini-btn" id="kidsAddBtn" hidden>＋ Add dua</button>
       </div>
       <p class="sec-intro" lang="ur" dir="rtl">بچوں کے لیے روزمرہ کی مسنون دعائیں۔ کارڈ پر ٹیپ کر کے بڑا دیکھیں۔</p>
       <div id="kidsList"></div>
@@ -199,6 +201,7 @@
     <section class="tracker-section" id="learnSection" hidden>
       <div class="section-heading tracker-heading">
         <div><p class="eyebrow">LEARN</p><h2 id="learnTitle">Islam seekhain</h2></div>
+        <button class="mini-btn" id="learnAddBtn" hidden>＋ Add guide</button>
       </div>
       <div id="learnList"></div>
       <div id="learnDetail" hidden></div>
@@ -575,6 +578,22 @@
     </section>
   </div>
 
+  <!-- Bulk Qaza -->
+  <div class="modal-backdrop" id="bulkModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div><p class="eyebrow">QAZA</p><h2 id="bulkTitle">Add many at once</h2></div>
+        <button class="close-btn" id="bulkClose" aria-label="Close">×</button>
+      </div>
+      <p class="settings-info">Kitni qaza namazein parhi hain? Har namaz ke saamne ginti likho. App sab se purani baaqi qaza ke din mark kar degi.</p>
+      <div class="seg" id="bulkMode"><button class="seg-btn on" data-mode="add">Add (parh li)</button><button class="seg-btn" data-mode="remove">Remove (ghalti theek karo)</button></div>
+      <div class="bulk-rows" id="bulkRows"></div>
+      <p class="settings-info bulk-msg" id="bulkMsg"></p>
+      <div class="sheet-actions"><button class="secondary-btn" id="bulkCancel">Cancel</button><button class="primary-btn" id="bulkSave">Save</button></div>
+    </section>
+  </div>
+
   <!-- Qibla -->
   <div class="modal-backdrop" id="qiblaModal" hidden>
     <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="qiblaTitle">
@@ -583,7 +602,7 @@
         <div><p class="eyebrow">QIBLA · LAHORE</p><h2 id="qiblaTitle">Qibla direction</h2></div>
         <button class="close-btn" id="qiblaClose" aria-label="Close">×</button>
       </div>
-      <div class="compass" id="compass"><div class="compass-dial" id="compassDial"><b class="n">N</b><b class="e">E</b><b class="s">S</b><b class="w">W</b><span class="qpivot" id="qPivot"><i class="kaaba-mark">🕋</i></span></div><span class="compass-top"></span></div>
+      <div class="compass" id="compass"><div class="compass-dial" id="compassDial"><b class="n">N</b><b class="e">E</b><b class="s">S</b><b class="w">W</b><span class="qpivot" id="qPivot"><i class="kaaba-mark"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M7 12 20 6l13 6v20L20 38 7 32Z" fill="#1b1b1b"/><path d="M7 12 20 18l13-6" fill="none" stroke="#d9b24c" stroke-width="2"/><path d="M20 18v20" stroke="#333" stroke-width="1"/><rect x="21.5" y="23" width="6" height="9" rx="1" fill="#d9b24c"/></svg></i></span></div><span class="compass-top"></span></div>
       <p class="qibla-deg" id="qiblaDeg"></p>
       <p class="settings-info" id="qiblaInfo">Tap "Start compass", hold the phone flat and wait a few seconds. When the Kaaba sign is at the top, you are facing Qibla. If it looks wrong, move the phone in a figure 8 and keep it away from magnets and metal.</p>
       <div class="sheet-actions"><button class="secondary-btn" id="qiblaClose2">Close</button><button class="primary-btn" id="qiblaStart">Start compass</button></div>
@@ -632,6 +651,20 @@
         <input class="text-input" id="tasTarget" type="number" min="1" max="100000" value="33" inputmode="numeric"></label>
       <p class="form-error" id="tasError" role="alert" hidden></p>
       <div class="sheet-actions"><button class="secondary-btn" id="tasDelete" hidden>Delete</button><button class="primary-btn" id="tasSave">Save</button></div>
+    </section>
+  </div>
+
+  <!-- Edit content (Kids / Learn) -->
+  <div class="modal-backdrop" id="cedModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="cedTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div><p class="eyebrow">ADMIN</p><h2 id="cedTitle">Edit</h2></div>
+        <button class="close-btn" id="cedClose" aria-label="Close">×</button>
+      </div>
+      <div id="cedFields"></div>
+      <p class="form-error" id="cedError" role="alert" hidden></p>
+      <div class="sheet-actions ced-actions"><button class="secondary-btn" id="cedDelete" hidden>Delete</button><button class="secondary-btn" id="cedReset" hidden>Original wapas</button><button class="primary-btn" id="cedSave">Save</button></div>
     </section>
   </div>
 

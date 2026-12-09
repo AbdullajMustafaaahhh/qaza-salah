@@ -18,6 +18,7 @@
     if (/valid email|invalid email|unable to validate email/i.test(m)) return "That email address does not look right.";
     if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a few minutes and try again.";
     if (/No circle found/i.test(m)) return "No circle found with that code. Check the 6 letters.";
+    if (/Only the circle admin/i.test(m)) return "Only the circle admin can do this.";
     if (/not signed in|jwt expired|invalid jwt/i.test(m)) return "Please sign in again.";
     return m;
   }
@@ -168,6 +169,19 @@
     const joinCircle = code => rpc("join_circle", { p_code: code });
     const leaveCircle = id => rpc("leave_circle", { p_id: id });
     const myCircles = () => rpc("my_circles");
+    const circleRename = (id, name) => rpc("circle_rename", { p_id: id, p_name: name });
+    const circleRemoveMember = (id, user) => rpc("circle_remove_member", { p_id: id, p_user: user });
+    const circleDelete = id => rpc("circle_delete", { p_id: id });
+    const pushSave = (sub, enabled, lead, prayers) => rpc("push_save", { p_endpoint: sub ? sub.endpoint : null, p_p256dh: sub ? sub.p256dh : null, p_auth: sub ? sub.auth : null, p_enabled: !!enabled, p_lead: lead, p_prayers: prayers });
+    const pushGet = () => rpc("push_get");
+    const pushRemove = endpoint => rpc("push_remove", { p_endpoint: endpoint });
+    // asks the Supabase function to send a test notification to this account's phones
+    async function pushTest() {
+      const r = await authed("/functions/v1/prayer-alerts", { method: "POST", body: { test: true } });
+      if (r.status === 404) throw fail("The notification function is not set up in Supabase yet (README, Hissa 2).");
+      if (!r.ok) throw fail(errText(r));
+      return r.json;
+    }
     const chatSend = (circle, body) => rpc("chat_send", { p_circle: circle, p_body: body });
     const chatList = circle => rpc("chat_list", { p_circle: circle });
     const chatDelete = id => rpc("chat_delete", { p_id: id });
@@ -191,6 +205,15 @@
       return r.json;
     }
     const tasbeehIsAdmin = async () => session ? (await rpc("tasbeeh_is_admin")) === true : false;
+    async function contentList(kind) {
+      if (session) return rpc("content_list", { p_kind: kind });
+      const r = await raw("/rest/v1/rpc/content_list", { method: "POST", body: { p_kind: kind } });
+      if (!r.ok) throw fail(errText(r));
+      return r.json;
+    }
+    const contentSave = (kind, id, data) => rpc("content_save", { p_kind: kind, p_id: id, p: data });
+    const contentDelete = (kind, id) => rpc("content_delete", { p_kind: kind, p_id: id });
+    const contentReset = (kind, id) => rpc("content_reset", { p_kind: kind, p_id: id });
     const tasbeehSave = item => rpc("tasbeeh_save", { p: item });
     const tasbeehDelete = id => rpc("tasbeeh_delete", { p_id: id });
     const quranGet = () => rpc("quran_get");
@@ -201,7 +224,7 @@
     load();
     return {
       configured, friendly, signUp, signIn, signOut, refresh, loadProfile, saveProfile, transport,
-      createCircle, joinCircle, leaveCircle, myCircles, circleStatus, chatSend, chatList, chatDelete, chatLatest, setUsername, friendsOverview, friendRequest, friendRespond, friendRemove, friendLabel, dmSend, dmList, dmDelete, dmLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
+      createCircle, joinCircle, leaveCircle, myCircles, circleRename, circleRemoveMember, circleDelete, pushSave, pushGet, pushRemove, pushTest, circleStatus, contentList, contentSave, contentDelete, contentReset, chatSend, chatList, chatDelete, chatLatest, setUsername, friendsOverview, friendRequest, friendRespond, friendRemove, friendLabel, dmSend, dmList, dmDelete, dmLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
       isSignedIn: () => !!session, getUser: () => (session ? session.user : null), getProfile: () => (session ? session.profile : null)
     };
   }

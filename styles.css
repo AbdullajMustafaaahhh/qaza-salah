@@ -467,3 +467,29 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .how-card[hidden]{display:none}
 .how-card b{font-size:13.5px}.how-card span{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:14px;line-height:2}
 .sc-card .progress-caption{min-height:2.75em}
+
+/* v6.8.1 */
+.aod-head-ur{-webkit-line-clamp:unset;display:block;overflow:visible;font-size:clamp(14px,4.1vw,17px);line-height:2.3;padding:2px 0}
+.aod-head.long .aod-head-ur{font-size:clamp(12.5px,3.5vw,14.5px);line-height:2.15}
+.had-head .aod-head-ur{-webkit-line-clamp:unset}
+.compass{width:min(78vw,300px)}
+.compass-top{top:-18px;margin-left:-11px;border-width:11px;border-top:0;border-bottom:20px solid var(--accent)}
+.kaaba-mark{top:-4px;left:50%;width:52px;height:52px;margin-left:-26px;font-size:0;line-height:0}
+.kaaba-mark svg{width:46px;height:46px;display:block;margin:0 auto}
+.compass-dial .n{top:30px}.compass-dial .s{bottom:8px}
+.pbar-count.tot{font-size:9.5px;min-width:54px;text-align:right;white-space:nowrap}
+.seg{display:flex;gap:6px;margin:8px 0}.seg-btn{flex:1;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:9px 6px;font-size:12.5px;font-weight:650}
+.seg-btn.on{background:var(--accent);color:#fffaf0;border-color:var(--accent)}
+.bulk-rows{display:grid;gap:8px;margin:8px 0}
+.bulk-row{display:flex;align-items:center;gap:8px}
+.bulk-row b{flex:0 0 74px;font-size:14px;display:flex;align-items:center;gap:6px}.bulk-row b i{width:11px;height:11px;border-radius:50%;background:var(--dot)}
+.bulk-row button{width:40px;height:40px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-size:20px;font-weight:700;color:var(--ink)}
+.bulk-row input{flex:1;min-width:0;height:40px;text-align:center;font-size:17px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+.bulk-row small{flex:0 0 auto;font-size:10.5px;color:var(--muted);min-width:46px;text-align:right}
+.bulk-msg{min-height:1.4em}
+.edit-pen{display:inline-block;float:right;margin:0 0 4px 6px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);font-size:12px;font-weight:700}
+.tas-item .edit-pen{float:none;display:block;width:max-content;margin:6px 0 0 auto}
+.kid-card .edit-pen{position:relative;z-index:1}
+.learn-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.ced-actions{flex-wrap:wrap}
+.section-heading .mini-btn{align-self:center}

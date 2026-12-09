@@ -193,6 +193,41 @@
       return { ok: true };
     }
 
+
+    // Bulk Qaza: mark (or un-mark) many prayers at once. counts = [fajr, zuhr, asr, maghrib, isha].
+    // "add" marks the oldest not-yet-done days; "remove" un-marks the newest done days.
+    function bulkQaza(counts, mode) {
+      const add = mode !== "remove";
+      if (!Array.isArray(counts) || counts.length !== 5 || counts.some(n => !Number.isInteger(n) || n < 0 || n > 100000)) return { ok: false, error: "Invalid numbers." };
+      const nDays = dayNumber(END_QAZA) - dayNumber(START_QAZA) + 1;
+      if (nDays <= 0) return { ok: false, error: "Set up your Qaza dates first." };
+      const before = {}, bt = {}, bd = {}, changedKeys = [];
+      const done = [0, 0, 0, 0, 0], asked = counts.slice();
+      const t = Math.max(nowMs(), 1);
+      for (let i = 0; i < 5; i++) {
+        let need = counts[i];
+        for (let n = add ? 0 : nDays - 1; need > 0 && n >= 0 && n < nDays; n += add ? 1 : -1) {
+          const key = addDays(START_QAZA, n), cur = state.qaza[key] ? dec(state.qaza[key]) : emptyRec();
+          if (cur[i] === add) continue;
+          if (!(key in before)) { before[key] = state.qaza[key]; bt[key] = times.qaza[key]; bd[key] = dirty["qaza|" + key]; changedKeys.push(key); }
+          cur[i] = add;
+          if (cur.some(Boolean)) state.qaza[key] = enc(cur); else delete state.qaza[key];
+          need--; done[i]++;
+        }
+      }
+      if (!changedKeys.length) return { ok: true, done, asked, changed: 0 };
+      changedKeys.forEach(k => { const tt = Math.max(t, (bt[k] || 0) + 1); times.qaza[k] = tt; dirty["qaza|" + k] = tt; });
+      if (!(persist("qaza") && persistMeta())) {
+        changedKeys.forEach(k => {
+          if (before[k] === undefined) delete state.qaza[k]; else state.qaza[k] = before[k];
+          if (bt[k] === undefined) delete times.qaza[k]; else times.qaza[k] = bt[k];
+          if (bd[k] === undefined) delete dirty["qaza|" + k]; else dirty["qaza|" + k] = bd[k];
+        });
+        return { ok: false, error: "Could not save. The phone storage may be full or blocked." };
+      }
+      return { ok: true, done, asked, changed: changedKeys.length };
+    }
+
     function countTrue(s) { let n = 0; for (let i = 0; i < 5; i++) if (s[i] === "1") n++; return n; }
 
     function qazaStats() {
@@ -430,7 +465,7 @@
     }
 
     return {
-      load, getRecord, setRecord, canEdit: (t, k) => canEdit(t, k, getTodayKey()),
+      load, getRecord, setRecord, bulkQaza, canEdit: (t, k) => canEdit(t, k, getTodayKey()),
       qazaStats, monthStats, lastCompletedQazaMonth, dayCounts,
       exportData, validateBackup, restore, makeSnapshot, getSnapshotInfo,
       getChanges, clearDirty, markAllDirty, dirtyCount, applyRemote,

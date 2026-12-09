@@ -86,7 +86,7 @@
     $("qazaBars").innerHTML = NAMES.map((n, i) =>
       `<span class="pbar-row" data-qprayer="${n}"><span class="pbar-name">${n}</span>` +
       `<span class="pbar-track"><i style="width:${q.perPrayerPct[i]}%;background:${COLORS[i]}"></i></span>` +
-      `<span class="pbar-count">${Math.round(q.perPrayerPct[i])}%</span></span>`).join("");
+      `<span class="pbar-count tot">${fmtN(q.perPrayer[i])}/${fmtN(Math.round(q.perPrayerTotal))}</span></span>`).join("");
     renderHabitStats();
     if (typeof renderInsights === "function") { try { renderInsights(); } catch (e) { /* not ready yet */ } }
     $("todayLabel").textContent = now().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -260,11 +260,11 @@
     $("learnSection").hidden = next !== "learn";
     $("todoSection").hidden = next !== "todo";
     if (next === "hadith") renderHadithSection();
-    if (next === "kids") renderKids();
-    if (next === "learn") renderLearn(learnOpen);
+    if (next === "kids") { renderKids(); refreshContentViews(); }
+    if (next === "learn") { renderLearn(learnOpen); refreshContentViews(); }
     if (next === "todo") renderTodo();
     if (next === "quran") openQuranHome();
-    if (next === "tasbeeh") { renderTasbeeh(); refreshLib(); }
+    if (next === "tasbeeh") { renderTasbeeh(); refreshLib(); refreshContentViews(); }
     if (next === "circles") renderCircles(false);
     if (next === "qaza") {
       cal.qaza = qazaStartMonth();                 // month of the last completed Qaza prayer
@@ -280,7 +280,7 @@
       $("trackerHint").textContent = "Select a date to update its five prayer records. Future days stay locked.";
     }
     $("qazaDatesBtn").hidden = !(next === "qaza" && store.dayCounts().qaza === 0);
-    $("qazaHowBtn").hidden = next !== "qaza";
+    $("qazaHowBtn").hidden = next !== "qaza"; $("qazaBulkBtn").hidden = next !== "qaza";
     refreshAll();
     lockY = 0; window.scrollTo(0, 0);
   }
@@ -935,7 +935,7 @@
     const items = tlib.filter(tasVisible).sort((a, b) => (b.slot === "weekday" && b.weekday === wd) - (a.slot === "weekday" && a.weekday === wd));
     $("tasList").innerHTML = items.length ? items.map(t => {
       const c = tcnt.counts[t.id] || 0, isToday = t.slot === "weekday" && t.weekday === wd;
-      return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span>' +
+      return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span>' + (tAdmin ? '<span class="edit-pen" role="button" data-tedit="' + esc(t.id) + '">✎ Edit</span>' : '') +
         '<p class="tas-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</p><p class="tas-tr">' + esc(t.title) + '</p>' + (t.en ? '<p class="tas-en">' + esc(t.en) + '</p>' : '') +
         (t.ctx ? '<p class="tas-src" lang="ur" dir="auto">' + esc(t.ctx) + '</p>' : '') + '<p class="tas-stats">' + esc(tasStatLine(t.id)) + '</p></button>';
     }).join("") : '<p class="circles-empty">Nothing here yet.</p>';
@@ -1008,7 +1008,7 @@
   });
   $("tasBack").addEventListener("click", () => showView("overview"));
   $("tasFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { tFilter = b.dataset.f; renderTasbeeh(); } });
-  $("tasList").addEventListener("click", e => { const b = e.target.closest("[data-id]"); if (b) openTasbih(b.dataset.id); });
+  $("tasList").addEventListener("click", e => { const p = e.target.closest("[data-tedit]"); if (p) { e.stopPropagation(); const t = tasById(p.dataset.tedit); if (t) openTasEdit(t); return; } const b = e.target.closest("[data-id]"); if (b) openTasbih(b.dataset.id); });
   $("tasAddBtn").addEventListener("click", () => openTasEdit(null));
   $("tasEditBtn").addEventListener("click", () => { const t = tasById(tOpen); if (t) openTasEdit(t); });
   $("tasSlot").addEventListener("change", () => { $("tasDayWrap").hidden = $("tasSlot").value !== "weekday"; });
@@ -1162,7 +1162,7 @@
       const list = await fetchJson("ayah-of-day.json"), d = SQ.ayahOfDay(list, ST.nowPlace().key); if (!d) return;
       aodNow = d;
       $("aodLabel").textContent = "AYAH OF THE DAY · " + d.n.toUpperCase() + " " + d.r;
-      $("aodAr").textContent = d.ur; $("aodFullAr").textContent = d.ar; $("aodUr").textContent = d.ur; $("aodEn").textContent = d.en; $("aodCard").hidden = false;
+      $("aodAr").textContent = d.ur; $("aodCard").classList.toggle("long", d.ur.length > 110); $("aodFullAr").textContent = d.ar; $("aodUr").textContent = d.ur; $("aodEn").textContent = d.en; $("aodCard").hidden = false;
     } catch (e) { $("aodCard").hidden = true; }
   }
   const closeAod = () => { $("aodModal").hidden = true; };
@@ -1445,7 +1445,7 @@
   var HAD = null, hadTopic = "", hadNow = null, learnOpen = null, LEARN = null, KIDS = null;
   async function hadLoad() { if (!HAD) HAD = await fetchJson("hadith.json"); return HAD; }
   async function loadHadithOfDay() {
-    try { await hadLoad(); const d = SQ.ayahOfDay(HAD, ST.nowPlace().key); if (!d) return; hadNow = d; $("hadUr").textContent = d.ur; $("hadSrc").textContent = d.src + " · " + d.num; $("hadCard").hidden = false; }
+    try { await hadLoad(); const d = SQ.ayahOfDay(HAD, ST.nowPlace().key); if (!d) return; hadNow = d; $("hadUr").textContent = d.ur; $("hadCard").classList.toggle("long", d.ur.length > 140); $("hadSrc").textContent = d.src + " · " + d.num; $("hadCard").hidden = false; }
     catch (e) { $("hadCard").hidden = true; }
   }
   function openHadith(d) {
@@ -1476,27 +1476,154 @@
   $("hadithQuranBtn").addEventListener("click", () => showView("quran"));
   $("qHadithBtn").addEventListener("click", () => showView("hadith"));
 
+  // ---------- Editable content (Kids duain / Islam seekhain): shared by everybody, only the admin can change ----------
+  const CKEY = "qaza-salah-content-v1";
+  let CONTENT = { kids: [], learn: [] }, cAdmin = false;
+  try { const r = JSON.parse(storage.getItem(CKEY) || "null"); if (r && Array.isArray(r.kids) && Array.isArray(r.learn)) CONTENT = r; } catch (e) { /* ignore */ }
+  const S = (v, n) => (typeof v === "string" ? v : "").slice(0, n || 4000);
+  function cleanKid(d, id) { return { id: String(id), te: S(d.te, 120), tu: S(d.tu, 200), ar: S(d.ar, 2000), ur: S(d.ur, 2000), en: S(d.en, 2000), src: S(d.src, 600) }; }
+  function cleanLearn(d, id) {
+    const blocks = (Array.isArray(d.blocks) ? d.blocks : []).slice(0, 60).map(b => b && typeof b === "object" ? { h: S(b.h, 200), t: b.t === "steps" ? "steps" : "list", items: (Array.isArray(b.items) ? b.items : []).slice(0, 80).map(x => S(x, 1500)), ar: (Array.isArray(b.ar) ? b.ar : []).slice(0, 20).map(x => ({ l: S(x && x.l, 200), t: S(x && x.t, 2000) })) } : null).filter(Boolean);
+    return { id: String(id), te: S(d.te, 120), tu: S(d.tu, 200), ic: S(d.ic, 8) || "📘", intro: S(d.intro, 3000), blocks };
+  }
+  function mergeContent(kind, base) {
+    const clean = kind === "kids" ? cleanKid : cleanLearn, rows = CONTENT[kind] || [], byId = {};
+    rows.forEach(r => { if (r && r.id !== undefined) byId[String(r.id)] = r; });
+    const out = [];
+    (base || []).forEach(b => {
+      const r = byId[String(b.id)];
+      if (r && r.removed) return;
+      if (r && r.data) { const c = clean(Object.assign({}, b, r.data), b.id); c._edited = true; out.push(c); } else out.push(b);
+    });
+    rows.forEach(r => { if (r && !r.removed && r.data && !(base || []).some(b => String(b.id) === String(r.id))) { const c = clean(r.data, r.id); c._custom = true; out.push(c); } });
+    return out;
+  }
+  let contentBusy = null;
+  function loadContent() {
+    if (!cloudOn) return Promise.resolve();
+    if (contentBusy) return contentBusy;
+    contentBusy = (async () => {
+      let changed = false;
+      for (const kind of ["kids", "learn"]) {
+        try { const l = await cloud.contentList(kind); if (Array.isArray(l) && JSON.stringify(l) !== JSON.stringify(CONTENT[kind])) { CONTENT[kind] = l; changed = true; } } catch (e) { /* offline or SQL not run yet: keep the saved copy */ }
+      }
+      if (changed) { try { storage.setItem(CKEY, JSON.stringify(CONTENT)); } catch (e) { /* ignore */ } }
+      let adm = false; try { adm = cloud.isSignedIn() && (await cloud.tasbeehIsAdmin()) === true; } catch (e) { adm = false; }
+      if (adm !== cAdmin) { cAdmin = adm; changed = true; }
+      contentBusy = null; return changed;
+    })();
+    return contentBusy;
+  }
+  function refreshContentViews(force) {
+    loadContent().then(ch => { if (ch || force) { if (!$("kidsSection").hidden) renderKids(); if (!$("learnSection").hidden) renderLearn(learnOpen); if (!$("tasbeehSection").hidden) renderTasbeeh(); } });
+  }
+  // block text <-> blocks (so the guides can be edited as plain text)
+  function blocksToText(blocks) {
+    return (blocks || []).map(b => {
+      const lines = ["# " + b.h];
+      (b.items || []).forEach((it, n) => lines.push(b.t === "steps" ? (n + 1) + ". " + it : "- " + it));
+      (b.ar || []).forEach(x => lines.push("@ " + x.l + " | " + x.t));
+      return lines.join("\n");
+    }).join("\n\n");
+  }
+  function textToBlocks(txt) {
+    const blocks = []; let cur = null;
+    String(txt || "").split("\n").map(l => l.trim()).filter(Boolean).forEach(l => {
+      if (l.startsWith("# ")) { cur = { h: l.slice(2).trim(), t: "list", items: [], ar: [] }; blocks.push(cur); return; }
+      if (!cur) { cur = { h: "", t: "list", items: [], ar: [] }; blocks.push(cur); }
+      let m;
+      if ((m = l.match(/^\d+\s*[.)]\s*(.*)$/))) { if (!cur.items.length) cur.t = "steps"; cur.items.push(m[1]); }
+      else if (l.startsWith("@")) { const p = l.slice(1).split("|"); cur.ar.push({ l: (p.length > 1 ? p[0] : "").trim(), t: (p.length > 1 ? p.slice(1).join("|") : p[0]).trim() }); }
+      else if (l.startsWith("- ")) cur.items.push(l.slice(2).trim());
+      else cur.items.push(l);
+    });
+    return blocks;
+  }
+  // the editor window
+  const CED = {
+    kids: { label: "Dua", fields: [["te", "Title (English)", 1], ["tu", "عنوان (اردو)", 1, "ur"], ["ar", "Dua (عربی)", 3, "ar"], ["ur", "اردو ترجمہ", 3, "ur"], ["en", "English translation", 3], ["src", "Hawala (kitab / hadees number)", 2, "auto"]] },
+    learn: { label: "Guide", fields: [["te", "Title (English)", 1], ["tu", "عنوان (اردو)", 1, "ur"], ["ic", "Icon (ek emoji, jaise 💧)", 1], ["intro", "Tamheed (shuruaat ki baat)", 4, "ur"], ["blocks", "Hissay: \"# heading\", phir \"1. qadam\" ya \"- nukta\", Arabic ke liye \"@ naam | arabic\". Hissay ke beech khali line.", 14, "ur"]] }
+  };
+  var cedKind = null, cedId = null, cedItem = null;
+  function openCed(kind, item) {
+    cedKind = kind; cedItem = item || null; cedId = item ? item.id : null;
+    const cfg = CED[kind];
+    $("cedTitle").textContent = (item ? "Edit " : "Add ") + cfg.label.toLowerCase();
+    $("cedFields").innerHTML = cfg.fields.map(f => {
+      const v = item ? (f[0] === "blocks" ? blocksToText(item.blocks) : item[f[0]] || "") : (f[0] === "ic" ? "📘" : "");
+      const dir = f[3] === "ur" || f[3] === "ar" ? ' dir="rtl" lang="' + f[3] + '"' : ' dir="auto"';
+      return '<label class="tas-label">' + esc(f[1]) + (f[2] === 1 ? '<input class="text-input" data-cf="' + f[0] + '" value="' + esc(v) + '"' + dir + ' autocomplete="off">' : '<textarea class="text-input tas-area" data-cf="' + f[0] + '" rows="' + f[2] + '"' + dir + '>' + esc(v) + '</textarea>') + '</label>';
+    }).join("");
+    const isBuiltIn = item && !item._custom;
+    $("cedDelete").hidden = !item; $("cedReset").hidden = !(item && item._edited); $("cedError").hidden = true;
+    $("cedSave").disabled = false; $("cedModal").hidden = false;
+    void isBuiltIn;
+  }
+  const cedErr = m => { $("cedError").textContent = m; $("cedError").hidden = false; };
+  const cedMsg = e => (e && e.kind ? e.message : "Server tak nahi pahunch saka. Internet check karo. (Agar naya Supabase SQL abhi nahi chalaya to pehle schema.sql chalao.)");
+  async function cedSave() {
+    const kind = cedKind, vals = {};
+    document.querySelectorAll("#cedFields [data-cf]").forEach(el => { vals[el.dataset.cf] = el.value.trim(); });
+    if (!vals.te && !vals.tu) return cedErr("Kam az kam ek title likho.");
+    let data;
+    if (kind === "kids") { if (!vals.ar && !vals.ur) return cedErr("Dua ya uska tarjuma likho."); data = cleanKid(vals, cedId || "x"); }
+    else { vals.blocks = textToBlocks(vals.blocks); data = cleanLearn(vals, cedId || "x"); if (!data.blocks.length) return cedErr("Kam az kam ek hissa likho (\"# heading\" se shuru)."); }
+    delete data.id;
+    const id = cedId || ("c" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
+    $("cedSave").disabled = true;
+    try { await cloud.contentSave(kind, id, data); $("cedModal").hidden = true; toast("Saved for everybody."); await afterEdit(kind, id); }
+    catch (e) { cedErr(cedMsg(e)); }
+    $("cedSave").disabled = false;
+  }
+  async function afterEdit(kind, id) {
+    contentBusy = null; await loadContent();
+    if (kind === "learn" && cedId === null) learnOpen = String(id);
+    if (kind === "kids") renderKids(); else renderLearn(learnOpen);
+  }
+  $("cedClose").addEventListener("click", () => { $("cedModal").hidden = true; });
+  $("cedSave").addEventListener("click", cedSave);
+  $("cedDelete").addEventListener("click", async () => {
+    if (!cedItem) return;
+    const ok = await confirmDialog({ title: "Delete this?", message: "\"" + (cedItem.te || cedItem.tu) + "\" sab ke liye hat jayega.", ok: "Delete" }); if (!ok) return;
+    try { if (cedItem._custom) await cloud.contentReset(cedKind, cedId); else await cloud.contentDelete(cedKind, cedId); $("cedModal").hidden = true; toast("Deleted."); if (cedKind === "learn") learnOpen = null; await afterEdit(cedKind, cedId); }
+    catch (e) { cedErr(cedMsg(e)); }
+  });
+  $("cedReset").addEventListener("click", async () => {
+    if (!cedItem) return;
+    const ok = await confirmDialog({ title: "Original wapas?", message: "Aapki tabdeeliyan hat jayengi aur app wala asli text wapas aa jayega.", ok: "Wapas karo" }); if (!ok) return;
+    try { await cloud.contentReset(cedKind, cedId); $("cedModal").hidden = true; toast("Original wapas aa gaya."); await afterEdit(cedKind, cedId); }
+    catch (e) { cedErr(cedMsg(e)); }
+  });
+
   // ---------- Kids duas ----------
   async function renderKids() {
     try { if (!KIDS) KIDS = await fetchJson("kids-duas.json"); } catch (e) { $("kidsList").innerHTML = '<p class="times-note">Could not load the duas. Check your internet and open this page again.</p>'; return; }
-    $("kidsList").innerHTML = KIDS.map(k =>
-      '<section class="kid-card" data-kid="' + k.id + '"><p class="kid-title"><b>' + esc(k.te) + '</b><span lang="ur">' + esc(k.tu) + '</span></p>' +
+    $("kidsAddBtn").hidden = !cAdmin;
+    $("kidsList").innerHTML = mergeContent("kids", KIDS).map(k =>
+      '<section class="kid-card" data-kid="' + esc(k.id) + '">' + (cAdmin ? '<button class="edit-pen" data-kedit="' + esc(k.id) + '">✎ Edit</button>' : '') + '<p class="kid-title"><b>' + esc(k.te) + '</b><span lang="ur">' + esc(k.tu) + '</span></p>' +
       '<p class="kid-ar" lang="ar" dir="rtl">' + esc(k.ar) + '</p><p class="kid-ur" lang="ur" dir="rtl">' + esc(k.ur) + '</p><p class="kid-en">' + esc(k.en) + '</p><small>' + esc(k.src) + '</small></section>').join("");
   }
-  $("kidsList").addEventListener("click", e => { const c = e.target.closest("[data-kid]"); if (c) c.classList.toggle("big"); });
+  $("kidsList").addEventListener("click", e => {
+    const p = e.target.closest("[data-kedit]");
+    if (p) { const it = mergeContent("kids", KIDS || []).find(k => String(k.id) === p.dataset.kedit); if (it) openCed("kids", it); return; }
+    const c = e.target.closest("[data-kid]"); if (c) c.classList.toggle("big");
+  });
+  $("kidsAddBtn").addEventListener("click", () => openCed("kids", null));
 
   // ---------- Learn Islam (cards) ----------
   async function renderLearn(open) {
     try { if (!LEARN) LEARN = await fetchJson("learn.json"); } catch (e) { $("learnList").innerHTML = '<p class="times-note">Could not load the guides. Check your internet and open this page again.</p>'; $("learnList").hidden = false; $("learnDetail").hidden = true; return; }
-    const item = open && LEARN.find(c => c.id === open);
+    const all = mergeContent("learn", LEARN);
+    const item = open && all.find(c => String(c.id) === String(open));
     $("learnList").hidden = !!item; $("learnDetail").hidden = !item;
+    $("learnAddBtn").hidden = !cAdmin || !!item;
     $("learnTitle").textContent = item ? item.te : "Islam seekhain";
     if (!item) {
-      $("learnList").innerHTML = LEARN.map(c => '<button class="learn-card" data-learn="' + esc(c.id) + '"><span class="learn-ic">' + c.ic + '</span><span class="learn-t"><b>' + esc(c.te) + '</b><span lang="ur">' + esc(c.tu) + '</span></span><span class="arrow">›</span></button>').join("") +
+      $("learnList").innerHTML = all.map(c => '<button class="learn-card" data-learn="' + esc(c.id) + '"><span class="learn-ic">' + esc(c.ic) + '</span><span class="learn-t"><b>' + esc(c.te) + '</b><span lang="ur">' + esc(c.tu) + '</span></span><span class="arrow">›</span></button>').join("") +
         '<p class="times-note">Ye guides hanafi fiqh ke mutabiq hain. Kisi masle mein kisi mustanad aalim se zaroor poochein.</p>';
       return;
     }
-    $("learnDetail").innerHTML = '<button class="secondary-btn learn-back" data-learn-back>‹ All guides</button><h3 class="learn-h1" lang="ur" dir="rtl">' + esc(item.tu) + '</h3><p class="learn-intro" lang="ur" dir="rtl">' + esc(item.intro) + '</p>' +
+    $("learnDetail").innerHTML = '<div class="learn-top"><button class="secondary-btn learn-back" data-learn-back>‹ All guides</button>' + (cAdmin ? '<button class="mini-btn" data-learn-edit="' + esc(item.id) + '">✎ Edit this guide</button>' : '') + '</div><h3 class="learn-h1" lang="ur" dir="rtl">' + esc(item.tu) + '</h3><p class="learn-intro" lang="ur" dir="rtl">' + esc(item.intro) + '</p>' +
       item.blocks.map(b => {
         const list = b.t === "steps" ? "ol" : "ul";
         return '<section class="learn-block"><h4 lang="ur" dir="rtl">' + esc(b.h) + '</h4><' + list + ' lang="ur" dir="rtl">' + b.items.map(i => "<li>" + esc(i) + "</li>").join("") + '</' + list + '>' +
@@ -1504,9 +1631,44 @@
       }).join("");
   }
   $("learnList").addEventListener("click", e => { const b = e.target.closest("[data-learn]"); if (!b) return; learnOpen = b.dataset.learn; renderLearn(learnOpen); lockY = 0; window.scrollTo(0, 0); });
-  $("learnDetail").addEventListener("click", e => { if (e.target.closest("[data-learn-back]")) { learnOpen = null; renderLearn(null); lockY = 0; window.scrollTo(0, 0); } });
+  $("learnDetail").addEventListener("click", e => {
+    const ed = e.target.closest("[data-learn-edit]");
+    if (ed) { const it = mergeContent("learn", LEARN || []).find(c => String(c.id) === ed.dataset.learnEdit); if (it) openCed("learn", it); return; }
+    if (e.target.closest("[data-learn-back]")) { learnOpen = null; renderLearn(null); lockY = 0; window.scrollTo(0, 0); }
+  });
+  $("learnAddBtn").addEventListener("click", () => openCed("learn", null));
   onCard($("learnJump"), () => { learnOpen = null; showView("learn"); });
   $("qazaHowBtn").addEventListener("click", () => { learnOpen = "qaza"; showView("learn"); });
+
+  // ---------- bulk Qaza ----------
+  let bulkMode = "add";
+  function bulkRender() {
+    const q = store.qazaStats(), tot = Math.round(q.perPrayerTotal);
+    $("bulkRows").innerHTML = NAMES.map((n, i) => `<div class="bulk-row" style="--dot:${COLORS[i]}"><b><i></i>${n}</b><button data-b="-" data-i="${i}" aria-label="Minus">−</button><input type="number" inputmode="numeric" min="0" max="100000" value="0" data-bi="${i}" aria-label="${n} count"><button data-b="+" data-i="${i}" aria-label="Plus">+</button><small>${fmtN(Math.max(0, tot - q.perPrayer[i]))} left</small></div>`).join("");
+    $("bulkMsg").textContent = "";
+  }
+  function openBulk() { bulkMode = "add"; document.querySelectorAll("#bulkMode .seg-btn").forEach(b => b.classList.toggle("on", b.dataset.mode === "add")); bulkRender(); $("bulkModal").hidden = false; }
+  $("qazaBulkBtn").addEventListener("click", openBulk);
+  const closeBulk = () => { $("bulkModal").hidden = true; };
+  $("bulkClose").addEventListener("click", closeBulk); $("bulkCancel").addEventListener("click", closeBulk);
+  $("bulkModal").addEventListener("click", e => { if (e.target === $("bulkModal")) closeBulk(); });
+  $("bulkMode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; bulkMode = b.dataset.mode; document.querySelectorAll("#bulkMode .seg-btn").forEach(x => x.classList.toggle("on", x === b)); $("bulkSave").textContent = bulkMode === "add" ? "Save" : "Remove"; $("bulkMsg").textContent = ""; });
+  $("bulkRows").addEventListener("click", e => {
+    const b = e.target.closest("[data-b]"); if (!b) return;
+    const inp = document.querySelector('#bulkRows [data-bi="' + b.dataset.i + '"]'), v = Math.max(0, (parseInt(inp.value, 10) || 0) + (b.dataset.b === "+" ? 1 : -1));
+    inp.value = v;
+  });
+  $("bulkSave").addEventListener("click", () => {
+    const counts = Array.from(document.querySelectorAll("#bulkRows [data-bi]")).map(i => Math.max(0, Math.min(100000, parseInt(i.value, 10) || 0)));
+    if (!counts.some(n => n > 0)) { $("bulkMsg").textContent = "Kam az kam ek namaz ki ginti likho."; return; }
+    const r = store.bulkQaza(counts, bulkMode);
+    if (!r.ok) { $("bulkMsg").textContent = r.error; return; }
+    refreshAll();
+    const short = NAMES.map((n, i) => r.done[i] < r.asked[i] ? n + " " + (r.asked[i] - r.done[i]) : "").filter(Boolean);
+    const total = r.done.reduce((x, y) => x + y, 0);
+    closeBulk();
+    toast((bulkMode === "add" ? "Added " : "Removed ") + total + " prayer" + (total === 1 ? "" : "s") + (short.length ? " (kuch nahi hue, kyunke itni baaqi nahi thin: " + short.join(", ") + ")" : ""));
+  });
 
   // ---------- To-do ----------
   const TKEY = "qaza-salah-todo-v1";
