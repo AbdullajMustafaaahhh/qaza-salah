@@ -551,3 +551,64 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .wa-av{background:#fffaf0}
 .chat-dot.wa-badge{background:#1faa59;width:11px;height:11px}
 .compass.aligned .compass-top{border-bottom-color:#1faa59}.compass.aligned .kaaba-mark svg{filter:drop-shadow(0 0 10px #1faa59);transform:scale(1.12)}
+
+/* v6.9.1 */
+.tas-ov-bars{height:auto;align-items:flex-end;gap:4px}
+.tas-day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;border:0;background:transparent;padding:0;min-width:0}
+.tas-day i{width:100%;max-width:26px;background:#e4ded0;border-radius:4px;display:block}.tas-day i.on{background:var(--accent)}
+.tas-day small{font-size:10px;color:var(--muted)}
+.tas-day.today small{color:var(--accent);font-weight:800}
+.tas-day.today i{outline:2px solid var(--accent);outline-offset:1px}
+.tas-days{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.tas-dchip{flex:1 0 12%;border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:8px 0;font-size:12.5px;font-weight:650}
+.tas-dchip.active{background:var(--accent);color:#fffaf0;border-color:var(--accent)}
+.tas-dchip.today:not(.active){border-color:var(--accent);color:var(--accent)}
+.tas-dtitle{flex:0 0 100%;margin:4px 2px 0;font-size:15px}
+.sc-card{overflow:hidden}
+.sc-card .pbar-row{grid-template-columns:42px minmax(0,1fr) auto;gap:6px}
+.pbar-count.tot{min-width:0;font-size:10px;font-weight:700;color:#34434e;white-space:nowrap}
+.pray-t{font-size:13px;font-weight:800;color:#34434e}
+.wa-title small:empty{display:none}
+
+/* v6.9.1 compass */
+.compass{width:min(84vw,310px);margin:30px auto 12px}
+.compass-dial{background:radial-gradient(circle,#fff 62%,#f1f4f6);border:3px solid #1f2a30}
+.cd-ticks{position:absolute;inset:0;width:100%;height:100%}.cd-ticks line{stroke:#1f2a30}
+.compass-dial b{font-size:15px;color:#1f2a30;background:#fff;border-radius:50%;width:24px;height:24px;display:grid;place-items:center}
+.compass-dial .n{top:14px;color:#a4402f}.compass-dial .s{bottom:14px}.compass-dial .e{right:14px}.compass-dial .w{left:14px}
+.qpivot{position:absolute;inset:0}
+.qarrow{position:absolute;left:50%;top:15%;width:15%;margin-left:-7.5%;color:#1f2a30;display:block}
+.qarrow svg{width:100%;height:auto;display:block}
+.compass-top{top:-22px;margin-left:-12px;border-width:12px;border-top:0;border-bottom:20px solid #1f2a30}
+.kaaba-center{position:absolute;left:50%;top:50%;width:50%;transform:translate(-50%,-44%);pointer-events:none}
+.kaaba-center svg{width:100%;height:auto;display:block}
+.compass.aligned .qarrow{color:#1faa59;filter:drop-shadow(0 0 8px #1faa59)}
+.compass.aligned .compass-top{border-bottom-color:#1faa59}
+.compass.aligned .kaaba-center svg{filter:drop-shadow(0 0 10px rgba(31,170,89,.7))}
+
+/* v6.9.1 Quran cover cards (3 per row) */
+.q-tabs{display:flex;gap:8px;margin:0 0 10px}
+.q-tabs button{flex:1;border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:13px;padding:10px 6px;font-size:13.5px;font-weight:700}
+.q-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fffaf0}
+.qcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.qcards .circles-empty{grid-column:1/-1}
+.qcard{position:relative;aspect-ratio:100/134;border:0;border-radius:9px;overflow:hidden;padding:0;background-color:#a7d8cc;background-size:cover;background-position:center;box-shadow:0 5px 12px rgba(13,40,34,.22);display:block;width:100%;text-align:center}
+.qcards.surah .qcard{background-image:url(cover-surah.svg)}
+.qcards.para .qcard{background-image:url(cover-para.svg);background-color:#0a1426;color:#fff}
+.qc-no{position:absolute;top:5px;left:6px;min-width:21px;height:21px;padding:0 5px;border-radius:11px;background:rgba(255,255,255,.92);color:#0d6c55;font-size:11px;font-weight:800;display:grid;place-items:center}
+.qcards.para .qc-no{background:rgba(255,255,255,.16);color:#fff}
+.qc-tick{position:absolute;top:5px;right:6px;width:21px;height:21px;border-radius:50%;background:#1faa59;color:#fff;font-size:12px;display:grid;place-items:center}
+.qc-lab{position:absolute;left:14%;right:14%;top:31%;height:40%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden}
+.qc-lab b{font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:clamp(15px,4.6vw,20px);line-height:1.5;color:#b23a5a;display:block;max-width:100%}
+.qc-lab em{font-style:normal;font-size:clamp(8px,2.4vw,10px);color:#5b4a52;font-weight:700;line-height:1.15;max-width:100%}
+.qcards.para .qc-lab{left:8%;right:8%;top:30%;height:44%}
+.qcards.para .qc-lab b{color:#fff;font-size:clamp(14px,4.2vw,18px)}
+.qcards.para .qc-lab small{font-family:"NastaliqLocal","Noto Nastaliq Urdu",serif;font-size:clamp(11px,3.2vw,14px);color:#8fd0ff;line-height:1.8}
+.qcards.para .qc-lab em{color:#cfe3f5}
+.qc-foot{position:absolute;left:0;right:0;bottom:6px;font-size:9.5px;font-weight:700;color:#0d4f40;background:rgba(255,255,255,.78);padding:2px 0}
+.qcards.para .qc-foot{color:#cfe3f5;background:rgba(0,0,0,.28);font-size:8.5px}
+.qc-mini{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(0,0,0,.18)}.qc-mini i{display:block;height:100%;background:#1faa59}
+.qcard.done{outline:2px solid #1faa59;outline-offset:-2px}
+.qcards.para .qc-no{background:#0a1426;border:1px solid #8fd0ff;color:#fff;z-index:2}
+.qcards.para .qc-foot{background:#0a1426;color:#cfe3f5;bottom:0;padding:4px 0 5px;border-top:1px solid rgba(143,208,255,.45)}
+.qcards.surah .qc-foot{bottom:0;padding:4px 0 5px}

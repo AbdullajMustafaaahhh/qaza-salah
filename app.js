@@ -153,7 +153,7 @@
   // ---------- calendar ----------
   function ring(rec) {
     const r = 19, circ = 2 * Math.PI * r, seg = circ / 5, gap = 3.4;
-    return `<svg class="sring" viewBox="0 0 48 48" aria-hidden="true">${NAMES.map((_, i) =>
+    return `<svg class="ring" viewBox="0 0 48 48" aria-hidden="true">${NAMES.map((_, i) =>
       `<circle cx="24" cy="24" r="${r}" style="--c:${COLORS[i]}" stroke-dasharray="${seg - gap} ${circ - seg + gap}" stroke-dashoffset="${-(i * seg + gap / 2)}" class="${rec[i] ? "on" : ""}"></circle>`).join("")}</svg>`;
   }
 
@@ -902,7 +902,7 @@
     return { id: str(x.id, 60), title: str(x.title, 80), ar: str(x.ar, 3000), ur: str(x.ur, 3000), en: str(x.en, 3000), ctx: str(x.ctx, 3000), slot,
       weekday: slot === "weekday" && wd >= 0 && wd <= 6 && x.weekday !== null ? Math.floor(wd) : null, target: tg >= 1 && tg <= 100000 ? tg : 33 };
   }
-  let tlib = BUILTIN.map(cleanTas), tAdmin = false, tFilter = "today", tOpen = null, tEditing = null;
+  let tlib = BUILTIN.map(cleanTas), tAdmin = false, tFilter = "today", tOpen = null, tEditing = null, tDay = null;
   try { const r = JSON.parse(storage.getItem(TLIB_KEY) || "null"); if (Array.isArray(r)) tlib = r.map(cleanTas).filter(Boolean); } catch (e) { /* use the built-in list */ }
   let tcnt = { counts: {}, total: {}, days: {}, by: {} };
   try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && typeof r === "object") ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(id => { const v = Math.floor(Number(r[k][id])); if (Number.isFinite(v) && v >= 0) tcnt[k][id] = v; }); }); if (r && r.days && typeof r.days === "object") Object.keys(r.days).forEach(k => { const v = Math.floor(Number(r.days[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.days[k] = v; });
@@ -924,32 +924,42 @@
     Object.keys(tcnt.days).forEach(k => { if (k.slice(0, 7) === mon) m += tcnt.days[k]; });
     Object.keys(tcnt.total).forEach(id => { all += tcnt.total[id]; });
     [["", ""], ["2", "2"]].forEach(x => { const s = x[0]; if (!$("tasToday" + s)) return; $("tasToday" + s).textContent = fmtN(tcnt.days[key] || 0); $("tasMonth" + s).textContent = fmtN(m); $("tasAll" + s).textContent = fmtN(all); });
-    const base = new Date(key + "T00:00:00Z"), vals = []; for (let i = 6; i >= 0; i--) { const d = new Date(base.getTime() - i * 864e5).toISOString().slice(0, 10); vals.push(tcnt.days[d] || 0); }
-    const mx = Math.max(1, ...vals); const bars = vals.map(v => '<i style="height:' + Math.max(3, Math.round(v / mx * 14)) + 'px"' + (v ? ' class="on"' : "") + '></i>').join(""); $("tasBars").innerHTML = bars; $("tasBars2").innerHTML = bars;
+    const base = new Date(key + "T00:00:00Z"), vals = [], wds = []; for (let i = 6; i >= 0; i--) { const dt = new Date(base.getTime() - i * 864e5); vals.push(tcnt.days[dt.toISOString().slice(0, 10)] || 0); wds.push(dt.getUTCDay()); }
+    const mx = Math.max(1, ...vals);
+    const bars = vals.map((v, i) => '<button type="button" class="tas-day' + (i === 6 ? " today" : "") + '" data-wd="' + wds[i] + '" aria-label="' + WEEKDAYS[wds[i]] + '"><i style="height:' + Math.max(3, Math.round(v / mx * 14)) + 'px"' + (v ? ' class="on"' : "") + '></i><small>' + WD3[wds[i]] + '</small></button>').join("");
+    $("tasBars").innerHTML = bars; if ($("tasBars2")) $("tasBars2").innerHTML = bars;
   }
+  const tasDayOpen = e => { const b = e.target.closest("[data-wd]"); if (!b) return; e.stopPropagation(); tFilter = "day"; tDay = Number(b.dataset.wd); showView("tasbeeh"); renderTasbeeh(); };
+  $("tasBars").addEventListener("click", tasDayOpen); $("tasBars2").addEventListener("click", tasDayOpen);
   const tasSave = () => { renderTasOverview(); try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
-  const FILTERS = [["today", "Today"], ["all", "All"], ["daily", "Daily"], ["prayer", "After prayer"], ["day", "Special day"]];
+  const FILTERS = [["today", "Today"], ["day", "Din ke hisab se"], ["all", "All"], ["daily", "Daily"], ["prayer", "After prayer"]];
+  const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function tasVisible(t) {
     if (tFilter === "today") return t.slot !== "weekday" || t.weekday === todayWd();
     if (tFilter === "daily") return ["daily", "morning", "evening", "bedtime"].indexOf(t.slot) >= 0;
     if (tFilter === "prayer") return t.slot.indexOf("after_") === 0;
-    if (tFilter === "day") return t.slot === "weekday";
+    if (tFilter === "day") return t.slot === "weekday" && t.weekday === (tDay === null ? todayWd() : tDay);
     return true;
   }
   function renderTasbeeh() {
     $("tasFilters").innerHTML = FILTERS.map(f => '<button class="chip' + (f[0] === tFilter ? " active" : "") + '" data-f="' + f[0] + '">' + f[1] + '</button>').join("");
     $("tasAddBtn").hidden = !tAdmin;
-    const wd = todayWd();
+    const wd = todayWd(), selWd = tDay === null ? wd : tDay;
+    $("tasDays").hidden = tFilter !== "day";
+    if (tFilter === "day") {
+      $("tasDays").innerHTML = WD3.map((d, i) => '<button class="tas-dchip' + (i === selWd ? " active" : "") + (i === wd ? " today" : "") + '" data-wd="' + i + '">' + d + '</button>').join("") +
+        '<p class="tas-dtitle"><b>' + WEEKDAYS[selWd] + '</b>' + (selWd === wd ? " · " + longDate(ST.nowPlace().key) : "") + '</p>';
+    }
     const items = tlib.filter(tasVisible).sort((a, b) => (b.slot === "weekday" && b.weekday === wd) - (a.slot === "weekday" && a.weekday === wd));
     $("tasList").innerHTML = items.length ? items.map(t => {
       const c = tcnt.counts[t.id] || 0, isToday = t.slot === "weekday" && t.weekday === wd;
       return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span>' + (tAdmin ? '<span class="edit-pen" role="button" data-tedit="' + esc(t.id) + '">✎ Edit</span>' : '') +
         '<p class="tas-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</p><p class="tas-tr">' + esc(t.title) + '</p>' + (t.en ? '<p class="tas-en">' + esc(t.en) + '</p>' : '') +
         (t.ctx ? '<p class="tas-src" lang="ur" dir="auto">' + esc(t.ctx) + '</p>' : '') + '<p class="tas-stats">' + esc(tasStatLine(t.id)) + '</p></button>';
-    }).join("") : '<p class="circles-empty">Nothing here yet.</p>';
+    }).join("") : '<p class="circles-empty">' + (tFilter === "day" ? WEEKDAYS[selWd] + " ki tasbeeh abhi nahi hai." : "Nothing here yet.") + '</p>';
   }
   const NOTE_DEFAULT = "The same tasbeeh list for everybody. Tap one to read it and count.";
   async function refreshLib() {
@@ -1018,9 +1028,10 @@
     $("tasManualN").value = ""; toast(n + " added"); renderTasbih();
   });
   $("tasBack").addEventListener("click", () => showView("overview"));
+  $("tasDays").addEventListener("click", e => { const b = e.target.closest("[data-wd]"); if (b) { tDay = Number(b.dataset.wd); renderTasbeeh(); } });
   $("tasFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { tFilter = b.dataset.f; renderTasbeeh(); } });
   $("tasList").addEventListener("click", e => { const p = e.target.closest("[data-tedit]"); if (p) { e.stopPropagation(); const t = tasById(p.dataset.tedit); if (t) openTasEdit(t); return; } const b = e.target.closest("[data-id]"); if (b) openTasbih(b.dataset.id); });
-  $("tasAddBtn").addEventListener("click", () => openTasEdit(null));
+  $("tasAddBtn").addEventListener("click", () => { openTasEdit(null); if (tFilter === "day") { $("tasSlot").value = "weekday"; $("tasDay").value = String(tDay === null ? todayWd() : tDay); $("tasDayWrap").hidden = false; } });
   $("tasEditBtn").addEventListener("click", () => { const t = tasById(tOpen); if (t) openTasEdit(t); });
   $("tasSlot").addEventListener("change", () => { $("tasDayWrap").hidden = $("tasSlot").value !== "weekday"; });
   $("tasEditClose").addEventListener("click", () => { $("tasEditModal").hidden = true; });
@@ -1047,7 +1058,8 @@
   try { qs = SQ.clean(JSON.parse(storage.getItem(QKEY) || "null")); } catch (e) { /* start fresh */ }
   let qPrefs = { ur: true, en: true };
   try { const p = JSON.parse(storage.getItem(QPREF) || "null"); if (p && typeof p === "object") qPrefs = { ur: p.ur !== false, en: p.en !== false }; } catch (e) { /* defaults */ }
-  let qMeta = null, qAr = null, qUr = null, qEn = null, qLoading = null, qCur = null, qFilter = "", qLastSync = 0, qPushT = null;
+  let qMeta = null, qAr = null, qUr = null, qEn = null, qLoading = null, qCur = null, qFilter = "", qLastSync = 0, qPushT = null, qTab = "surah";
+  const PARAS = [[1,1,"الم","Alif Laam Meem"],[2,142,"سَيَقُولُ","Sayaqool"],[2,253,"تِلْكَ الرُّسُلُ","Tilkar Rusul"],[3,93,"لَنْ تَنَالُوا","Lan Tanaloo"],[4,24,"وَالْمُحْصَنَاتُ","Wal Muhsanat"],[4,148,"لَا يُحِبُّ اللَّهُ","La Yuhibbullah"],[5,82,"وَإِذَا سَمِعُوا","Wa Iza Samiu"],[6,111,"وَلَوْ أَنَّنَا","Wa Lau Annana"],[7,88,"قَالَ الْمَلَأُ","Qalal Malao"],[8,41,"وَاعْلَمُوا","Walamu"],[9,93,"يَعْتَذِرُونَ","Yatazeroon"],[11,6,"وَمَا مِنْ دَابَّةٍ","Wa Ma Min Dabbah"],[12,53,"وَمَا أُبَرِّئُ","Wa Ma Ubarrio"],[15,1,"رُبَمَا","Rubama"],[17,1,"سُبْحَانَ الَّذِي","Subhanal Lazi"],[18,75,"قَالَ أَلَمْ","Qal Alam"],[21,1,"اقْتَرَبَ","Iqtaraba"],[23,1,"قَدْ أَفْلَحَ","Qad Aflaha"],[25,21,"وَقَالَ الَّذِينَ","Wa Qalal Lazina"],[27,56,"أَمَّنْ خَلَقَ","Amman Khalaq"],[29,46,"اتْلُ مَا أُوحِيَ","Utlu Ma Uhiya"],[33,31,"وَمَنْ يَقْنُتْ","Wa Man Yaqnut"],[36,28,"وَمَا لِيَ","Wa Mali"],[39,32,"فَمَنْ أَظْلَمُ","Faman Azlam"],[41,47,"إِلَيْهِ يُرَدُّ","Ilaihi Yuraddu"],[46,1,"حم","Ha Meem"],[51,31,"قَالَ فَمَا خَطْبُكُمْ","Qala Fama Khatbukum"],[58,1,"قَدْ سَمِعَ اللَّهُ","Qad Samiallahu"],[67,1,"تَبَارَكَ الَّذِي","Tabarakal Lazi"],[78,1,"عَمَّ","Amma"]].map((p, i) => ({ n: i + 1, s: p[0], a: p[1], ar: p[2], t: p[3] }));
   const fetchJson = f => fetch(f).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   const qCounts = () => qMeta.map(x => x.c);
   const qStore = () => { try { storage.setItem(QKEY, JSON.stringify(qs)); } catch (e) { /* ignore */ } };
@@ -1083,11 +1095,20 @@
     $("qProgSub").textContent = pct1(p.pct) + " read · " + bm + " bookmark" + (bm === 1 ? "" : "s") + (qs.last ? "" : " · Tap ✓ on an ayah to mark how far you have read.");
     $("qContinue").textContent = qs.last ? "Continue · " + qSurahName(qs.last.s) + " " + qs.last.s + ":" + qs.last.a : "Start with Al-Fatihah";
     const f = qFilter.trim().toLowerCase();
+    document.querySelectorAll("#qTabs [data-qt]").forEach(b => b.classList.toggle("on", b.dataset.qt === qTab));
+    $("qSearch").placeholder = qTab === "para" ? "Search a para (name or number)" : "Search a surah (name or number)";
+    if (qTab === "para") {
+      const ps = PARAS.filter(x => !f || String(x.n) === f || x.t.toLowerCase().indexOf(f) >= 0 || x.ar.indexOf(qFilter.trim()) >= 0);
+      $("qSurahs").className = "qcards para";
+      $("qSurahs").innerHTML = ps.length ? ps.map(x => '<button class="qcard" data-para="' + x.n + '"><span class="qc-no">' + x.n + '</span><span class="qc-lab"><small lang="ur">پارہ ' + urNum(x.n) + '</small><b lang="ar" dir="rtl">' + esc(x.ar) + '</b><em>' + esc(x.t) + '</em></span><span class="qc-foot">' + esc((qMeta[x.s - 1] || {}).t || "") + ' ' + x.s + ':' + x.a + '</span></button>').join("") : '<p class="circles-empty">No para found.</p>';
+      return;
+    }
     const rows = qMeta.filter(x => !f || String(x.n) === f || x.t.toLowerCase().indexOf(f) >= 0 || x.e.toLowerCase().indexOf(f) >= 0 || x.ar.indexOf(qFilter.trim()) >= 0);
+    $("qSurahs").className = "qcards surah";
     $("qSurahs").innerHTML = rows.length ? rows.map(x => {
       const r = SQ.readCount(qs, qCounts(), x.n), full = r >= x.c;
-      return '<button class="q-row' + (full ? " done" : "") + '" data-s="' + x.n + '"><span class="q-no">' + (full ? "✓" : x.n) + '</span><span class="q-mid"><b>' + esc(x.t) + '</b><small>' + esc(x.e) + ' · ' + x.c + ' ayaat · ' + (x.ty === "meccan" ? "Meccan" : "Medinan") + '</small>' +
-        (r > 0 && !full ? '<span class="q-mini"><i style="width:' + (r / x.c * 100) + '%"></i></span>' : "") + '</span><span class="q-name-ar" lang="ar">' + esc(x.ar) + '</span></button>';
+      return '<button class="qcard' + (full ? " done" : "") + '" data-s="' + x.n + '"><span class="qc-no">' + x.n + '</span>' + (full ? '<span class="qc-tick">✓</span>' : "") + '<span class="qc-lab"><b lang="ar" dir="rtl">' + esc(x.ar) + '</b><em>' + esc(x.t) + '</em></span><span class="qc-foot">' + x.c + ' ayaat' + (r > 0 && !full ? ' · ' + Math.round(r / x.c * 100) + '%' : "") + '</span>' +
+        (r > 0 && !full ? '<span class="qc-mini"><i style="width:' + (r / x.c * 100) + '%"></i></span>' : "") + '</button>';
     }).join("") : '<p class="circles-empty">No surah found.</p>';
   }
   async function openQuranHome() {
@@ -1143,7 +1164,12 @@
     try { await qLoadAll(); } catch (e) { $("qMarksList").innerHTML = '<p class="circles-empty">Could not load the Quran text. Check your internet.</p>'; return; }
     $("qMarksList").innerHTML = list.map(x => '<button class="q-mark-row" data-s="' + x.s + '" data-a="' + x.a + '"><b>' + esc(qSurahName(x.s)) + ' · ' + x.s + ':' + x.a + '</b><p lang="ar" dir="rtl">' + esc(qAr[x.s - 1][x.a - 1]) + '</p></button>').join("");
   }
-  $("qSurahs").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) { const s = Number(b.dataset.s); openReader(s, resumePoint(s)); } });
+  $("qSurahs").addEventListener("click", e => {
+    const p = e.target.closest("[data-para]");
+    if (p) { const x = PARAS[Number(p.dataset.para) - 1]; if (x) openReader(x.s, x.a); return; }
+    const b = e.target.closest("[data-s]"); if (b) { const s = Number(b.dataset.s); openReader(s, resumePoint(s)); }
+  });
+  $("qTabs").addEventListener("click", e => { const b = e.target.closest("[data-qt]"); if (!b) return; qTab = b.dataset.qt; qFilter = ""; $("qSearch").value = ""; renderQHome(); });
   $("qSearch").addEventListener("input", e => { qFilter = e.target.value; renderQHome(); });
   $("qContinue").addEventListener("click", () => { if (qs.last) openReader(qs.last.s, qs.last.a); else openReader(1, 1); });
   $("qMarksBtn").addEventListener("click", openMarks);
@@ -1267,7 +1293,7 @@
     msgs.forEach(m => {
       const dl = dayLabel(m.at); if (dl !== prevDay) { html += '<div class="chat-day"><span>' + esc(dl) + '</span></div>'; prevDay = dl; }
       if (m.kind === "prayer") {
-        html += '<div class="chat-msg pray' + (m.me ? " me" : "") + '" style="--pc:' + (COLORS[m.prayer] || "#0d6c55") + '"><p class="pray-t">🕌 ' + (m.me ? "You" : esc(m.name)) + ' · ' + esc(PNAMES[m.prayer] || "") + ' parhi ✓</p><p class="pray-ar" lang="ar" dir="rtl">' + esc(m.body) + '</p><span class="chat-meta">' + esc(clock(m.at)) + '</span></div>';
+        html += '<div class="chat-msg pray' + (m.me ? " me" : "") + '" style="--pc:' + (COLORS[m.prayer] || "#0d6c55") + '"><p class="pray-t">' + esc(PNAMES[m.prayer] || "") + ' ✓</p><p class="pray-ar" lang="ar" dir="rtl">' + esc(m.body) + '</p><span class="chat-meta">' + esc(clock(m.at)) + '</span></div>';
         return;
       }
       html += '<div class="chat-msg' + (m.me ? " me" : "") + '">' + (m.me || chatKind === "dm" ? "" : '<p class="chat-who">' + esc(m.name) + '</p>') + '<p class="chat-body" dir="auto">' + esc(m.body) + '</p><span class="chat-meta">' + esc(clock(m.at)) + (m.me ? ' <button class="chat-del" data-del="' + m.id + '" aria-label="Delete message">×</button>' : "") + '</span></div>';
@@ -1285,7 +1311,7 @@
   function paintThreadHead(kind, friend) {
     const s = friend && stk[friend.id];
     $("waAv").innerHTML = kind === "dm" && friend ? ringSvg(s ? s.me : "00000", s ? s.them : "00000", 44, (friend.name || "?").trim().charAt(0).toUpperCase()) : '<span class="wa-circ">◎</span>';
-    $("waSub").textContent = kind === "dm" ? (s && s.streak ? s.streak + " din ki streak" : "Saath namaz parho, streak shuru karo") : "Circle chat";
+    $("waSub").textContent = kind === "dm" ? (s && s.streak ? "🔥 " + s.streak + " din ki streak" : "") : "Circle chat";
     const box = $("waStreak");
     if (kind === "dm" && friend) {
       const me = s ? s.me : "00000", th = s ? s.them : "00000", n = bothCount(me, th);
@@ -1371,7 +1397,7 @@
     if (diff <= 0) { const h = d.getHours() % 12 || 12; return h + ":" + String(d.getMinutes()).padStart(2, "0") + (d.getHours() >= 12 ? " PM" : " AM"); } return diff === 1 ? "Yesterday" : d.getDate() + " " + C.MONTHS[d.getMonth()].slice(0, 3); };
   function previewOf(m) {
     if (!m) return "";
-    if (m.kind === "prayer") return (m.me ? "You: " : "") + "🕌 " + (PNAMES[m.prayer] || "") + " · " + m.body;
+    if (m.kind === "prayer") return (m.me ? "You: " : "") + (PNAMES[m.prayer] || "") + " ✓ · " + m.body;
     return (m.me ? "You: " : "") + String(m.body).replace(/\s+/g, " ").slice(0, 60);
   }
   const friendRow = f => {

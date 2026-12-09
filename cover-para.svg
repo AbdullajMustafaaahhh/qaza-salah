@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 134" preserveAspectRatio="xMidYMid slice">
+<defs><radialGradient id="g" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#1d2f52"/><stop offset="1" stop-color="#0a1426"/></radialGradient><g id="c" fill="none" stroke="#fff" stroke-linecap="round">
+<path d="M4 4 H34 M4 4 V34" stroke-width="1.6"/>
+<path d="M4 18 C16 18 18 16 18 4" stroke-width="1.2"/>
+<path d="M4 30 C22 30 30 22 30 4" stroke-width="1.2" stroke="#8fd0ff"/>
+<circle cx="4" cy="4" r="9" stroke-width="1.2"/>
+<circle cx="4" cy="4" r="15" stroke-width="1" stroke="#8fd0ff"/>
+<polygon points="22.0,13.0 23.9,17.4 28.4,15.6 26.6,20.1 31.0,22.0 26.6,23.9 28.4,28.4 23.9,26.6 22.0,31.0 20.1,26.6 15.6,28.4 17.4,23.9 13.0,22.0 17.4,20.1 15.6,15.6 20.1,17.4" stroke-width="1.2"/>
+<polygon points="22.0,17.0 23.0,19.7 25.5,18.5 24.3,21.0 27.0,22.0 24.3,23.0 25.5,25.5 23.0,24.3 22.0,27.0 21.0,24.3 18.5,25.5 19.7,23.0 17.0,22.0 19.7,21.0 18.5,18.5 21.0,19.7" stroke-width="1" stroke="#8fd0ff"/>
+<circle cx="22" cy="22" r="1.6" fill="#fff" stroke="none"/>
+<path d="M36 6 q6 2 8 8 M6 36 q2 6 8 8" stroke-width="1"/>
+<path d="M44 4 q-4 6 0 12 q4 -6 0 -12z" stroke-width="1" stroke="#8fd0ff"/>
+<path d="M4 44 q6 -4 12 0 q-6 4 -12 0z" stroke-width="1" stroke="#8fd0ff"/>
+</g></defs>
+<rect width="100" height="134" fill="url(#g)"/>
+<use xlink:href="#c" transform="translate(3 3) scale(.6)"/>
+<use xlink:href="#c" transform="translate(97 3) scale(-.6 .6)"/>
+<use xlink:href="#c" transform="translate(3 131) scale(.6 -.6)"/>
+<use xlink:href="#c" transform="translate(97 131) scale(-.6 -.6)"/>
+<rect x="6" y="6" width="88" height="122" rx="3" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/>
+<line x1="28" y1="84" x2="72" y2="84" stroke="#8fd0ff" stroke-width=".8"/>
+</svg>
