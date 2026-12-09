@@ -253,7 +253,10 @@
     }
 
     function lastCompletedQazaMonth() {
-      const keys = Object.keys(state.qaza).filter(k => state.qaza[k].indexOf("1") >= 0).sort();
+      // Prefer the latest day where all five prayers are done; if there is none, the latest day with any prayer done.
+      const any = Object.keys(state.qaza).filter(k => state.qaza[k].indexOf("1") >= 0).sort();
+      const full = any.filter(k => state.qaza[k] === "11111");
+      const keys = full.length ? full : any;
       if (!keys.length) return null;
       const k = keys[keys.length - 1];
       return { year: Number(k.slice(0, 4)), month: Number(k.slice(5, 7)) - 1, key: k };

@@ -153,7 +153,7 @@
   // ---------- calendar ----------
   function ring(rec) {
     const r = 19, circ = 2 * Math.PI * r, seg = circ / 5, gap = 3.4;
-    return `<svg class="ring" viewBox="0 0 48 48" aria-hidden="true">${NAMES.map((_, i) =>
+    return `<svg class="sring" viewBox="0 0 48 48" aria-hidden="true">${NAMES.map((_, i) =>
       `<circle cx="24" cy="24" r="${r}" style="--c:${COLORS[i]}" stroke-dasharray="${seg - gap} ${circ - seg + gap}" stroke-dashoffset="${-(i * seg + gap / 2)}" class="${rec[i] ? "on" : ""}"></circle>`).join("")}</svg>`;
   }
 
@@ -310,9 +310,17 @@
     $("dayProgress").textContent = n + " of 5 completed";
     $("dayBar").style.width = (n * 20) + "%";
   }
+  // Tell the server which Current prayers are done (for friend streaks). Only today and yesterday count; offline is retried at the next start.
+  function streakPush(key) {
+    if (!(cloudOn && cloud.isSignedIn()) || !key) return;
+    const bits = store.getRecord("current", key).map(b => (b ? "1" : "0")).join("");
+    cloud.streakSync(key, bits).then(() => { if (view === "chats") renderChats(); }).catch(() => { /* offline or SQL not run yet */ });
+  }
+  function streakPushRecent() { const t = todayKey(), y = C.dateKey(new Date(now().getTime() - 86400000)); streakPush(t); if (y >= C.getRanges().currentStart) streakPush(y); }
   function saveDay(vals) {
     const res = store.setRecord(view, selected, vals);
     if (!res.ok) toast(res.error);
+    else if (view === "current") streakPush(selected);
     renderDayRows(); refreshAll(); syncSoon();
   }
   function closeDay() { $("dayModal").hidden = true; selected = null; renderCalendar(); }
@@ -814,6 +822,9 @@
     $("qiblaDeg").textContent = "Qibla is " + q.toFixed(0) + "° from North" + (heading === null ? "" : " · you face " + Math.round(heading) + "°");
     $("compassDial").style.transform = "rotate(" + (heading === null ? 0 : -heading) + "deg)";
     $("qPivot").style.transform = "rotate(" + q + "deg)";
+    const aligned = heading !== null && Math.abs(((q - heading + 540) % 360) - 180) <= 4;
+    $("compass").classList.toggle("aligned", aligned);
+    if (aligned) $("qiblaDeg").textContent = "✓ Aap Qibla ki taraf hain";
   }
   function onOrient(e) {
     let h = null;
@@ -1173,8 +1184,8 @@
 
   // ---------- prayer notifications (Web Push) ----------
   const VAPID_PUBLIC = "BCncyKznesmwjLyFP_d8PoRJ5QzY3teZgyij6IgRNbECDWkyXsGGmRVSgVmkglbe0kIqYsvGGbNOjJfPWccJm_o";
-  const NOTIF_DEFAULT = { enabled: false, lead: 0, prayers: "11111" };
-  var notif = { enabled: false, lead: 0, prayers: "11111" }, notifSub = null;
+  const NOTIF_DEFAULT = { enabled: false, lead: 0, prayers: "11111", friends: true };
+  var notif = { enabled: false, lead: 0, prayers: "11111", friends: true }, notifSub = null;
   const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const b64ToBytes = b => { const p = "=".repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };
   async function currentSub() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; } }
@@ -1182,6 +1193,8 @@
   function paintNotif() {
     const on = notif.enabled && !!notifSub && typeof Notification !== "undefined" && Notification.permission === "granted";
     $("notifBody").hidden = !on; $("notifOnBtn").hidden = on || !pushSupported();
+    $("notifFriendsBtn").querySelector("small").textContent = notif.friends ? "On: you get an alert when a friend prays or writes." : "Off";
+    $("notifFriendsBtn").classList.toggle("is-on", !!notif.friends);
     document.querySelectorAll("#notifLead .chip").forEach(b => b.classList.toggle("active", Number(b.dataset.lead) === notif.lead));
     document.querySelectorAll("#notifPrayers .chip").forEach(b => b.classList.toggle("active", notif.prayers.charAt(Number(b.dataset.p)) === "1"));
     $("notifOpenSub").textContent = on ? "On · " + (notif.lead ? notif.lead + " min before" : "at prayer time") : "Get an alert at prayer time, even when the app is closed.";
@@ -1196,7 +1209,7 @@
     $("notifModal").hidden = false; closeSettings();
     if (!(cloudOn && cloud.isSignedIn())) { $("notifStatus").textContent = "Sign in to your online account first."; $("notifBody").hidden = true; $("notifOnBtn").hidden = true; return; }
     paintNotif();
-    try { const g = await cloud.pushGet(); notif = g ? { enabled: !!g.enabled, lead: Number(g.lead) || 0, prayers: g.prayers || "11111" } : Object.assign({}, NOTIF_DEFAULT); } catch (e) { /* offline: keep what we have */ }
+    try { const g = await cloud.pushGet(); notif = g ? { enabled: !!g.enabled, lead: Number(g.lead) || 0, prayers: g.prayers || "11111", friends: g.friends !== false } : Object.assign({}, NOTIF_DEFAULT); } catch (e) { /* offline: keep what we have */ }
     notifSub = pushSupported() ? await currentSub() : null; paintNotif();
   }
   async function notifTurnOn() {
@@ -1227,6 +1240,7 @@
   $("notifClose").addEventListener("click", () => { $("notifModal").hidden = true; });
   $("notifModal").addEventListener("click", e => { if (e.target === $("notifModal")) $("notifModal").hidden = true; });
   $("notifOnBtn").addEventListener("click", notifTurnOn);
+  $("notifFriendsBtn").addEventListener("click", async () => { notif.friends = !notif.friends; paintNotif(); try { await cloud.pushFriends(notif.friends); } catch (e) { notif.friends = !notif.friends; paintNotif(); toast(e && e.kind ? e.message : "Could not reach the server."); } });
   $("notifOffBtn").addEventListener("click", notifTurnOff);
   $("notifLead").addEventListener("click", e => { const b = e.target.closest("[data-lead]"); if (!b) return; notif.lead = Number(b.dataset.lead); notifSave(); });
   $("notifPrayers").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; const i = Number(b.dataset.p), a = notif.prayers.split(""); a[i] = a[i] === "1" ? "0" : "1"; notif.prayers = a.join(""); notifSave(); });
@@ -1242,12 +1256,23 @@
   function stopChatPoll() { clearInterval(chatTimer); chatTimer = null; }
   const seenKey = () => "qaza-salah-chat-seen-" + (chatKind === "dm" ? "dm-" : "") + chatCircle;
   const chatTime = iso => { const d = new Date(iso); if (isNaN(d)) return ""; const h = d.getHours() % 12 || 12, m = String(d.getMinutes()).padStart(2, "0"); return d.getDate() + " " + C.MONTHS[d.getMonth()].slice(0, 3) + ", " + h + ":" + m + (d.getHours() >= 12 ? " PM" : " AM"); };
+  const clock = iso => { const d = new Date(iso); if (isNaN(d)) return ""; const h = d.getHours() % 12 || 12; return h + ":" + String(d.getMinutes()).padStart(2, "0") + (d.getHours() >= 12 ? " PM" : " AM"); };
+  const dayLabel = iso => { const d = new Date(iso); if (isNaN(d)) return ""; const t0 = new Date(); t0.setHours(0, 0, 0, 0); const diff = Math.round((t0 - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); return diff <= 0 ? "Today" : diff === 1 ? "Yesterday" : d.getDate() + " " + C.MONTHS[d.getMonth()] + " " + d.getFullYear(); };
   function paintChat(msgs, force) {
     const box = $("chatList"), last = msgs.length ? msgs[msgs.length - 1].id : 0;
-    if (!force && last === chatLastId && msgs.length === box.children.length) return;
+    if (!force && last === chatLastId && String(msgs.length) === box.dataset.n) return;
     const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80 || chatLastId === 0;
-    chatLastId = last;
-    box.innerHTML = msgs.length ? msgs.map(m => '<div class="chat-msg' + (m.me ? " me" : "") + '"><p class="chat-who">' + (m.me ? "You" : esc(m.name)) + ' · ' + esc(chatTime(m.at)) + (m.me ? ' <button class="chat-del" data-del="' + m.id + '" aria-label="Delete message">×</button>' : "") + '</p><p class="chat-body" dir="auto">' + esc(m.body) + '</p></div>').join("") : '<p class="circles-empty">No messages yet. Say Assalam-o-Alaikum!</p>';
+    chatLastId = last; box.dataset.n = String(msgs.length);
+    let prevDay = "", html = "";
+    msgs.forEach(m => {
+      const dl = dayLabel(m.at); if (dl !== prevDay) { html += '<div class="chat-day"><span>' + esc(dl) + '</span></div>'; prevDay = dl; }
+      if (m.kind === "prayer") {
+        html += '<div class="chat-msg pray' + (m.me ? " me" : "") + '" style="--pc:' + (COLORS[m.prayer] || "#0d6c55") + '"><p class="pray-t">🕌 ' + (m.me ? "You" : esc(m.name)) + ' · ' + esc(PNAMES[m.prayer] || "") + ' parhi ✓</p><p class="pray-ar" lang="ar" dir="rtl">' + esc(m.body) + '</p><span class="chat-meta">' + esc(clock(m.at)) + '</span></div>';
+        return;
+      }
+      html += '<div class="chat-msg' + (m.me ? " me" : "") + '">' + (m.me || chatKind === "dm" ? "" : '<p class="chat-who">' + esc(m.name) + '</p>') + '<p class="chat-body" dir="auto">' + esc(m.body) + '</p><span class="chat-meta">' + esc(clock(m.at)) + (m.me ? ' <button class="chat-del" data-del="' + m.id + '" aria-label="Delete message">×</button>' : "") + '</span></div>';
+    });
+    box.innerHTML = msgs.length ? html : '<p class="circles-empty">' + (chatKind === "dm" ? "Koi message nahi. Namaz parho, ya pehla message likho." : "No messages yet. Say salam!") + '</p>';
     if (near) box.scrollTop = box.scrollHeight;
     try { if (last) storage.setItem(seenKey(), String(last)); } catch (e) { /* ignore */ }
     checkUnread();
@@ -1257,11 +1282,24 @@
     try { paintChat(await (chatKind === "dm" ? cloud.dmList(chatCircle) : cloud.chatList(chatCircle)), force); } catch (e) { if (force) $("chatList").innerHTML = '<p class="circles-empty">' + esc(e.kind ? e.message : "Could not reach the server. Check your internet.") + '</p>'; }
     chatBusy = false;
   }
+  function paintThreadHead(kind, friend) {
+    const s = friend && stk[friend.id];
+    $("waAv").innerHTML = kind === "dm" && friend ? ringSvg(s ? s.me : "00000", s ? s.them : "00000", 44, (friend.name || "?").trim().charAt(0).toUpperCase()) : '<span class="wa-circ">◎</span>';
+    $("waSub").textContent = kind === "dm" ? (s && s.streak ? s.streak + " din ki streak" : "Saath namaz parho, streak shuru karo") : "Circle chat";
+    const box = $("waStreak");
+    if (kind === "dm" && friend) {
+      const me = s ? s.me : "00000", th = s ? s.them : "00000", n = bothCount(me, th);
+      box.hidden = false;
+      box.innerHTML = '<div class="ws-top"><b>' + (s && s.streak ? flame(s) + " " : "") + 'Aaj: ' + n + '/5 · ' + (n * 20) + '%</b><small>' + (s && s.best ? "Best " + s.best : "") + '</small></div><div class="ws-dots">' +
+        PNAMES.map((p, k) => '<span class="ws-dot' + (me[k] === "1" && th[k] === "1" ? " on" : "") + '" style="--pc:' + COLORS[k] + '"><i></i>' + p + '<em>' + (me[k] === "1" ? "✓" : "·") + (th[k] === "1" ? "✓" : "·") + '</em></span>').join("") + '</div>' +
+        (s && s.shared === false ? '<small class="ws-note">Dost ne apni namaz share karna band kiya hua hai.</small>' : "");
+    } else box.hidden = true;
+  }
   function openChat(kind, id, name, friend) {
     chatKind = kind; chatCircle = id; chatLastId = 0; chatFriend = friend || null; chatFrom = view === "circles" ? "circles" : "chats";
     $("chatTitle").textContent = name; $("chatList").innerHTML = '<p class="circles-empty">Loading...</p>';
     $("chatNote").textContent = kind === "dm" ? "Only you and " + name + " can read this." : "Only people in this circle can read this.";
-    $("chatActions").hidden = kind !== "dm"; $("emojiPanel").hidden = true;
+    $("chatActions").hidden = true; $("chatMore").hidden = kind !== "dm"; $("emojiPanel").hidden = true; paintThreadHead(kind, friend);
     if (kind === "dm" && friend) $("chatLabelBtn").textContent = friend.label === "family" ? "Move to Friends" : "Move to Family";
     showView("chat"); loadChat(true); stopChatPoll(); chatTimer = setInterval(() => { if (!document.hidden) loadChat(false); }, 5000);
   }
@@ -1275,6 +1313,7 @@
   $("chatSend").addEventListener("click", sendChat);
   $("chatInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
   $("chatBack").addEventListener("click", () => { showView(chatFrom); });
+  $("chatMore").addEventListener("click", () => { $("chatActions").hidden = !$("chatActions").hidden; });
   $("chatList").addEventListener("click", async e => {
     const b = e.target.closest("[data-del]"); if (!b) return;
     try { await (chatKind === "dm" ? cloud.dmDelete(Number(b.dataset.del)) : cloud.chatDelete(Number(b.dataset.del))); chatLastId = 0; loadChat(true); } catch (err) { toast("Could not delete."); }
@@ -1310,18 +1349,49 @@
       $("chatNavDot").hidden = !(Object.keys(dmNew).length || Object.keys(circNew).length);
     } catch (e) { /* offline */ }
   }
-  const friendRow = f => '<button class="fr-row" data-open="' + esc(f.id) + '"><span class="fr-av">' + esc((f.name || "?").trim().charAt(0).toUpperCase()) + '</span><span class="fr-mid"><b>' + esc(f.name) + '</b><small>@' + esc(f.username || "") + '</small></span>' + (dmNew[f.id] ? '<i class="chat-dot"></i>' : "") + '<span class="arrow">›</span></button>';
+  // ---------- streaks (per friend): 5 colour arcs fill when BOTH of you pray that prayer today; a flame + number counts the days ----------
+  var stk = {}, lastMsg = {};
+  const PNAMES = ["Fajr", "Zuhr", "Asr", "Maghrib", "Isha"];
+  function ringSvg(me, them, size, letter) {
+    const r = size / 2 - 4, c = size / 2, gap = 9, span = 72 - gap, pt = a => { const t = (a - 90) * Math.PI / 180; return [(c + r * Math.cos(t)).toFixed(2), (c + r * Math.sin(t)).toFixed(2)]; };
+    let arcs = "";
+    for (let k = 0; k < 5; k++) {
+      const a0 = k * 72 + gap / 2, a1 = a0 + span, p0 = pt(a0), p1 = pt(a1), both = me[k] === "1" && them[k] === "1", one = me[k] === "1" || them[k] === "1";
+      arcs += '<path d="M' + p0[0] + " " + p0[1] + " A" + r + " " + r + " 0 0 1 " + p1[0] + " " + p1[1] + '" fill="none" stroke="' + (both || one ? COLORS[k] : "#e1dccf") + '" stroke-opacity="' + (both ? 1 : one ? 0.4 : 1) + '" stroke-width="4" stroke-linecap="round"/>';
+    }
+    return '<svg class="sring" viewBox="0 0 ' + size + " " + size + '" width="' + size + '" height="' + size + '" aria-hidden="true">' + arcs + '<text x="' + c + '" y="' + (c + 5) + '" text-anchor="middle" font-size="' + Math.round(size * 0.36) + '" font-weight="700" fill="#0d6c55">' + esc(letter) + '</text></svg>';
+  }
+  const bothCount = (me, them) => { let n = 0; for (let k = 0; k < 5; k++) if (me[k] === "1" && them[k] === "1") n++; return n; };
+  function flame(s) {
+    if (!s || !s.streak) return "";
+    const late = !s.today_done && new Date().getHours() >= 21;
+    return '<span class="flame' + (s.today_done ? " lit" : "") + '" title="' + s.streak + ' day streak">' + (late ? "⌛" : "🔥") + '<b>' + s.streak + '</b></span>';
+  }
+  const lastTime = iso => { const d = new Date(iso); if (isNaN(d)) return ""; const t0 = new Date(); t0.setHours(0, 0, 0, 0); const diff = Math.round((t0 - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    if (diff <= 0) { const h = d.getHours() % 12 || 12; return h + ":" + String(d.getMinutes()).padStart(2, "0") + (d.getHours() >= 12 ? " PM" : " AM"); } return diff === 1 ? "Yesterday" : d.getDate() + " " + C.MONTHS[d.getMonth()].slice(0, 3); };
+  function previewOf(m) {
+    if (!m) return "";
+    if (m.kind === "prayer") return (m.me ? "You: " : "") + "🕌 " + (PNAMES[m.prayer] || "") + " · " + m.body;
+    return (m.me ? "You: " : "") + String(m.body).replace(/\s+/g, " ").slice(0, 60);
+  }
+  const friendRow = f => {
+    const s = stk[f.id] || { me: "00000", them: "00000", streak: 0 }, lm = lastMsg[f.id], n = bothCount(s.me, s.them);
+    return '<button class="fr-row wa-row" data-open="' + esc(f.id) + '"><span class="fr-av ring-av">' + ringSvg(s.me, s.them, 52, (f.name || "?").trim().charAt(0).toUpperCase()) + '</span><span class="fr-mid"><span class="wa-line"><b>' + esc(f.name) + '</b><small class="wa-time">' + (lm ? esc(lastTime(lm.at)) : "") + '</small></span>' +
+      '<span class="wa-line"><small class="wa-prev" dir="auto">' + (lm ? esc(previewOf(lm)) : (n ? "Aaj " + n + "/5 saath" : "Streak shuru karo: namaz parho 🔥")) + '</small><span class="wa-end">' + flame(s) + (dmNew[f.id] ? '<i class="wa-badge chat-dot"></i>' : "") + '</span></span></span></button>';
+  };
   async function renderChats() {
     const body = $("chatsBody");
     if (!(cloudOn && cloud.isSignedIn())) { body.innerHTML = '<p class="circles-empty">Sign in to chat with friends and family.</p><button class="primary-btn" id="chatsSignIn">Sign in or create account</button>'; $("chatsSignIn").addEventListener("click", openAccount); return; }
     if (!hubData) body.innerHTML = '<p class="circles-empty">Loading...</p>';
     try {
-      const [ov, circles] = await Promise.all([cloud.friendsOverview(), cloud.myCircles(), checkUnread()]);
+      const [ov, circles, so, dl] = await Promise.all([cloud.friendsOverview(), cloud.myCircles(), cloud.streakOverview().catch(() => []), cloud.dmLast().catch(() => []), checkUnread()]);
+      stk = {}; (so || []).forEach(x => { stk[x.id] = x; }); lastMsg = {}; (dl || []).forEach(x => { lastMsg[x.friend_id] = x; });
       if (view !== "chats") return;
       hubData = ov;
       if (!ov.username) { body.innerHTML = '<div class="hub-card"><h3>Choose your username</h3><p class="settings-info">Friends will find you with it. 3 to 20 letters, numbers or _ (for example asim_s). You can use it only once, choose carefully.</p><input class="text-input" id="chUser" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="username"><button class="primary-btn" id="chUserSave" style="width:100%">Save username</button><p class="qz-error" id="chUserErr" hidden></p></div>'; return; }
       const acc = ov.items.filter(x => x.status === "accepted"), inc = ov.items.filter(x => x.status === "pending_in"), out = ov.items.filter(x => x.status === "pending_out");
-      const fam = acc.filter(x => x.label === "family"), fr = acc.filter(x => x.label !== "family");
+      const byLast = (p, q) => String((lastMsg[q.id] || {}).at || "").localeCompare(String((lastMsg[p.id] || {}).at || ""));
+      const fam = acc.filter(x => x.label === "family").sort(byLast), fr = acc.filter(x => x.label !== "family").sort(byLast);
       body.innerHTML = '<p class="settings-info">Your username: <b>@' + esc(ov.username) + '</b></p>' +
         '<div class="hub-card"><h3>Add by username</h3><div class="hub-add"><input class="text-input" id="chAddUser" maxlength="21" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="@username"><select class="text-input" id="chAddLabel"><option value="friend">Friend</option><option value="family">Family</option></select><button class="primary-btn" id="chAddBtn">Add</button></div><p class="qz-error" id="chAddErr" hidden></p></div>' +
         (inc.length ? '<h3 class="hub-h">Requests</h3>' + inc.map(x => '<div class="fr-req"><span class="fr-av">' + esc((x.name || "?").charAt(0).toUpperCase()) + '</span><span class="fr-mid"><b>' + esc(x.name) + '</b><small>@' + esc(x.username || "") + ' wants to add you</small></span><span class="fr-btns"><button class="primary-btn" data-acc="' + esc(x.id) + '" data-lab="friend">Friend</button><button class="primary-btn" data-acc="' + esc(x.id) + '" data-lab="family">Family</button><button class="secondary-btn" data-dec="' + esc(x.id) + '">No</button></span></div>').join("") : "") +
@@ -1712,6 +1782,7 @@
   renderTimes(); renderHijri(); renderInsights();
   applyName(); updateNav();
   renderOverview();
+  if (cloudOn && cloud.isSignedIn()) setTimeout(streakPushRecent, 1500);
   renderSyncStatus(syncer.getStatus());
   if (cloudOn && cloud.isSignedIn()) {
     if (needRanges()) pullRanges().then(ok => { if (ok) location.reload(); });

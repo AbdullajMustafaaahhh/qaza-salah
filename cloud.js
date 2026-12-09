@@ -196,6 +196,10 @@
     const dmList = who => rpc("dm_list", { p_with: who });
     const dmDelete = id => rpc("dm_delete", { p_id: id });
     const dmLatest = () => rpc("dm_latest");
+    const dmLast = () => rpc("dm_last");
+    const streakSync = (day, bits) => rpc("streak_sync", { p_day: day, p_bits: bits });
+    const streakOverview = () => rpc("streak_overview");
+    const pushFriends = on => rpc("push_friends", { p_on: !!on });
     const circleStatus = day => rpc("circle_status", { p_day: day });
     // Tasbeeh library: the same list for everybody (readable even when signed out); only the admin can change it.
     async function tasbeehList() {
@@ -224,7 +228,7 @@
     load();
     return {
       configured, friendly, signUp, signIn, signOut, refresh, loadProfile, saveProfile, transport,
-      createCircle, joinCircle, leaveCircle, myCircles, circleRename, circleRemoveMember, circleDelete, pushSave, pushGet, pushRemove, pushTest, circleStatus, contentList, contentSave, contentDelete, contentReset, chatSend, chatList, chatDelete, chatLatest, setUsername, friendsOverview, friendRequest, friendRespond, friendRemove, friendLabel, dmSend, dmList, dmDelete, dmLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
+      createCircle, joinCircle, leaveCircle, myCircles, circleRename, circleRemoveMember, circleDelete, pushSave, pushGet, pushRemove, pushTest, circleStatus, dmLast, streakSync, streakOverview, pushFriends, contentList, contentSave, contentDelete, contentReset, chatSend, chatList, chatDelete, chatLatest, setUsername, friendsOverview, friendRequest, friendRespond, friendRemove, friendLabel, dmSend, dmList, dmDelete, dmLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
       isSignedIn: () => !!session, getUser: () => (session ? session.user : null), getProfile: () => (session ? session.profile : null)
     };
   }

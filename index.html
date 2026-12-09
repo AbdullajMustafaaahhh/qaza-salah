@@ -297,19 +297,21 @@
     </section>
 
     <!-- CHAT -->
-    <section class="tracker-section" id="chatSection" hidden>
-      <div class="section-heading tracker-heading">
-        <div><p class="eyebrow">CIRCLE CHAT</p><h2 id="chatTitle">Chat</h2></div>
-        <button class="today-btn" id="chatBack">‹ Back</button>
+    <section class="tracker-section wa" id="chatSection" hidden>
+      <div class="wa-head">
+        <button class="wa-back" id="chatBack" aria-label="Back">‹</button>
+        <span class="wa-av" id="waAv"></span>
+        <div class="wa-title"><h2 id="chatTitle">Chat</h2><small id="waSub"></small></div>
+        <button class="wa-more" id="chatMore" aria-label="More" hidden>⋮</button>
       </div>
-      <p class="settings-info"><span id="chatNote">Only people in this circle can read this.</span> Text and emojis only. Messages disappear after 7 days.</p>
+      <div class="wa-streak" id="waStreak" hidden></div>
       <div class="chat-actions" id="chatActions" hidden><button class="secondary-btn" id="chatLabelBtn">Mark as family</button><button class="secondary-btn danger" id="chatRemoveBtn">Remove</button></div>
       <div class="chat-list" id="chatList"></div>
+      <p class="wa-note"><span id="chatNote">Only people in this circle can read this.</span> Text and emojis only. Messages disappear after 7 days.</p>
       <div class="emoji-panel" id="emojiPanel" hidden></div>
-      <div class="chat-box">
-        <button class="emoji-btn" id="emojiBtn" aria-label="Emojis">😊</button>
-        <textarea class="text-input" id="chatInput" rows="1" maxlength="1000" placeholder="Write a message" dir="auto"></textarea>
-        <button class="primary-btn" id="chatSend">Send</button>
+      <div class="chat-box wa-box">
+        <div class="wa-pill"><button class="emoji-btn" id="emojiBtn" aria-label="Emojis">😊</button><textarea class="text-input" id="chatInput" rows="1" maxlength="1000" placeholder="Message" dir="auto"></textarea></div>
+        <button class="wa-send" id="chatSend" aria-label="Send">➤</button>
       </div>
     </section>
 
@@ -451,6 +453,7 @@
         <div class="chips" id="notifPrayers">
           <button class="chip" data-p="0">Fajr</button><button class="chip" data-p="1">Zuhr</button><button class="chip" data-p="2">Asr</button><button class="chip" data-p="3">Maghrib</button><button class="chip" data-p="4">Isha</button>
         </div>
+        <button class="setting-row" id="notifFriendsBtn"><b>Friend alerts (streak)</b><small>On</small></button>
         <button class="setting-row" id="notifTestBtn"><b>Send a test notification</b><small>Should arrive on this phone within a few seconds.</small></button>
         <button class="setting-row" id="notifOffBtn"><b>Turn notifications off</b><small>Only on this phone.</small></button>
       </div>
