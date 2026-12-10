@@ -685,3 +685,24 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 #tasFilters{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:8px;padding-bottom:6px;margin-bottom:6px;scrollbar-width:none}
 #tasFilters::-webkit-scrollbar{display:none}
 #tasFilters .chip{flex:none;white-space:nowrap}
+
+/* v7.3.2 Asma-ul-Husna clock */
+.asma{background:#0b0b0d;color:#f1efe9;border-radius:22px;padding:14px 14px 16px;margin:0 0 14px;box-shadow:0 8px 26px rgba(0,0,0,.28)}
+.as-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;letter-spacing:.12em;color:#fff}
+.as-head span{letter-spacing:0;font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif}
+.as-tog{background:#1b1b1f;color:#fff;border:0;border-radius:10px;width:34px;height:30px;font-size:15px}
+.as-rem{display:flex;justify-content:space-between;align-items:baseline;margin:12px 4px 4px;font-size:10px;letter-spacing:.14em;color:#9a9aa2}.as-rem b{font-size:15px;color:#fff;letter-spacing:0}
+.as-bar{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:0 2px 8px}.as-bar i{height:8px;border-radius:2px;background:#26262b}
+.as-clock{display:block;width:100%;max-width:340px;margin:6px auto 0;background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
+.as-clock svg{width:100%;height:auto;display:block}
+.as-rim{fill:#121214;stroke:#2c2c31;stroke-width:3}.as-in{fill:#0e0e10;stroke:#1d1d21;stroke-width:1.5}.as-tick{stroke:#d9d6cc;stroke-width:1.6}
+.as-n{font:600 5.6px system-ui,sans-serif;fill:#5b5b63;letter-spacing:.02em}.as-n.done{fill:#c9a24a}.as-n.cur{fill:#fff;font-size:7px;font-weight:800}
+.as-hand{stroke:#e0352f;stroke-width:2.4;stroke-linecap:round}.as-pin{fill:#e0352f}
+#asHand{transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.as-hub{fill:#17171a;stroke:#2c2c31;stroke-width:2}.as-moon{fill:#e9e5d8}
+.as-name{text-align:center;padding:6px 6px 4px}
+.as-en{font-family:Georgia,"Times New Roman",serif;font-size:30px;line-height:1.25;color:#fff}
+.as-ar{font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:36px;line-height:1.8;color:#e5c26a}
+.as-ur{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:17px;line-height:2.2;color:#d8d6cf;margin:0}
+.as-hint{font-size:11px;color:#8d8d95;margin:6px 0 0}
+.as-row{display:flex;justify-content:center;gap:10px;margin-top:6px}.as-row .mini-btn{background:#1b1b1f;color:#ddd;border-color:#2c2c31}

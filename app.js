@@ -1046,7 +1046,7 @@
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
-  const AZ_CHIPS = [[1, "Subah · صبح"], [2, "Shaam · شام"], [3, "Raat · رات"], [4, "Other azkaar · دیگر"], [13, "Qurani duain · قرآنی"], [9, "Namaz · نماز"], [11, "Durood · درود"], [7, "Kalimay · کلمے"], [8, "Asma-ul-Husna · اسماء"], [10, "Janaza · جنازہ"], [5, "Sunnatein · سنتیں"]];
+  const AZ_CHIPS = [[1, "Subah · صبح"], [2, "Shaam · شام"], [3, "Raat · رات"], [4, "Other azkaar · دیگر"], [13, "Qurani duain · قرآنی"], [9, "Namaz · نماز"], [11, "Durood · درود"], [7, "Kalimay · کلمے"], [10, "Janaza · جنازہ"], [5, "Sunnatein · سنتیں"]];
   const FILTERS = [["all", "All · سب"], ["day", "Every day · روزانہ"], ["prayer", "After prayer · نماز کے بعد"]].concat(AZ_CHIPS.map(c => ["az" + c[0], c[1]]));
   const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function tasVisible(t) {
@@ -1055,7 +1055,7 @@
     return true;
   }
   function renderTasbeeh() {
-    tasRoll();
+    tasRoll(); renderAsma();
     $("tasFilters").innerHTML = FILTERS.map(f => '<button class="chip' + (f[0] === tFilter ? " active" : "") + '" data-f="' + f[0] + '">' + f[1] + '</button>').join("");
     $("tasAddBtn").hidden = !tAdmin || tFilter.indexOf("az") === 0;
     if (tFilter.indexOf("az") === 0) { $("tasDays").hidden = true; azSec = +tFilter.slice(2); renderAzkaar(); return; }
@@ -1147,6 +1147,49 @@
   $("tasTodayCards").addEventListener("click", e => { const b = e.target.closest("[data-tt]"); if (b) openTasbih(b.dataset.tt); });
   $("tasBack").addEventListener("click", () => showView("overview"));
   $("tasDays").addEventListener("click", e => { const b = e.target.closest("[data-wd]"); if (b) { tDay = Number(b.dataset.wd); renderTasbeeh(); } });
+
+
+  // ---------- Asma-ul-Husna clock (top of the Tasbeeh page) ----------
+  const AS_KEY = "qaza-salah-asma-v1";
+  let ASM = null, asS = { i: 0, open: true }, asBuilt = false;
+  try { const j = JSON.parse(storage.getItem(AS_KEY) || "null"); if (j) asS = { i: Math.max(0, Math.min(99, +j.i || 0)), open: j.open !== false }; } catch (e) { /* ignore */ }
+  const asSave = () => { try { storage.setItem(AS_KEY, JSON.stringify(asS)); } catch (e) { /* ignore */ } };
+  async function renderAsma() {
+    try { if (!ASM) ASM = await fetchJson("asma.json"); } catch (e) { $("asBody").innerHTML = '<p class="times-note">Asma-ul-Husna load nahi hue.</p>'; return; }
+    const body = $("asBody");
+    $("asTog").textContent = asS.open ? "▾" : "▸"; body.hidden = !asS.open;
+    if (!asBuilt) {
+      const step = 360 / 99; let t = "";
+      ASM.forEach((n, k) => { t += '<text class="as-n" data-k="' + k + '" transform="rotate(' + (k * step - 90).toFixed(3) + ' 180 180)" x="346" y="180" text-anchor="end" dominant-baseline="central">' + esc(n.e) + '</text>'; });
+      let ticks = ""; for (let q = 0; q < 4; q++) ticks += '<line x1="180" y1="6" x2="180" y2="17" class="as-tick" transform="rotate(' + (q * 90) + ' 180 180)"/>';
+      body.innerHTML = '<div class="as-rem"><span>REMAINING</span><b id="asRem">99</b></div><div class="as-bar" id="asBar">' + "<i></i>".repeat(12) + '</div>' +
+        '<button class="as-clock" id="asClock" aria-label="Read the next name"><svg viewBox="0 0 360 360" role="img"><circle cx="180" cy="180" r="176" class="as-rim"/><circle cx="180" cy="180" r="112" class="as-in"/>' + ticks + t +
+        '<g id="asHand" style="transform-origin:180px 180px"><line x1="180" y1="180" x2="338" y2="180" class="as-hand"/><circle cx="180" cy="180" r="4.5" class="as-pin"/></g>' +
+        '<circle cx="180" cy="180" r="40" class="as-hub"/><path d="M190 158a24 24 0 1 0 0 44a19 19 0 1 1 0-44z" class="as-moon"/></svg></button>' +
+        '<div class="as-name" id="asName"></div><div class="as-row"><button class="mini-btn" id="asPrev">‹ Back</button><button class="mini-btn" id="asReset">↺ Restart</button></div>';
+      asBuilt = true;
+    }
+    asPaint(true);
+  }
+  function asPaint(first) {
+    if (!ASM || !asBuilt) return;
+    const i = asS.i, rem = 99 - i, step = 360 / 99, done = i >= 99, k = Math.min(i, 98);
+    $("asRem").textContent = rem;
+    const filled = Math.ceil(rem / 99 * 12), hue = Math.round(120 * (1 - rem / 99));
+    $("asBar").querySelectorAll("i").forEach((e, x) => { e.style.background = x < filled ? "hsl(" + hue + " 70% 48%)" : ""; });
+    $("asBar").style.setProperty("--ah", hue);
+    $("asHand").style.transform = "rotate(" + (k * step - 90) + "deg)"; $("asHand").style.transition = first ? "none" : "";
+    document.querySelectorAll("#asClock .as-n").forEach(n => { const x = +n.dataset.k; n.classList.toggle("done", x < i); n.classList.toggle("cur", x === i && !done); });
+    const n = ASM[k];
+    $("asName").innerHTML = done ? '<div class="as-en">Masha-Allah</div><p class="as-ur" lang="ur">۹۹ نام مکمل ہوئے</p><p class="as-hint">Dobara shuru karne ke liye Restart dabayein</p>' :
+      '<div class="as-en">' + esc(n.e) + '</div><div class="as-ar" lang="ar" dir="rtl">' + esc(n.a) + '</div><p class="as-ur" lang="ur" dir="rtl">' + esc(n.u) + '</p><p class="as-hint">' + (i + 1) + ' / 99 · parh kar clock par tap karein</p>';
+  }
+  $("asmaCard").addEventListener("click", e => {
+    if (e.target.closest("#asTog")) { asS.open = !asS.open; asSave(); renderAsma(); return; }
+    if (e.target.closest("#asClock")) { if (asS.i < 99) { asS.i++; asSave(); asPaint(false); } return; }
+    if (e.target.closest("#asPrev")) { if (asS.i > 0) { asS.i--; asSave(); asPaint(false); } return; }
+    if (e.target.closest("#asReset")) { asS.i = 0; asSave(); asPaint(false); }
+  });
 
   // ---------- Azkaar (inside Tasbeeh page) ----------
   const AZK_KEY = "qaza-salah-azkaar-v1";
