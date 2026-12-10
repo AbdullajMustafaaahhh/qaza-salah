@@ -1044,7 +1044,7 @@
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
-  const FILTERS = [["today", "Today"], ["day", "Din ke hisab se"], ["all", "All"], ["daily", "Daily"], ["prayer", "After prayer"]];
+  const FILTERS = [["today", "Today"], ["day", "Din ke hisab se"], ["all", "All"], ["daily", "Daily"], ["prayer", "After prayer"], ["azkaar", "Azkaar · اذکار"]];
   const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function tasVisible(t) {
     if (tFilter === "today") return t.slot !== "weekday" || t.weekday === todayWd();
@@ -1056,7 +1056,8 @@
   function renderTasbeeh() {
     tasRoll();
     $("tasFilters").innerHTML = FILTERS.map(f => '<button class="chip' + (f[0] === tFilter ? " active" : "") + '" data-f="' + f[0] + '">' + f[1] + '</button>').join("");
-    $("tasAddBtn").hidden = !tAdmin;
+    $("tasAddBtn").hidden = !tAdmin || tFilter === "azkaar";
+    if (tFilter === "azkaar") { $("tasDays").hidden = true; renderAzkaar(); return; }
     const wd = todayWd(), selWd = tDay === null ? wd : tDay;
     $("tasDays").hidden = tFilter !== "day";
     if (tFilter === "day") {
@@ -1145,6 +1146,39 @@
   $("tasTodayCards").addEventListener("click", e => { const b = e.target.closest("[data-tt]"); if (b) openTasbih(b.dataset.tt); });
   $("tasBack").addEventListener("click", () => showView("overview"));
   $("tasDays").addEventListener("click", e => { const b = e.target.closest("[data-wd]"); if (b) { tDay = Number(b.dataset.wd); renderTasbeeh(); } });
+
+  // ---------- Azkaar (inside Tasbeeh page) ----------
+  const AZK_KEY = "qaza-salah-azkaar-v1";
+  let AZ = null, azSec = 1, azCnt = { day: "", c: {} };
+  try { const j = JSON.parse(storage.getItem(AZK_KEY) || "null"); if (j && j.c) azCnt = j; } catch (e) { /* ignore */ }
+  function azRoll() { const k = ST.nowPlace().key; if (azCnt.day !== k) azCnt = { day: k, c: {} }; }
+  async function renderAzkaar() {
+    const box = $("tasList");
+    try { if (!AZ) AZ = await fetchJson("azkaar.json"); } catch (e) { box.innerHTML = '<p class="times-note">Azkaar load nahi huay. Internet check karke dobara kholo.</p>'; return; }
+    if (tFilter !== "azkaar") return;
+    azRoll();
+    const sec = AZ.find(x => x.id === azSec) || AZ[0];
+    const para = (arr, cls) => arr.map(x => '<p class="' + cls + '">' + esc(x) + '</p>').join("");
+    box.innerHTML = '<div class="chips az-secs">' + AZ.map(x => '<button class="chip' + (x.id === sec.id ? " active" : "") + '" data-az="' + x.id + '">' + esc(x.te) + ' · <span lang="ur">' + esc(x.tu) + '</span></button>').join("") + '</div>' +
+      '<p class="az-count">' + sec.items.length + ' items · eQuran Library</p>' +
+      sec.items.map(it => {
+        const c = azCnt.c[it.n] || 0;
+        return '<section class="az-card"><p class="az-h" lang="ur" dir="rtl">' + esc(it.h) + (it.c ? ' <b class="az-x">× ' + it.c + '</b>' : "") + '</p>' +
+          (it.ar.length ? '<div class="az-ar" lang="ar" dir="rtl">' + para(it.ar, "") + '</div>' : "") +
+          (it.ur.length ? '<div class="az-ur" lang="ur" dir="rtl">' + para(it.ur, "") + '</div>' : "") +
+          (it.v.length ? '<div class="az-v" lang="ur" dir="rtl">' + para(it.v, "") + '</div>' : "") +
+          (it.c ? '<button class="az-tap' + (c >= it.c ? " full" : "") + '" data-azc="' + it.n + '" data-max="' + it.c + '">' + c + ' / ' + it.c + (c >= it.c ? " ✓" : " · tap") + '</button>' : "") + '</section>';
+      }).join("");
+  }
+  $("tasList").addEventListener("click", e => {
+    if (tFilter !== "azkaar") return;
+    const s = e.target.closest("[data-az]"); if (s) { azSec = +s.dataset.az; renderAzkaar(); return; }
+    const t = e.target.closest("[data-azc]"); if (!t) return;
+    azRoll(); const n = t.dataset.azc, mx = +t.dataset.max, c = azCnt.c[n] || 0;
+    azCnt.c[n] = c >= mx ? 0 : c + 1;
+    try { storage.setItem(AZK_KEY, JSON.stringify(azCnt)); } catch (er) { /* ignore */ }
+    const v = azCnt.c[n]; t.textContent = v + " / " + mx + (v >= mx ? " ✓" : " · tap"); t.classList.toggle("full", v >= mx);
+  });
   $("tasFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { tFilter = b.dataset.f; renderTasbeeh(); } });
   $("tasList").addEventListener("click", e => { const p = e.target.closest("[data-tedit]"); if (p) { e.stopPropagation(); const t = tasById(p.dataset.tedit); if (t) openTasEdit(t); return; } const b = e.target.closest("[data-id]"); if (b) openTasbih(b.dataset.id); });
   $("tasAddBtn").addEventListener("click", () => { openTasEdit(null); if (tFilter === "day") { $("tasSlot").value = "weekday"; $("tasDay").value = String(tDay === null ? todayWd() : tDay); $("tasDayWrap").hidden = false; } });

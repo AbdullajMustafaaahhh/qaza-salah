@@ -1,7 +1,7 @@
 /* Offline support. Tries the network first (so updates arrive), falls back to the saved copy when offline. */
-const CACHE = "qaza-salah-v7-0-2";
+const CACHE = "qaza-salah-v7-1-0";
 const FILES = ["./", "index.html", "styles.css", "core.js", "habits.js", "prayertimes.js", "insights.js", "quran.js", "sync.js", "config.js", "cloud.js", "app.js", "manifest.webmanifest",
-  "icon-192.png", "icon-512.png", "splash-bg.jpg", "apple-touch-icon.png", "splash-1290x2796.png", "quran-meta.json", "ayah-of-day.json", "hadith.json", "kids-duas.json", "learn.json", "cover-surah.svg", "cover-para.svg", "amiri-arabic-400.woff2", "noto-nastaliq-urdu-400.woff2", "amiri-arabic-700.woff2"];
+  "icon-192.png", "icon-512.png", "splash-bg.jpg", "apple-touch-icon.png", "splash-1290x2796.png", "quran-meta.json", "ayah-of-day.json", "hadith.json", "kids-duas.json", "azkaar.json", "learn.json", "cover-surah.svg", "cover-para.svg", "amiri-arabic-400.woff2", "noto-nastaliq-urdu-400.woff2", "amiri-arabic-700.woff2"];
 self.addEventListener("install", e => {
   // each file on its own: if one is missing, the others are still saved
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => null)))).then(() => self.skipWaiting()));
