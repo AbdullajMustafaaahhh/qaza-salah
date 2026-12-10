@@ -24,6 +24,50 @@
     }
   }
   const storage = pickStorage();
+  // ---------- theme: Light / Dark / Auto / Custom (20 background + 20 design colours) ----------
+  const TH_KEY = "qaza-salah-theme-v1";
+  const TH_COLORS = [["Black", "#111111"], ["White", "#ffffff"], ["Grey", "#787a87"], ["Tan", "#9a6146"], ["Chocolate", "#57423c"], ["Pastel yellow", "#f7f6ae"], ["Yellow", "#feca16"], ["Orange", "#ff8f21"], ["Sage", "#93a187"], ["Forest", "#304747"],
+    ["Seafoam", "#87f7e3"], ["Teal", "#00958f"], ["Pastel blue", "#c5d4e1"], ["Lagoon", "#007890"], ["Deep sea", "#11286b"], ["Bubblegum", "#ffb6c2"], ["Coral", "#f26f77"], ["Magenta", "#c2026f"], ["Maroon", "#732c37"], ["Lavender", "#b3a4bb"]];
+  const hex2 = h => { h = h.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+  const toHex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+  const mixC = (a, b, t) => { const x = hex2(a), y = hex2(b); return toHex(x.map((v, i) => v * (1 - t) + y[i] * t)); };
+  const lumC = h => { const c = hex2(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+  const contrastC = (a, b) => { const x = lumC(a), y = lumC(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  function themeVars(bg, accent) {
+    const light = lumC(bg) > .35, ink = light ? "#1b2228" : "#f1f1ec";
+    const surface = light ? mixC(bg, "#ffffff", .6) : mixC(bg, "#ffffff", .09);
+    let ac = accent; if (contrastC(ac, bg) < 2.2) ac = mixC(ac, ink, .55);
+    const onAc = contrastC(ac, "#ffffff") >= contrastC(ac, "#111111") ? "#ffffff" : "#111111";
+    return { bg, surface, ink, ink2: mixC(ink, bg, .18), muted: mixC(ink, bg, .45), line: mixC(bg, ink, .14), soft: light ? mixC(bg, "#000000", .04) : mixC(bg, "#ffffff", .06), accent: ac, onAccent: onAc, mint: mixC(ac, surface, .86), shadow: light ? "rgba(26,44,58,.07)" : "rgba(0,0,0,.35)" };
+  }
+  const TH_LIGHT = { bg: "#f6f1e6", surface: "#ffffff", ink: "#1e2932", ink2: "#34434e", muted: "#78838b", line: "#e8e2d4", soft: "#f3efe4", accent: "#0d6c59", onAccent: "#fffaf0", mint: "#e1f0e9", shadow: "rgba(26,44,58,.07)" };
+  const TH_DARK = { bg: "#0f191e", surface: "#18272e", ink: "#eaf1ef", ink2: "#cdd9d6", muted: "#93a4a3", line: "#28393f", soft: "#1f3037", accent: "#3bb596", onAccent: "#06201a", mint: "#1b3a37", shadow: "rgba(0,0,0,.35)" };
+  let theme = { mode: "light", bg: 1, ac: 11 };
+  try { const t = JSON.parse(storage.getItem(TH_KEY) || "null"); if (t && typeof t === "object") theme = { mode: ["light", "dark", "auto", "custom"].indexOf(t.mode) >= 0 ? t.mode : "light", bg: Math.max(0, Math.min(19, Math.floor(Number(t.bg)) || 0)), ac: Math.max(0, Math.min(19, Math.floor(Number(t.ac)) || 0)) }; } catch (e) { /* default */ }
+  const sysDark = () => { try { return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; } };
+  function applyTheme() {
+    const v = theme.mode === "dark" || (theme.mode === "auto" && sysDark()) ? TH_DARK : theme.mode === "custom" ? themeVars(TH_COLORS[theme.bg][1], TH_COLORS[theme.ac][1]) : TH_LIGHT, r = document.documentElement.style;
+    r.setProperty("--bg", v.bg); r.setProperty("--surface", v.surface); r.setProperty("--ink", v.ink); r.setProperty("--ink2", v.ink2); r.setProperty("--muted", v.muted); r.setProperty("--line", v.line);
+    r.setProperty("--soft", v.soft); r.setProperty("--accent", v.accent); r.setProperty("--on-accent", v.onAccent); r.setProperty("--mint", v.mint); r.setProperty("--shadow", "0 12px 34px " + v.shadow);
+    document.documentElement.setAttribute("data-theme", theme.mode); document.documentElement.style.colorScheme = lumC(v.bg) > .35 ? "light" : "dark";
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", v.bg);
+  }
+  applyTheme();
+  try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (theme.mode === "auto") applyTheme(); }); } catch (e) { /* old browser */ }
+  function renderThemeUi() {
+    document.querySelectorAll("#thModes [data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === theme.mode));
+    $("thCustom").hidden = theme.mode !== "custom";
+    [["thBg", "bg", "thBgName"], ["thAc", "ac", "thAcName"]].forEach(x => {
+      $(x[0]).innerHTML = TH_COLORS.map((c, i) => '<button type="button" data-i="' + i + '" class="' + (theme[x[1]] === i ? "on" : "") + '" style="background:' + c[1] + ';--tick:' + (lumC(c[1]) > .5 ? "#111" : "#fff") + '" aria-label="' + c[0] + '"></button>').join("");
+      $(x[2]).textContent = TH_COLORS[theme[x[1]]][0];
+    });
+  }
+  function setTheme(p) { theme = Object.assign({}, theme, p); try { storage.setItem(TH_KEY, JSON.stringify(theme)); } catch (e) { /* ignore */ } applyTheme(); renderThemeUi(); }
+  $("thModes").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) setTheme({ mode: b.dataset.m }); });
+  $("thBg").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) setTheme({ bg: Number(b.dataset.i) }); });
+  $("thAc").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) setTheme({ ac: Number(b.dataset.i) }); });
+  renderThemeUi();
+
   const RKEY = "qaza-salah-ranges-v1";
   const readRanges = () => { try { const r = JSON.parse(storage.getItem(RKEY) || "null"); return r && typeof r.q === "string" && typeof r.c === "string" ? r : null; } catch (e) { return null; } };
   const needRanges = () => { const r = readRanges(); return !r || !!r.blank; };   // true until the person has chosen their own dates
@@ -817,8 +861,26 @@
       '<div class="time-row' + (k === "sunrise" ? " sun" : "") + (k === cur ? " now" : "") + (k === n.name && !n.tomorrow ? " next" : "") + '" style="--p:' + (TCOLOR[k] || "#c9d2d8") + '"><span class="l"><i></i>' + TNAMES[k] + '</span><span class="t">' + ST.fmt(n.today[k]) + '</span></div>').join("");
   }
   let heading = null, compassOn = false;
+  const QPOS_KEY = "qaza-salah-qibla-pos-v1";
+  let qPlace = null, qPlaceName = "LAHORE";
+  try { const p = JSON.parse(storage.getItem(QPOS_KEY) || "null"); if (p && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180) { qPlace = { lat: p.lat, lng: p.lng }; qPlaceName = "YOUR PLACE"; } } catch (e) { /* Lahore */ }
+  const kmToKaaba = p => { const R = 6371, r = Math.PI / 180, dl = (39.8262 - p.lng) * r, d1 = (21.4225 - p.lat) * r; const x = Math.sin(d1 / 2) ** 2 + Math.cos(p.lat * r) * Math.cos(21.4225 * r) * Math.sin(dl / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+  function paintQiblaPlace() {
+    const p = qPlace || ST.PLACE;
+    $("qiblaPlace").textContent = "QIBLA · " + (qPlace ? Math.abs(qPlace.lat).toFixed(2) + (qPlace.lat >= 0 ? "°N " : "°S ") + Math.abs(qPlace.lng).toFixed(2) + (qPlace.lng >= 0 ? "°E" : "°W") : "LAHORE");
+    $("qiblaDist").textContent = "Kaaba is about " + fmtN(Math.round(kmToKaaba(p))) + " km from here";
+  }
+  function locateQibla() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(pos => {
+      qPlace = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      try { storage.setItem(QPOS_KEY, JSON.stringify(qPlace)); } catch (e) { /* ignore */ }
+      drawCompass();
+    }, () => { if (!qPlace) $("qiblaDist").textContent += " (location is off, so Lahore is used: allow Location for this app for your exact Qibla)"; }, { enableHighAccuracy: false, timeout: 9000, maximumAge: 6 * 3600 * 1000 });
+  }
   function drawCompass() {
-    const q = ST.qibla();
+    paintQiblaPlace();
+    const q = ST.qibla(qPlace || undefined);
     $("qiblaDeg").textContent = "Qibla is " + q.toFixed(0) + "° from North" + (heading === null ? "" : " · you face " + Math.round(heading) + "°");
     $("compassDial").style.transform = "rotate(" + (heading === null ? 0 : -heading) + "deg)";
     $("qPivot").style.transform = "rotate(" + q + "deg)";
@@ -848,7 +910,7 @@
       setTimeout(() => { if (heading === null) $("qiblaInfo").textContent = "This phone is not giving compass readings. Use the number above: face North, then turn to the Qibla angle."; }, 3000);
     } catch (e) { $("qiblaInfo").textContent = "The compass could not start on this phone. Use the number above: face North, then turn to the Qibla angle."; }
   }
-  function openQibla() { drawCompass(); $("qiblaModal").hidden = false; }
+  function openQibla() { drawCompass(); $("qiblaModal").hidden = false; locateQibla(); }
   function closeQibla() { $("qiblaModal").hidden = true; }
   $("qiblaBtn").addEventListener("click", openQibla);
   $("qiblaClose").addEventListener("click", closeQibla);
@@ -863,10 +925,13 @@
   const getAdj = () => { try { const v = Number(storage.getItem(HKEY)); return v === -1 || v === 1 ? v : 0; } catch (e) { return 0; } };
   const UR_DIG = "۰۱۲۳۴۵۶۷۸۹", urNum = n => String(n).replace(/\d/g, d => UR_DIG[d]);
   const UR_HMONTH = ["محرم", "صفر", "ربیع الاول", "ربیع الثانی", "جمادی الاول", "جمادی الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذوالقعدہ", "ذوالحجہ"];
+  const UR_MONTH = ["جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"];
+  const UR_WD = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
   const EN_MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function renderHijri() {
     const n = ST.nowPlace(), t = ST.times(Number(n.key.slice(0, 4)), Number(n.key.slice(5, 7)), Number(n.key.slice(8, 10)));
     $("dateEn").textContent = Number(n.key.slice(8, 10)) + " " + EN_MONTH[Number(n.key.slice(5, 7)) - 1] + " " + n.key.slice(0, 4);
+    $("dateUr").textContent = urNum(Number(n.key.slice(8, 10))) + " " + UR_MONTH[Number(n.key.slice(5, 7)) - 1] + " " + urNum(n.key.slice(0, 4)) + "، " + UR_WD[new Date(n.key + "T12:00:00Z").getUTCDay()];
     const h = SI.hijri(n.key, getAdj(), n.hours >= t.maghrib);
     $("hijriText").textContent = h ? urNum(h.day) + " " + UR_HMONTH[h.m - 1] + " " + urNum(h.year) + (getAdj() ? " (" + (getAdj() > 0 ? "+۱" : "-۱") + ")" : "") : "";
   }
@@ -886,6 +951,7 @@
   const TLIB_KEY = "qaza-salah-tasbeeh-lib-v1", TCNT_KEY = "qaza-salah-tasbeeh-counts-v1";
   const SLOTS = { daily: "Daily", morning: "Morning", evening: "Evening", after_fajr: "After Fajr", after_zuhr: "After Zuhr", after_asr: "After Asr", after_maghrib: "After Maghrib", after_isha: "After Isha", after_prayer: "After every prayer", bedtime: "Before sleeping", weekday: "Special day" };
   const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const WD_UR = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
   const B = n => "00000000-0000-4000-8000-00000000000" + n;
   const BUILTIN = [   // shown until the online list arrives (same as the first 5 in the database)
     { id: B(1), title: "SubhanAllah wa bihamdihi", ar: "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ", ur: "اللہ پاک ہے اور اسی کی تعریف ہے۔", en: "Glory be to Allah, and praise is His.", ctx: "حدیث: جس نے دن میں سو مرتبہ \"سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ\" کہا، اس کے گناہ معاف کر دیے جاتے ہیں، چاہے سمندر کی جھاگ کے برابر ہوں۔ (بخاری، مسلم)", slot: "daily", weekday: null, target: 100 },
@@ -904,9 +970,13 @@
   }
   let tlib = BUILTIN.map(cleanTas), tAdmin = false, tFilter = "today", tOpen = null, tEditing = null, tDay = null;
   try { const r = JSON.parse(storage.getItem(TLIB_KEY) || "null"); if (Array.isArray(r)) tlib = r.map(cleanTas).filter(Boolean); } catch (e) { /* use the built-in list */ }
-  let tcnt = { counts: {}, total: {}, days: {}, by: {} };
+  let tcnt = { counts: {}, total: {}, days: {}, by: {}, cday: {} };
   try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && typeof r === "object") ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(id => { const v = Math.floor(Number(r[k][id])); if (Number.isFinite(v) && v >= 0) tcnt[k][id] = v; }); }); if (r && r.days && typeof r.days === "object") Object.keys(r.days).forEach(k => { const v = Math.floor(Number(r.days[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.days[k] = v; });
     if (r && r.by && typeof r.by === "object") Object.keys(r.by).forEach(id => { const o = r.by[id]; if (o && typeof o === "object") { tcnt.by[id] = {}; Object.keys(o).forEach(k => { const v = Math.floor(Number(o[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.by[id][k] = v; }); } }); } catch (e) { /* start fresh */ }
+  try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && r.cday && typeof r.cday === "object") Object.keys(r.cday).forEach(id => { if (/^\d{4}-\d{2}-\d{2}$/.test(r.cday[id])) tcnt.cday[id] = r.cday[id]; }); } catch (e) { /* ignore */ }
+  // each tasbeeh counts toward TODAY's goal: when a new day starts the counter begins again from 0 (totals are kept)
+  function tasRoll() { const k = ST.nowPlace().key; Object.keys(tcnt.counts).forEach(id => { if (tcnt.cday[id] === undefined) tcnt.cday[id] = k; else if (tcnt.cday[id] !== k) { tcnt.counts[id] = 0; tcnt.cday[id] = k; } }); }
+  const tasBump = (id, n) => { tasRoll(); tcnt.counts[id] = Math.max(0, (tcnt.counts[id] || 0) + n); tcnt.cday[id] = ST.nowPlace().key; };
   const tasPrune = o => { const keys = Object.keys(o).sort(); while (keys.length > 400) delete o[keys.shift()]; };
   const tasDayAdd = (n, id) => {
     const k = ST.nowPlace().key;
@@ -926,7 +996,7 @@
     [["", ""], ["2", "2"]].forEach(x => { const s = x[0]; if (!$("tasToday" + s)) return; $("tasToday" + s).textContent = fmtN(tcnt.days[key] || 0); $("tasMonth" + s).textContent = fmtN(m); $("tasAll" + s).textContent = fmtN(all); });
     const base = new Date(key + "T00:00:00Z"), vals = [], wds = []; for (let i = 6; i >= 0; i--) { const dt = new Date(base.getTime() - i * 864e5); vals.push(tcnt.days[dt.toISOString().slice(0, 10)] || 0); wds.push(dt.getUTCDay()); }
     const mx = Math.max(1, ...vals);
-    const bars = vals.map((v, i) => '<button type="button" class="tas-day' + (i === 6 ? " today" : "") + '" data-wd="' + wds[i] + '" aria-label="' + WEEKDAYS[wds[i]] + '"><i style="height:' + Math.max(3, Math.round(v / mx * 14)) + 'px"' + (v ? ' class="on"' : "") + '></i><small>' + WD3[wds[i]] + '</small></button>').join("");
+    const bars = vals.map((v, i) => '<button type="button" class="tas-day' + (i === 6 ? " today" : "") + '" data-wd="' + wds[i] + '" aria-label="' + WEEKDAYS[wds[i]] + '"><i style="height:' + Math.max(3, Math.round(v / mx * 14)) + 'px"' + (v ? ' class="on"' : "") + '></i><small>' + WD3[wds[i]] + '</small><small class="ur" lang="ur">' + WD_UR[wds[i]] + '</small></button>').join("");
     $("tasBars").innerHTML = bars; if ($("tasBars2")) $("tasBars2").innerHTML = bars;
   }
   const tasDayOpen = e => { const b = e.target.closest("[data-wd]"); if (!b) return; e.stopPropagation(); tFilter = "day"; tDay = Number(b.dataset.wd); showView("tasbeeh"); renderTasbeeh(); };
@@ -945,18 +1015,19 @@
     return true;
   }
   function renderTasbeeh() {
+    tasRoll();
     $("tasFilters").innerHTML = FILTERS.map(f => '<button class="chip' + (f[0] === tFilter ? " active" : "") + '" data-f="' + f[0] + '">' + f[1] + '</button>').join("");
     $("tasAddBtn").hidden = !tAdmin;
     const wd = todayWd(), selWd = tDay === null ? wd : tDay;
     $("tasDays").hidden = tFilter !== "day";
     if (tFilter === "day") {
-      $("tasDays").innerHTML = WD3.map((d, i) => '<button class="tas-dchip' + (i === selWd ? " active" : "") + (i === wd ? " today" : "") + '" data-wd="' + i + '">' + d + '</button>').join("") +
-        '<p class="tas-dtitle"><b>' + WEEKDAYS[selWd] + '</b>' + (selWd === wd ? " · " + longDate(ST.nowPlace().key) : "") + '</p>';
+      $("tasDays").innerHTML = WD3.map((d, i) => '<button class="tas-dchip' + (i === selWd ? " active" : "") + (i === wd ? " today" : "") + '" data-wd="' + i + '"><b>' + d + '</b><small lang="ur">' + WD_UR[i] + '</small></button>').join("") +
+        '<p class="tas-dtitle"><b>' + WEEKDAYS[selWd] + '</b> · <span lang="ur" dir="rtl">' + WD_UR[selWd] + '</span>' + (selWd === wd ? " · " + longDate(ST.nowPlace().key) : "") + '</p>';
     }
     const items = tlib.filter(tasVisible).sort((a, b) => (b.slot === "weekday" && b.weekday === wd) - (a.slot === "weekday" && a.weekday === wd));
     $("tasList").innerHTML = items.length ? items.map(t => {
       const c = tcnt.counts[t.id] || 0, isToday = t.slot === "weekday" && t.weekday === wd;
-      return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span>' + (tAdmin ? '<span class="edit-pen" role="button" data-tedit="' + esc(t.id) + '">✎ Edit</span>' : '') +
+      return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] + " · " + WD_UR[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span><span class="tas-goal"><i style="width:' + Math.round((c > 0 && c % t.target === 0 ? t.target : c % t.target) / t.target * 100) + '%"></i></span>' + (tAdmin ? '<span class="edit-pen" role="button" data-tedit="' + esc(t.id) + '">✎ Edit</span>' : '') +
         '<p class="tas-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</p><p class="tas-tr">' + esc(t.title) + '</p>' + (t.en ? '<p class="tas-en">' + esc(t.en) + '</p>' : '') +
         (t.ctx ? '<p class="tas-src" lang="ur" dir="auto">' + esc(t.ctx) + '</p>' : '') + '<p class="tas-stats">' + esc(tasStatLine(t.id)) + '</p></button>';
     }).join("") : '<p class="circles-empty">' + (tFilter === "day" ? WEEKDAYS[selWd] + " ki tasbeeh abhi nahi hai." : "Nothing here yet.") + '</p>';
@@ -976,6 +1047,7 @@
     if (!$("tasbihModal").hidden) renderTasbih();
   }
   function renderTasbih() {
+    tasRoll();
     const t = tasById(tOpen); if (!t) { $("tasbihModal").hidden = true; return; }
     const c = tcnt.counts[t.id] || 0, shown = c > 0 && c % t.target === 0 ? t.target : c % t.target;
     $("tasbihSlot").textContent = slotLabel(t).toUpperCase();
@@ -990,7 +1062,7 @@
   }
   function tasTap() {
     const t = tasById(tOpen); if (!t) return;
-    tcnt.counts[t.id] = (tcnt.counts[t.id] || 0) + 1; tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1, t.id); tasSave();
+    tasBump(t.id, 1); tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1, t.id); tasSave();
     if (tcnt.counts[t.id] % t.target === 0) { toast("Round of " + t.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
     else { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ } }
     renderTasbih();
@@ -1024,7 +1096,7 @@
     const t = tasById(tOpen); if (!t) return;
     const n = Math.floor(Number($("tasManualN").value));
     if (!Number.isFinite(n) || n < 1 || n > 100000) { toast("Write a number from 1 to 100000"); return; }
-    tcnt.counts[t.id] = (tcnt.counts[t.id] || 0) + n; tcnt.total[t.id] = (tcnt.total[t.id] || 0) + n; tasDayAdd(n, t.id); tasSave();
+    tasBump(t.id, n); tcnt.total[t.id] = (tcnt.total[t.id] || 0) + n; tasDayAdd(n, t.id); tasSave();
     $("tasManualN").value = ""; toast(n + " added"); renderTasbih();
   });
   $("tasBack").addEventListener("click", () => showView("overview"));
@@ -1045,7 +1117,7 @@
   $("tasbihClose").addEventListener("click", closeTasbih);
   $("tasbihModal").addEventListener("click", e => { if (e.target === $("tasbihModal")) closeTasbih(); });
   $("tasbihTap").addEventListener("click", tasTap);
-  $("tasbihUndo").addEventListener("click", () => { const t = tasById(tOpen); if (t && (tcnt.counts[t.id] || 0) > 0) { tcnt.counts[t.id]--; tcnt.total[t.id] = Math.max(0, (tcnt.total[t.id] || 0) - 1); tasDayAdd(-1, t.id); tasSave(); renderTasbih(); } });
+  $("tasbihUndo").addEventListener("click", () => { tasRoll(); const t = tasById(tOpen); if (t && (tcnt.counts[t.id] || 0) > 0) { tcnt.counts[t.id]--; tcnt.total[t.id] = Math.max(0, (tcnt.total[t.id] || 0) - 1); tasDayAdd(-1, t.id); tasSave(); renderTasbih(); } });
   $("tasbihReset").addEventListener("click", async () => {
     const t = tasById(tOpen); if (!t || !(tcnt.counts[t.id] > 0)) return;
     const ok = await confirmDialog({ title: "Start this count again?", message: "The count goes back to 0. The total on this phone is kept.", ok: "Reset" });
