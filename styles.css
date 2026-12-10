@@ -731,3 +731,12 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .hs-t{display:block;font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.2}
 .hs-sn{display:block;font-size:12px;line-height:1.5;color:var(--muted);margin:2px 0}.hs-row small{display:block;font-size:12px;color:var(--muted);font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;line-height:2}
 .hs-deep{width:100%;margin:10px 0 4px}.hs-pg{font-size:12px;color:var(--muted);align-self:center}
+
+/* v7.5 azkaar from IslamOne */
+.az-opts{display:flex;gap:8px;margin:0 0 10px}
+.az-sub{font-size:14px;margin:16px 2px 8px;color:var(--accent)}.az-sub span{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif}
+.az-tr{font-size:13px;line-height:1.55;color:var(--muted);margin:6px 0;font-style:italic}
+.az-en{font-size:14px;line-height:1.55;margin:6px 0;color:var(--ink2)}
+.az-rp{font-size:12px;font-weight:700;color:var(--accent);margin:6px 0 0}
+.az-ref{font-size:12px;color:var(--muted);margin:4px 0 0}
+.az-bg{margin:8px 0 0;font-size:13px}.az-bg summary{cursor:pointer;color:var(--accent);font-weight:600}.az-bg p{line-height:2.1;margin:6px 0 0;font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif}

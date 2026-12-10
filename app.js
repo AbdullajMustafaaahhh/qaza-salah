@@ -1046,8 +1046,8 @@
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
-  const AZ_CHIPS = [[1, "Subah · صبح"], [2, "Shaam · شام"], [3, "Raat · رات"], [4, "Other azkaar · دیگر"], [13, "Qurani duain · قرآنی"], [9, "Namaz · نماز"], [11, "Durood · درود"], [7, "Kalimay · کلمے"], [10, "Janaza · جنازہ"], [5, "Sunnatein · سنتیں"]];
-  const FILTERS = [["all", "All · سب"], ["day", "Every day · روزانہ"], ["prayer", "After prayer · نماز کے بعد"]].concat(AZ_CHIPS.map(c => ["az" + c[0], c[1]]));
+  const AZ_CHIPS = [[1, "Subah · صبح"], [2, "Shaam · شام"], [3, "Jaagte waqt · جاگنا"], [4, "Sote waqt · سونا"], [5, "Namaz ke baad · نماز کے بعد"], [6, "Namaz aur masjid · نماز اور مسجد"], [7, "Ramazan · رمضان"], [8, "Rozmarra · روزمرہ"], [9, "Hifazat · حفاظت"], [10, "Shifa · شفا"], [11, "Pareshani aur rizq · پریشانی اور رزق"], [12, "Maghfirat · مغفرت"], [13, "Ghar aur khandan · خاندان"], [14, "Maut aur janaza · موت"], [15, "Qurani duain · قرآنی"], [16, "Hamd aur durood · حمد و درود"], [17, "Safar · سفر"], [18, "Hajj aur Umrah · حج و عمرہ"], [19, "Aur duain · دیگر"]];
+  const FILTERS = [["asma", "Asma-ul-Husna · اسماء الحسنیٰ"], ["all", "All · سب"], ["day", "Every day · روزانہ"], ["prayer", "After prayer · نماز کے بعد"]].concat(AZ_CHIPS.map(c => ["az" + c[0], c[1]]));
   const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function tasVisible(t) {
     if (tFilter === "prayer") return t.slot.indexOf("after_") === 0;
@@ -1055,9 +1055,12 @@
     return true;
   }
   function renderTasbeeh() {
-    tasRoll(); renderAsma();
+    tasRoll();
     $("tasFilters").innerHTML = FILTERS.map(f => '<button class="chip' + (f[0] === tFilter ? " active" : "") + '" data-f="' + f[0] + '">' + f[1] + '</button>').join("");
-    $("tasAddBtn").hidden = !tAdmin || tFilter.indexOf("az") === 0;
+    const isAs = tFilter === "asma";
+    $("asmaCard").hidden = !isAs; $("tasNote").hidden = isAs;
+    $("tasAddBtn").hidden = !tAdmin || tFilter.indexOf("az") === 0 || isAs;
+    if (isAs) { $("tasDays").hidden = true; $("tasList").innerHTML = ""; renderAsma(); return; }
     if (tFilter.indexOf("az") === 0) { $("tasDays").hidden = true; azSec = +tFilter.slice(2); renderAzkaar(); return; }
     const wd = todayWd(), selWd = tDay === null ? wd : tDay;
     $("tasDays").hidden = tFilter !== "day";
@@ -1090,17 +1093,17 @@
 
   // ---------- Tasbeeh scene: bead ring, pond and a garden that grows ----------
   const NS = "http://www.w3.org/2000/svg", SCX = 180, SCY = 120, SCR = 100, GAPD = 26;
-  const SC = { id: null, N: 0, done: 0, cycle: 0, rr: 4, plants: [], total0: 0 };
-  const scPos = (() => {
-    const out = [];
-    for (let k = 1; k < 3000 && out.length < 100; k++) {
-      const r = Math.sqrt(k), th = k * 2.39996323, x = 180 + r * 12.5 * Math.cos(th), y = 378 + r * 4.4 * Math.sin(th);
+  const SC = { id: null, N: 0, P: 0, pos: [], win: false, done: 0, cycle: 0, rr: 4, plants: [], total0: 0 };
+  function scPositions(P) {
+    const out = [], q = Math.sqrt(100 / Math.max(P, 100));
+    for (let k = 1; k < 9000 && out.length < P; k++) {
+      const r = Math.sqrt(k), th = k * 2.39996323, x = 180 + r * 12.5 * q * Math.cos(th), y = 378 + r * 4.4 * q * Math.sin(th);
       if (x < 16 || x > 344 || y < 318 || y > 452) continue;
       if (Math.pow((x - 180) / 98, 2) + Math.pow((y - 384) / 34, 2) < 1) continue;
       out.push([Math.round(x), Math.round(y)]);
     }
     return out;
-  })();
+  }
   const scEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k])); if (parent) parent.appendChild(e); return e; };
   function scTree(g, k) {
     const palm = k % 3 === 1, hue = [["#3f8f3c", "#4fa646"], ["#2f7d45", "#44a05a"], ["#5a9a2f", "#74b73c"]][k % 3];
@@ -1129,11 +1132,13 @@
     scEl("ellipse", { cx: 0, cy: -16, rx: 17, ry: 9, fill: "#b98450" }, cg); scEl("ellipse", { cx: -4, cy: -27, rx: 6, ry: 6, fill: "#b98450" }, cg);
     scEl("path", { d: "M12 -22 Q22 -36 24 -44 L28 -44 Q27 -34 19 -20Z", fill: "#b98450" }, cg); scEl("circle", { cx: 27, cy: -45, r: 4, fill: "#b98450" }, cg);
     [[-9, 0], [-3, 0], [7, 0], [13, 0]].forEach(l => scEl("rect", { x: l[0] - 1.5, y: -10, width: 3, height: 12, fill: "#a5713f", rx: 1 }, cg));
-    const pl = $("scPlants"); SC.plants = [];
-    scPos.map((p, k) => ({ p, k })).sort((a, b) => a.p[1] - b.p[1]).forEach(o => {
+    SC.id = null; SC.N = 0; SC.P = 0;
+  }
+  function scBuildPlants(P) {
+    const pl = $("scPlants"); pl.innerHTML = ""; SC.plants = []; SC.pos = scPositions(P); SC.P = P;
+    SC.pos.map((p, k) => ({ p, k })).sort((a, b) => a.p[1] - b.p[1]).forEach(o => {
       const g = scEl("g", { class: "sc-plant" }, pl); g.style.transform = "translate(" + o.p[0] + "px," + o.p[1] + "px) scale(0)"; scTree(g, o.k); SC.plants[o.k] = g;
     });
-    SC.id = null; SC.N = 0;
   }
   function scBuildRing(N) {
     const g = $("scBeads"); g.innerHTML = "";
@@ -1162,24 +1167,36 @@
   }
   function scUpdate(t, c, animate) {
     if (!$("tasSvg").firstChild) scBuildAll();
-    const N = Math.min(t.target, 100);
-    if (SC.id !== t.id || SC.N !== N) { scBuildRing(N); SC.id = t.id; SC.done = -1; SC.cycle = -1; animate = false; }
-    const cycle = c > 0 ? Math.floor((c - 1) / t.target) : 0, shown = c - cycle * t.target;
-    const units = (cycle * t.target + shown) * N / t.target, done = Math.floor(shown * N / t.target + 1e-9), total = Math.floor(units + 1e-9);
+    const T = t.target, win = T > 100, N = Math.min(T, 100), P = win ? Math.min(T, 240) : N;
+    if (SC.id !== t.id || SC.N !== N || SC.win !== win) { scBuildRing(N); SC.id = t.id; SC.done = -1; SC.cycle = -1; SC.win = win; animate = false; }
+    if (SC.P !== P) scBuildPlants(P);
+    const cycle = c > 0 ? Math.floor((c - 1) / T) : 0, shown = c - cycle * T;
+    const units = (cycle * T + shown) * P / T, done = win ? shown : Math.floor(shown * N / T + 1e-9), total = Math.floor(units + 1e-9);
     const ring = $("scBeads"), beads = ring.children;
     if (cycle !== SC.cycle) { ring.classList.add("sc-nt"); }
-    for (let b = 0; b < N; b++) { const el = beads[b]; if (b < done) el.style.opacity = "0"; else { el.style.opacity = "1"; el.style.transform = "rotate(" + scAngle(b - done, N) + "deg)"; } }
+    if (win) {
+      // 100 beads in view; one falls and the next one slides into the 100th place. Near the end the ring empties.
+      for (let e = 0; e < N; e++) {
+        const el = beads[e], slot = (((e - shown) % N) + N) % N, vis = shown + slot < T, jump = el._s === undefined || Math.abs(slot - el._s) > 1;
+        if (jump && !ring.classList.contains("sc-nt")) { el.style.transition = "none"; }
+        el.style.opacity = vis ? "1" : "0"; el.style.transform = "rotate(" + scAngle(slot, N) + "deg)"; el._s = slot;
+        if (el.style.transition === "none" && !ring.classList.contains("sc-nt")) { void el.getBoundingClientRect(); el.style.transition = ""; }
+      }
+    } else {
+      for (let b = 0; b < N; b++) { const el = beads[b]; if (b < done) el.style.opacity = "0"; else { el.style.opacity = "1"; el.style.transform = "rotate(" + scAngle(b - done, N) + "deg)"; } }
+    }
     if (cycle !== SC.cycle) requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("sc-nt")));
-    const M = N >= 100 ? 30 : Math.max(3, Math.round(N * 0.3));
-    for (let k = 0; k < 100; k++) {
-      const g = SC.plants[k], p = scPos[k]; if (!g || !p) continue;
+    const M = P >= 100 ? Math.max(30, Math.round(P * 0.3)) : Math.max(3, Math.round(P * 0.3)), base = P > 100 ? 0.5 * Math.pow(100 / P, 0.4) : 0.5;
+    for (let k = 0; k < P; k++) {
+      const g = SC.plants[k], p = SC.pos[k]; if (!g || !p) continue;
       const age = units - k, gr = age <= 0 ? 0 : Math.min(1, age / M), sc = age <= 0 ? 0 : 0.1 + 0.9 * gr;
       const isNew = animate && k === total - 1 && total > SC.total0;
-      g.style.transitionDelay = isNew ? ".8s" : "0s"; g.style.transform = "translate(" + p[0] + "px," + p[1] + "px) scale(" + (sc * 0.5).toFixed(3) + ")";
+      g.style.transitionDelay = isNew ? ".8s" : "0s"; g.style.transform = "translate(" + p[0] + "px," + p[1] + "px) scale(" + (sc * base).toFixed(3) + ")";
     }
-    const prog = Math.min(1, total / 100);
+    const prog = Math.min(1, total / P);
     $("scGrass").style.transform = "scale(" + (0.5 + 0.5 * prog).toFixed(3) + ")";
-    $("scSide").setAttribute("opacity", total >= 20 || cycle > 0 ? 1 : 0); $("scBirds").setAttribute("opacity", total >= 50 || cycle > 0 ? 1 : 0); $("scCamel").setAttribute("opacity", total >= 80 || cycle > 0 ? 1 : 0);
+    const frac = win ? (cycle * T + shown) / T : prog;
+    $("scSide").setAttribute("opacity", frac >= 0.2 || cycle > 0 ? 1 : 0); $("scBirds").setAttribute("opacity", frac >= 0.5 || cycle > 0 ? 1 : 0); $("scCamel").setAttribute("opacity", frac >= 0.8 || cycle > 0 ? 1 : 0);
     if (animate && SC.done >= 0 && done === SC.done + 1 && cycle === SC.cycle) scDrop(done);
     SC.done = done; SC.cycle = cycle; SC.total0 = total;
   }
@@ -1255,7 +1272,7 @@
   async function renderAsma() {
     try { if (!ASM) ASM = await fetchJson("asma.json"); } catch (e) { $("asBody").innerHTML = '<p class="times-note">Asma-ul-Husna load nahi hue.</p>'; return; }
     const body = $("asBody");
-    $("asTog").textContent = asS.open ? "▾" : "▸"; body.hidden = !asS.open;
+    body.hidden = false;
     if (!asBuilt) {
       const step = 360 / 99; let t = "";
       ASM.forEach((n, k) => { t += '<text class="as-n" data-k="' + k + '" transform="rotate(' + (k * step - 90).toFixed(3) + ' 180 180)" x="346" y="180" text-anchor="end" dominant-baseline="central">' + esc(n.e) + '</text>'; });
@@ -1283,7 +1300,6 @@
       '<div class="as-en">' + esc(n.e) + '</div><div class="as-ar" lang="ar" dir="rtl">' + esc(n.a) + '</div><p class="as-ur" lang="ur" dir="rtl">' + esc(n.u) + '</p><p class="as-hint">' + (i + 1) + ' / 99 · parh kar clock par tap karein</p>';
   }
   $("asmaCard").addEventListener("click", e => {
-    if (e.target.closest("#asTog")) { asS.open = !asS.open; asSave(); renderAsma(); return; }
     if (e.target.closest("#asClock")) { if (asS.i < 99) { asS.i++; asSave(); asPaint(false); } return; }
     if (e.target.closest("#asPrev")) { if (asS.i > 0) { asS.i--; asSave(); asPaint(false); } return; }
     if (e.target.closest("#asReset")) { asS.i = 0; asSave(); asPaint(false); }
@@ -1291,7 +1307,9 @@
 
   // ---------- Azkaar (inside Tasbeeh page) ----------
   const AZK_KEY = "qaza-salah-azkaar-v1";
-  let AZ = null, azSec = 1, azCnt = { day: "", c: {} };
+  let AZ = null, azSec = 1, azCnt = { day: "", c: {} }, azOpt = { tr: false, en: true, ur: true };
+  const AZO_KEY = "qaza-salah-azk-opts-v1";
+  try { const j = JSON.parse(storage.getItem(AZO_KEY) || "null"); if (j) azOpt = { tr: !!j.tr, en: !!j.en, ur: !!j.ur }; } catch (e) { /* ignore */ }
   try { const j = JSON.parse(storage.getItem(AZK_KEY) || "null"); if (j && j.c) azCnt = j; } catch (e) { /* ignore */ }
   function azRoll() { const k = ST.nowPlace().key; if (azCnt.day !== k) azCnt = { day: k, c: {} }; }
   async function renderAzkaar() {
@@ -1299,20 +1317,30 @@
     try { if (!AZ) AZ = await fetchJson("azkaar.json"); } catch (e) { box.innerHTML = '<p class="times-note">Azkaar load nahi huay. Internet check karke dobara kholo.</p>'; return; }
     if (tFilter.indexOf("az") !== 0) return;
     azRoll();
-    const sec = AZ.find(x => x.id === azSec) || AZ[0];
-    const para = (arr, cls) => arr.map(x => '<p class="' + cls + '">' + esc(x) + '</p>').join("");
-    box.innerHTML = '<p class="az-count">' + esc(sec.te) + ' · <span lang="ur">' + esc(sec.tu) + '</span> · ' + sec.items.length + ' items · eQuran Library</p>' +
-      sec.items.map(it => {
-        const c = azCnt.c[it.n] || 0;
-        return '<section class="az-card"><p class="az-h" lang="ur" dir="rtl">' + esc(it.h) + (it.c ? ' <b class="az-x">× ' + it.c + '</b>' : "") + '</p>' +
-          (it.ar.length ? '<div class="az-ar" lang="ar" dir="rtl">' + para(it.ar, "") + '</div>' : "") +
-          (it.ur.length ? '<div class="az-ur" lang="ur" dir="rtl">' + para(it.ur, "") + '</div>' : "") +
-          (it.v.length ? '<div class="az-v" lang="ur" dir="rtl">' + para(it.v, "") + '</div>' : "") +
-          (it.c ? '<button class="az-tap' + (c >= it.c ? " full" : "") + '" data-azc="' + it.n + '" data-max="' + it.c + '">' + c + ' / ' + it.c + (c >= it.c ? " ✓" : " · tap") + '</button>' : "") + '</section>';
-      }).join("");
+    const sec = AZ.find(x => x.id === azSec) || AZ[0], o = azOpt;
+    const multi = sec.subs.length > 1;
+    const tog = (k, l) => '<button class="chip' + (o[k] ? " active" : "") + '" data-azo="' + k + '">' + l + '</button>';
+    let last = -1, html = '<p class="az-count">' + esc(sec.te) + ' · <span lang="ur">' + esc(sec.tu) + '</span> · ' + sec.items.length + ' duain · IslamOne</p>' +
+      '<div class="az-opts">' + tog("tr", "Roman") + tog("en", "English") + tog("ur", "اردو") + '</div>';
+    sec.items.forEach(it => {
+      if (multi && it.s !== last) { last = it.s; const sb = sec.subs[it.s]; html += '<h3 class="az-sub">' + esc(sb.te) + ' · <span lang="ur">' + esc(sb.tu) + '</span></h3>'; }
+      const c = azCnt.c[it.n] || 0, note = !it.ar;
+      html += '<section class="az-card">' + (it.h || it.c ? '<p class="az-h" lang="ur" dir="rtl">' + (it.h ? esc(it.h) : "") + (it.c ? ' <b class="az-x">× ' + it.c + '</b>' : "") + '</p>' : "") +
+        (it.ar ? '<p class="az-ar" lang="ar" dir="rtl">' + esc(it.ar) + '</p>' : "") +
+        (it.tr && o.tr ? '<p class="az-tr" dir="ltr">' + esc(it.tr) + '</p>' : "") +
+        (it.ur && (o.ur || note) ? '<p class="az-ur" lang="ur" dir="rtl">' + esc(it.ur) + '</p>' : "") +
+        (it.en && (o.en || note) ? '<p class="az-en" dir="ltr">' + esc(it.en) + '</p>' : "") +
+        (it.rp ? '<p class="az-rp">' + esc(it.rp) + (it.rpu ? ' · <span lang="ur">' + esc(it.rpu) + '</span>' : "") + '</p>' : "") +
+        (it.r ? '<p class="az-ref" dir="auto">' + esc(it.r) + (it.ru ? ' · <span lang="ur">' + esc(it.ru) + '</span>' : "") + '</p>' : "") +
+        (it.bu ? '<details class="az-bg"><summary>Pas-e-manzar · پس منظر</summary><p lang="ur" dir="rtl">' + esc(it.bu) + '</p></details>' : "") +
+        (it.c ? '<button class="az-tap' + (c >= it.c ? " full" : "") + '" data-azc="' + it.n + '" data-max="' + it.c + '">' + c + ' / ' + it.c + (c >= it.c ? " ✓" : " · tap") + '</button>' : "") + '</section>';
+    });
+    box.innerHTML = html;
   }
   $("tasList").addEventListener("click", e => {
     if (tFilter.indexOf("az") !== 0) return;
+    const ob = e.target.closest("[data-azo]");
+    if (ob) { azOpt[ob.dataset.azo] = !azOpt[ob.dataset.azo]; try { storage.setItem(AZO_KEY, JSON.stringify(azOpt)); } catch (er) { /* ignore */ } renderAzkaar(); return; }
     const t = e.target.closest("[data-azc]"); if (!t) return;
     azRoll(); const n = t.dataset.azc, mx = +t.dataset.max, c = azCnt.c[n] || 0;
     azCnt.c[n] = c >= mx ? 0 : c + 1;
@@ -2283,5 +2311,5 @@
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
-  window.__salah = { store, habits, showView, syncer, cloud, getSyncer: () => syncer };   // used by the automatic tests
+  window.__salah = { store, habits, showView, syncer, cloud, getSyncer: () => syncer, scene: (target, count) => scUpdate({ id: "t" + target, target }, count, false) };   // used by the automatic tests
 })();
