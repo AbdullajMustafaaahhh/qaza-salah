@@ -662,3 +662,12 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .az-v{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:13px;line-height:2.3;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
 .az-tap{display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;font-size:16px}
 .az-tap.full{background:var(--accent);color:var(--on-accent)}
+
+/* v7.1 seerat */
+.sr-nav{margin:0 0 10px}
+.sr-row{display:flex;flex-direction:row-reverse;align-items:center;gap:10px;width:100%;text-align:right;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px;color:var(--ink);font-size:16px;line-height:2}
+.sr-n{min-width:30px;text-align:center;font-size:12px;color:var(--muted);font-family:system-ui,sans-serif}
+.sr-fs{display:flex;gap:8px;align-items:center;margin:0 0 10px}.sr-fs span{margin-left:auto;font-size:12px;color:var(--muted)}
+.sr-read{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;line-height:2.5;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.sr-read h3{font-size:1.15em;color:var(--accent);margin:0 0 10px;line-height:2.2}.sr-read p{margin:0 0 12px}
+.sr-pn{display:flex;gap:10px;margin:12px 0 80px}.sr-pn .secondary-btn{flex:1}

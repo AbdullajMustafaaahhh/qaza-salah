@@ -287,7 +287,7 @@
 
   // ---------- navigation ----------
   const LASTKEY = "qaza-salah-last-view-v1";
-  const VIEWS = ["overview", "habits", "qaza", "current", "circles", "tasbeeh", "quran", "hadith", "kids", "learn", "todo", "chats"];
+  const VIEWS = ["overview", "habits", "qaza", "current", "circles", "tasbeeh", "quran", "hadith", "seerah", "kids", "learn", "todo", "chats"];
   var navDepth = 0, lockY = 0, lockOn = false;
   const overlays = () => Array.from(document.querySelectorAll(".modal-backdrop, .drawer-backdrop"));
   function overlayOpen() { return overlays().some(m => !m.hidden); }
@@ -331,6 +331,8 @@
     $("hadithSection").hidden = next !== "hadith";
     $("kidsSection").hidden = next !== "kids";
     $("learnSection").hidden = next !== "learn";
+    $("seerahSection").hidden = next !== "seerah";
+    if (next === "seerah") renderSeerah();
     $("todoSection").hidden = next !== "todo";
     if (next === "hadith") renderHadithSection();
     if (next === "kids") { renderKids(); refreshContentViews(); }
@@ -1858,6 +1860,49 @@
     const c = e.target.closest("[data-kid]"); if (c) c.classList.toggle("big");
   });
   $("kidsAddBtn").addEventListener("click", () => openCed("kids", null));
+
+
+  // ---------- Seerat (eQuran Library): books -> pages -> reader ----------
+  const SR = { idx: null, book: null, page: null, files: {}, fs: 19 };
+  const SR_KEY = "qaza-salah-seerah-pos-v1";
+  try { const j = JSON.parse(storage.getItem(SR_KEY) || "null"); if (j) { SR.book = j.b; SR.page = j.p; } } catch (e) { /* ignore */ }
+  async function srFile(id) { if (!SR.files[id]) SR.files[id] = await fetchJson("seerah-" + id + ".json"); return SR.files[id]; }
+  function srSave() { try { storage.setItem(SR_KEY, JSON.stringify({ b: SR.book, p: SR.page })); } catch (e) { /* ignore */ } }
+  async function renderSeerah() {
+    const body = $("seerahBody");
+    try { if (!SR.idx) SR.idx = await fetchJson("seerah-index.json"); } catch (e) { body.innerHTML = '<p class="times-note">Seerat load nahi hui. Internet check karke dobara kholo.</p>'; return; }
+    if (view !== "seerah") return;
+    const book = SR.book !== null && SR.idx.find(b => b.id === SR.book);
+    $("seerahNav").hidden = !book;
+    if (!book) {
+      $("seerahTitle").textContent = "Seerat-un-Nabi ﷺ";
+      const card = b => '<button class="learn-card" data-sbook="' + b.id + '"><span class="learn-ic">' + (b.g === "huzoor" ? "☪" : "✦") + '</span><span class="learn-t"><b>' + esc(b.te || b.tu) + '</b><span lang="ur">' + (b.te ? esc(b.tu) : "") + (b.au ? ' · ' + esc(b.au) : "") + ' · ' + b.n + '</span></span><span class="arrow">›</span></button>';
+      body.innerHTML = '<p class="az-count">Huzoor ﷺ ki seerat</p>' + SR.idx.filter(b => b.g === "huzoor").map(card).join("") +
+        '<p class="az-count">Sahaba Karam رضی اللہ عنہم (' + SR.idx.filter(b => b.g === "sahaba").length + ')</p>' + SR.idx.filter(b => b.g === "sahaba").map(card).join("") +
+        '<p class="times-note">Data: eQuran Library. Kitabon ke naam aur musannif ke naam har kitab mein likhe hain.</p>';
+      return;
+    }
+    $("seerahTitle").textContent = book.te || book.tu;
+    if (SR.page === null) {
+      body.innerHTML = '<h3 class="learn-h1" lang="ur" dir="rtl">' + esc(book.tu) + '</h3>' + (book.au ? '<p class="az-count">' + esc(book.au) + '</p>' : "") +
+        book.t.map((t, i) => '<button class="sr-row" data-spage="' + i + '"><span class="sr-n">' + (i + 1) + '</span><span lang="ur" dir="rtl">' + esc(t) + '</span></button>').join("");
+      return;
+    }
+    body.innerHTML = '<p class="times-note">Load ho raha hai…</p>';
+    let pages; try { pages = await srFile(book.id); } catch (e) { body.innerHTML = '<p class="times-note">Ye kitab load nahi hui. Internet check karke dobara koshish karo.</p>'; return; }
+    if (view !== "seerah" || SR.page === null) return;
+    const pg = pages[SR.page]; if (!pg) { SR.page = null; renderSeerah(); return; }
+    body.innerHTML = '<div class="sr-fs"><button class="mini-btn" data-sfs="-1">A−</button><button class="mini-btn" data-sfs="1">A+</button><span>' + (SR.page + 1) + ' / ' + pages.length + '</span></div>' +
+      '<article class="sr-read" lang="ur" dir="rtl" style="font-size:' + SR.fs + 'px"><h3>' + esc(pg.t) + '</h3>' + pg.p.map(x => '<p>' + esc(x) + '</p>').join("") + '</article>' +
+      '<div class="sr-pn"><button class="secondary-btn" data-spn="1"' + (SR.page >= pages.length - 1 ? " disabled" : "") + '>‹ Agla</button><button class="secondary-btn" data-spn="-1"' + (SR.page <= 0 ? " disabled" : "") + '>Pichla ›</button></div>';
+  }
+  $("seerahBody").addEventListener("click", e => {
+    const b = e.target.closest("[data-sbook]"); if (b) { SR.book = +b.dataset.sbook; SR.page = null; srSave(); renderSeerah(); window.scrollTo(0, 0); return; }
+    const p = e.target.closest("[data-spage]"); if (p) { SR.page = +p.dataset.spage; srSave(); renderSeerah(); window.scrollTo(0, 0); return; }
+    const f = e.target.closest("[data-sfs]"); if (f) { SR.fs = Math.max(15, Math.min(32, SR.fs + 2 * +f.dataset.sfs)); const r = $("seerahBody").querySelector(".sr-read"); if (r) r.style.fontSize = SR.fs + "px"; return; }
+    const n = e.target.closest("[data-spn]"); if (n && !n.disabled) { SR.page += +n.dataset.spn; srSave(); renderSeerah(); window.scrollTo(0, 0); }
+  });
+  $("seerahBack").addEventListener("click", () => { if (SR.page !== null) SR.page = null; else SR.book = null; srSave(); renderSeerah(); window.scrollTo(0, 0); });
 
   // ---------- Learn Islam (cards) ----------
   async function renderLearn(open) {
