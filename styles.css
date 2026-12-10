@@ -629,3 +629,11 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .tas-day small.ur{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:10px;line-height:1.7}
 .tas-goal{display:block;height:5px;border-radius:5px;background:var(--line);margin:6px 0 2px;overflow:hidden}.tas-goal i{display:block;height:100%;background:var(--accent);border-radius:5px}
 .date-en-ur{text-align:left;direction:rtl;unicode-bidi:isolate}
+
+/* v7.0.1 today's tasbeeh card + sound rows */
+.tt-card{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:13px 15px;margin:0 0 12px;box-shadow:var(--shadow);color:var(--ink)}
+.tt-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.tt-top b{font-size:14px}
+.tt-num{font-weight:800;font-size:15px;color:var(--accent);white-space:nowrap}.tt-num.full{color:#1faa59}
+.tt-ar{display:block;font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:22px;line-height:1.8;text-align:center;margin:6px 0 4px}
+.tt-bar{display:block;height:9px;border-radius:9px;background:var(--line);overflow:hidden}.tt-bar i{display:block;height:100%;border-radius:9px;background:var(--accent);transition:width .35s}
+.tt-card small{display:block;font-size:11px;color:var(--muted);margin-top:6px}

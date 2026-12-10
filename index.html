@@ -45,6 +45,9 @@
       <p class="ov-cap"><span>AAJ KI HADEES</span><span lang="ur">آج کی حدیث</span></p>
       <button class="aod-head had-head" id="hadCard" aria-label="Hadith of the day - tap to open" hidden><span class="aod-head-ur" id="hadUr" lang="ur" dir="rtl"></span><small id="hadSrc"></small></button>
 
+      <p class="ov-cap" id="tasTodayCap" hidden><span>AAJ KI TASBEEH</span><span lang="ur">آج کی تسبیح</span></p>
+      <div id="tasTodayCards" hidden></div>
+
       <section class="greet">
         <p class="greet-ar" lang="ar" dir="rtl">السَّلَامُ عَلَيْكُمْ</p>
         <h1 class="greet-name" id="welcomeName" lang="ur" dir="rtl" hidden></h1>
@@ -380,7 +383,7 @@
       <div class="th-modes" id="thModes"><button class="th-mode" data-m="light">☀ Light</button><button class="th-mode" data-m="dark">☾ Dark</button><button class="th-mode" data-m="auto">◐ Auto</button><button class="th-mode" data-m="custom">✦ Custom</button></div>
       <div class="th-custom" id="thCustom" hidden>
         <h4>Background colour · بیک گراؤنڈ</h4><div class="th-sw" id="thBg"></div><p class="th-name" id="thBgName"></p>
-        <h4>Design colour · ڈیزائن</h4><div class="th-sw" id="thAc"></div><p class="th-name" id="thAcName"></p>
+        <h4>Card colour · کارڈ</h4><div class="th-sw" id="thAc"></div><p class="th-name" id="thAcName"></p>
       </div>
       <h3 class="settings-h">Greeting</h3>
       <p class="settings-info">Your name in Urdu, shown under the Salam on the Overview.</p>
@@ -462,6 +465,9 @@
           <button class="chip" data-p="0">Fajr</button><button class="chip" data-p="1">Zuhr</button><button class="chip" data-p="2">Asr</button><button class="chip" data-p="3">Maghrib</button><button class="chip" data-p="4">Isha</button>
         </div>
         <button class="setting-row" id="notifFriendsBtn"><b>Friend alerts (streak)</b><small>On</small></button>
+        <button class="setting-row" id="sndAzanBtn"><b>Allahu Akbar at prayer time</b><small></small></button>
+        <button class="setting-row" id="sndBellBtn"><b>Message bell</b><small></small></button>
+        <button class="setting-row" id="sndTestBtn"><b>Play Allahu Akbar now (test)</b><small>Tap again to stop. iPhone lock-screen alerts use the phone's own sound; this plays inside the app.</small></button>
         <button class="setting-row" id="notifTestBtn"><b>Send a test notification</b><small>Should arrive on this phone within a few seconds.</small></button>
         <button class="setting-row" id="notifOffBtn"><b>Turn notifications off</b><small>Only on this phone.</small></button>
       </div>

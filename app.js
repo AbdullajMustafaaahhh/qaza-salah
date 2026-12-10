@@ -24,6 +24,32 @@
     }
   }
   const storage = pickStorage();
+  // ---------- sounds: Allahu Akbar at prayer time (same file for everybody) + message bell ----------
+  const SND_KEY = "qaza-salah-sound-v1";
+  let snd = { azan: true, bell: true };
+  try { const s = JSON.parse(storage.getItem(SND_KEY) || "null"); if (s && typeof s === "object") snd = { azan: s.azan !== false, bell: s.bell !== false }; } catch (e) { /* defaults */ }
+  let azanEl = null, audioCtx = null;
+  function azanAudio() { if (!azanEl) { azanEl = new Audio("allahu-akbar.mp3"); azanEl.preload = "auto"; } return azanEl; }
+  function playAzan() { try { const el = azanAudio(); el.currentTime = 0; const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* blocked */ } }
+  function stopAzan() { try { if (azanEl) { azanEl.pause(); azanEl.currentTime = 0; } } catch (e) { /* ignore */ } }
+  function chime() {   // short two-note bell (made on the phone, no file needed)
+    if (!snd.bell) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; audioCtx = audioCtx || new AC(); if (audioCtx.state === "suspended") audioCtx.resume();
+      [[880, 0], [1320, .16]].forEach(n => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + n[1];
+        o.type = "sine"; o.frequency.value = n[0]; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .55); o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + .6); });
+    } catch (e) { /* ignore */ }
+  }
+  // phones only allow sound after one touch: unlock once
+  document.addEventListener("pointerdown", function unlock() { document.removeEventListener("pointerdown", unlock); try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { audioCtx = audioCtx || new AC(); audioCtx.resume && audioCtx.resume(); } const el = azanAudio(); el.muted = true; const p = el.play(); const done = () => { el.pause(); el.currentTime = 0; el.muted = false; }; if (p && p.then) p.then(done).catch(done); else done(); } catch (e) { /* ignore */ } }, { once: true });
+  function saveSnd() { try { storage.setItem(SND_KEY, JSON.stringify(snd)); } catch (e) { /* ignore */ } paintSndUi(); }
+  function paintSndUi() { if (!$("sndAzanBtn")) return; $("sndAzanBtn").querySelector("small").textContent = snd.azan ? "On: plays when the app is open at prayer time" : "Off"; $("sndBellBtn").querySelector("small").textContent = snd.bell ? "On: a bell rings when a new message arrives" : "Off"; }
+  let azanPlayed = ""; try { azanPlayed = storage.getItem("qaza-salah-azan-played") || ""; } catch (e) { /* ignore */ }
+  function azanTick() {
+    if (!snd.azan || document.hidden || !ST) return;
+    const n = ST.nowPlace(), t = ST.times(Number(n.key.slice(0, 4)), Number(n.key.slice(5, 7)), Number(n.key.slice(8, 10)));
+    ["fajr", "zuhr", "asr", "maghrib", "isha"].forEach(p => { const d = (n.hours - t[p]) * 3600, k = n.key + "|" + p; if (d >= 0 && d < 45 && azanPlayed.indexOf(k) < 0) { azanPlayed = (azanPlayed + "," + k).split(",").slice(-12).join(","); try { storage.setItem("qaza-salah-azan-played", azanPlayed); } catch (e) { /* ignore */ } playAzan(); toast("Allahu Akbar · " + p.charAt(0).toUpperCase() + p.slice(1) + " ka waqt ho gaya"); } });
+  }
   // ---------- theme: Light / Dark / Auto / Custom (20 background + 20 design colours) ----------
   const TH_KEY = "qaza-salah-theme-v1";
   const TH_COLORS = [["Black", "#111111"], ["White", "#ffffff"], ["Grey", "#787a87"], ["Tan", "#9a6146"], ["Chocolate", "#57423c"], ["Pastel yellow", "#f7f6ae"], ["Yellow", "#feca16"], ["Orange", "#ff8f21"], ["Sage", "#93a187"], ["Forest", "#304747"],
@@ -33,6 +59,9 @@
   const mixC = (a, b, t) => { const x = hex2(a), y = hex2(b); return toHex(x.map((v, i) => v * (1 - t) + y[i] * t)); };
   const lumC = h => { const c = hex2(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
   const contrastC = (a, b) => { const x = lumC(a), y = lumC(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  function cardTheme(bg, card) {   // Custom: only the page background and the cards change; text, buttons and prayer colours stay exactly as in Light
+    return Object.assign({}, TH_LIGHT, { bg, surface: card, soft: mixC(card, "#000000", .04), line: mixC(card, "#1e2932", .12) });
+  }
   function themeVars(bg, accent) {
     const light = lumC(bg) > .35, ink = light ? "#1b2228" : "#f1f1ec";
     const surface = light ? mixC(bg, "#ffffff", .6) : mixC(bg, "#ffffff", .09);
@@ -46,10 +75,10 @@
   try { const t = JSON.parse(storage.getItem(TH_KEY) || "null"); if (t && typeof t === "object") theme = { mode: ["light", "dark", "auto", "custom"].indexOf(t.mode) >= 0 ? t.mode : "light", bg: Math.max(0, Math.min(19, Math.floor(Number(t.bg)) || 0)), ac: Math.max(0, Math.min(19, Math.floor(Number(t.ac)) || 0)) }; } catch (e) { /* default */ }
   const sysDark = () => { try { return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; } };
   function applyTheme() {
-    const v = theme.mode === "dark" || (theme.mode === "auto" && sysDark()) ? TH_DARK : theme.mode === "custom" ? themeVars(TH_COLORS[theme.bg][1], TH_COLORS[theme.ac][1]) : TH_LIGHT, r = document.documentElement.style;
+    const v = theme.mode === "dark" || (theme.mode === "auto" && sysDark()) ? TH_DARK : theme.mode === "custom" ? cardTheme(TH_COLORS[theme.bg][1], TH_COLORS[theme.ac][1]) : TH_LIGHT, r = document.documentElement.style;
     r.setProperty("--bg", v.bg); r.setProperty("--surface", v.surface); r.setProperty("--ink", v.ink); r.setProperty("--ink2", v.ink2); r.setProperty("--muted", v.muted); r.setProperty("--line", v.line);
     r.setProperty("--soft", v.soft); r.setProperty("--accent", v.accent); r.setProperty("--on-accent", v.onAccent); r.setProperty("--mint", v.mint); r.setProperty("--shadow", "0 12px 34px " + v.shadow);
-    document.documentElement.setAttribute("data-theme", theme.mode); document.documentElement.style.colorScheme = lumC(v.bg) > .35 ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", theme.mode); document.documentElement.style.colorScheme = v === TH_DARK ? "dark" : "light";
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", v.bg);
   }
   applyTheme();
@@ -1001,7 +1030,17 @@
   }
   const tasDayOpen = e => { const b = e.target.closest("[data-wd]"); if (!b) return; e.stopPropagation(); tFilter = "day"; tDay = Number(b.dataset.wd); showView("tasbeeh"); renderTasbeeh(); };
   $("tasBars").addEventListener("click", tasDayOpen); $("tasBars2").addEventListener("click", tasDayOpen);
-  const tasSave = () => { renderTasOverview(); try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
+  function renderTasToday() {
+    const el = $("tasTodayCards"); if (!el) return; tasRoll();
+    const wd = todayWd(); let items = tlib.filter(t => t.slot === "weekday" && t.weekday === wd);
+    if (!items.length) { const d = tlib.find(t => ["daily", "morning", "evening", "bedtime"].indexOf(t.slot) >= 0); if (d) items = [d]; }
+    el.hidden = !items.length; $("tasTodayCap").hidden = !items.length;
+    el.innerHTML = items.map(t => {
+      const c = tcnt.counts[t.id] || 0, pc = Math.min(100, Math.round(c / t.target * 100));
+      return '<button class="tt-card" data-tt="' + esc(t.id) + '"><span class="tt-top"><b>' + esc(t.title) + '</b><span class="tt-num' + (c >= t.target ? " full" : "") + '">' + fmtN(c) + ' / ' + fmtN(t.target) + (c >= t.target ? " ✓" : "") + '</span></span><span class="tt-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</span><span class="tt-bar"><i style="width:' + pc + '%"></i></span><small>' + WEEKDAYS[wd] + ' · <span lang="ur">' + WD_UR[wd] + '</span> · tap to count</small></button>';
+    }).join("");
+  }
+  const tasSave = () => { renderTasToday(); renderTasOverview(); try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
@@ -1043,7 +1082,7 @@
     tAdmin = false;
     try { tAdmin = await cloud.tasbeehIsAdmin(); } catch (e) { tAdmin = false;  }
     $("tasNote").textContent = note;
-    renderTasbeeh();
+    renderTasToday(); renderTasbeeh();
     if (!$("tasbihModal").hidden) renderTasbih();
   }
   function renderTasbih() {
@@ -1068,7 +1107,7 @@
     renderTasbih();
   }
   function openTasbih(id) { tOpen = id; renderTasbih(); $("tasbihModal").hidden = false; }
-  function closeTasbih() { $("tasbihModal").hidden = true; tOpen = null; renderTasbeeh(); }
+  function closeTasbih() { $("tasbihModal").hidden = true; tOpen = null; renderTasbeeh(); renderTasToday(); }
   // admin: add / edit
   function fillSelects() {
     $("tasSlot").innerHTML = Object.keys(SLOTS).map(k => '<option value="' + k + '">' + SLOTS[k] + '</option>').join("");
@@ -1099,6 +1138,11 @@
     tasBump(t.id, n); tcnt.total[t.id] = (tcnt.total[t.id] || 0) + n; tasDayAdd(n, t.id); tasSave();
     $("tasManualN").value = ""; toast(n + " added"); renderTasbih();
   });
+  $("sndAzanBtn").addEventListener("click", () => { snd.azan = !snd.azan; saveSnd(); });
+  $("sndBellBtn").addEventListener("click", () => { snd.bell = !snd.bell; saveSnd(); if (snd.bell) chime(); });
+  $("sndTestBtn").addEventListener("click", () => { if (azanEl && !azanEl.paused) stopAzan(); else playAzan(); });
+  paintSndUi(); setInterval(azanTick, 1000);
+  $("tasTodayCards").addEventListener("click", e => { const b = e.target.closest("[data-tt]"); if (b) openTasbih(b.dataset.tt); });
   $("tasBack").addEventListener("click", () => showView("overview"));
   $("tasDays").addEventListener("click", e => { const b = e.target.closest("[data-wd]"); if (b) { tDay = Number(b.dataset.wd); renderTasbeeh(); } });
   $("tasFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { tFilter = b.dataset.f; renderTasbeeh(); } });
@@ -1360,6 +1404,7 @@
     const box = $("chatList"), last = msgs.length ? msgs[msgs.length - 1].id : 0;
     if (!force && last === chatLastId && String(msgs.length) === box.dataset.n) return;
     const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80 || chatLastId === 0;
+    if (chatLastId && last > chatLastId && msgs.length && !msgs[msgs.length - 1].me) chime();
     chatLastId = last; box.dataset.n = String(msgs.length);
     let prevDay = "", html = "";
     msgs.forEach(m => {
@@ -1437,13 +1482,15 @@
   // ---------- chat hub: username, requests, friends, circles ----------
   let hubData = null, dmNew = {}, circNew = {};
   const dmSeen = id => { try { return Number(storage.getItem("qaza-salah-chat-seen-dm-" + id)) || 0; } catch (e) { return 0; } };
+  const bellKnown = {};
   async function checkUnread() {
     if (!cloudOn || !cloud.isSignedIn()) { $("chatNavDot").hidden = true; return; }
     try {
       const [d, c] = await Promise.all([cloud.dmLatest(), cloud.chatLatest()]);
-      dmNew = {}; circNew = {};
-      (d || []).forEach(x => { if (x.last_id > dmSeen(x.friend_id)) dmNew[x.friend_id] = true; });
-      (c || []).forEach(x => { if (x.last_id > chatSeen(x.circle_id)) circNew[x.circle_id] = true; });
+      dmNew = {}; circNew = {}; let ring = false;
+      (d || []).forEach(x => { if (x.last_id > dmSeen(x.friend_id)) { dmNew[x.friend_id] = true; const k = "d" + x.friend_id; if (bellKnown[k] !== undefined && x.last_id > bellKnown[k]) ring = true; } bellKnown["d" + x.friend_id] = x.last_id; });
+      (c || []).forEach(x => { if (x.last_id > chatSeen(x.circle_id)) { circNew[x.circle_id] = true; const k = "c" + x.circle_id; if (bellKnown[k] !== undefined && x.last_id > bellKnown[k]) ring = true; } bellKnown["c" + x.circle_id] = x.last_id; });
+      if (ring && !document.hidden && view !== "chat") { chime(); toast("New message"); }
       $("chatNavDot").hidden = !(Object.keys(dmNew).length || Object.keys(circNew).length);
     } catch (e) { /* offline */ }
   }
@@ -1522,7 +1569,7 @@
       if (box && (q("#chUserSave") || q("#chAddBtn"))) { box.textContent = err.kind ? err.message : "Could not reach the server."; box.hidden = false; } else toast(err.kind ? err.message : "Could not reach the server.");
     }
   });
-  setInterval(() => { if (!document.hidden) checkUnread(); }, 60000);
+  setInterval(() => { if (!document.hidden) checkUnread(); }, 20000);
 
   // ---------- Qaza start wizard (new people) ----------
   var wzReady = false; const wz = { step: 0, edit: false, pending: null };
@@ -1876,7 +1923,7 @@
   { const mo = new MutationObserver(() => { syncLock(); if (!overlayOpen()) setTimeout(maybeAskUrduName, 700); }); overlays().forEach(m => mo.observe(m, { attributes: true, attributeFilter: ["hidden"] })); }
   try { history.replaceState({ v: "overview", d: 0 }, ""); } catch (e) { /* ignore */ }
   renderTodoSummary(); checkUnread();
-  loadAyahOfDay(); loadHadithOfDay(); renderTasOverview();
+  loadAyahOfDay(); loadHadithOfDay(); renderTasToday(); renderTasOverview();
   renderTimes(); renderHijri(); renderInsights();
   applyName(); updateNav();
   renderOverview();
