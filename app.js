@@ -275,7 +275,7 @@
     let have = "", asked = ""; try { have = (storage.getItem("qaza-salah-urdu-name") || "").trim(); asked = storage.getItem("qaza-salah-urdu-asked") || ""; } catch (e) { /* ignore */ }
     if (have || asked === "1" || overlayOpen()) return;
     try { storage.setItem("qaza-salah-urdu-asked", "1"); } catch (e) { /* ignore */ }
-    openInput({ title: "Your name in Urdu · اپنا نام اردو میں لکھیں", placeholder: "مثلاً عاصم شہزاد", button: "Save", value: "", caps: false,
+    openInput({ title: "Your name in Urdu · اپنا نام اردو میں لکھیں", placeholder: "مثلاً عبداللہ مصطفیٰ (Abdullah Mustafa)", button: "Save", value: "", caps: false,
       go: async v => { try { storage.setItem("qaza-salah-urdu-name", v.trim()); } catch (e) { /* ignore */ } applyName(); } });
     $("circleInput").setAttribute("lang", "ur"); $("circleInput").setAttribute("dir", "rtl");
   }
@@ -962,7 +962,7 @@
   function renderHijri() {
     const n = ST.nowPlace(), t = ST.times(Number(n.key.slice(0, 4)), Number(n.key.slice(5, 7)), Number(n.key.slice(8, 10)));
     $("dateEn").textContent = Number(n.key.slice(8, 10)) + " " + EN_MONTH[Number(n.key.slice(5, 7)) - 1] + " " + n.key.slice(0, 4);
-    $("dateUr").textContent = urNum(Number(n.key.slice(8, 10))) + " " + UR_MONTH[Number(n.key.slice(5, 7)) - 1] + " " + urNum(n.key.slice(0, 4)) + "، " + UR_WD[new Date(n.key + "T12:00:00Z").getUTCDay()];
+    $("dateUr").textContent = urNum(Number(n.key.slice(8, 10))) + " " + UR_MONTH[Number(n.key.slice(5, 7)) - 1] + " " + urNum(n.key.slice(0, 4));
     const h = SI.hijri(n.key, getAdj(), n.hours >= t.maghrib);
     $("hijriText").textContent = h ? urNum(h.day) + " " + UR_HMONTH[h.m - 1] + " " + urNum(h.year) + (getAdj() ? " (" + (getAdj() > 0 ? "+۱" : "-۱") + ")" : "") : "";
   }
@@ -999,7 +999,7 @@
     return { id: str(x.id, 60), title: str(x.title, 80), ar: str(x.ar, 3000), ur: str(x.ur, 3000), en: str(x.en, 3000), ctx: str(x.ctx, 3000), slot,
       weekday: slot === "weekday" && wd >= 0 && wd <= 6 && x.weekday !== null ? Math.floor(wd) : null, target: tg >= 1 && tg <= 100000 ? tg : 33 };
   }
-  let tlib = BUILTIN.map(cleanTas), tAdmin = false, tFilter = "today", tOpen = null, tEditing = null, tDay = null;
+  let tlib = BUILTIN.map(cleanTas), tAdmin = false, tFilter = "all", tOpen = null, tEditing = null, tDay = null;
   try { const r = JSON.parse(storage.getItem(TLIB_KEY) || "null"); if (Array.isArray(r)) tlib = r.map(cleanTas).filter(Boolean); } catch (e) { /* use the built-in list */ }
   let tcnt = { counts: {}, total: {}, days: {}, by: {}, cday: {} };
   try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && typeof r === "object") ["counts", "total"].forEach(k => { if (r[k] && typeof r[k] === "object") Object.keys(r[k]).forEach(id => { const v = Math.floor(Number(r[k][id])); if (Number.isFinite(v) && v >= 0) tcnt[k][id] = v; }); }); if (r && r.days && typeof r.days === "object") Object.keys(r.days).forEach(k => { const v = Math.floor(Number(r.days[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.days[k] = v; });
@@ -1046,11 +1046,10 @@
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
-  const FILTERS = [["today", "Today"], ["day", "Din ke hisab se"], ["all", "All"], ["daily", "Daily"], ["prayer", "After prayer"], ["azkaar", "Azkaar · اذکار"]];
+  const AZ_CHIPS = [[1, "Subah · صبح"], [2, "Shaam · شام"], [3, "Raat · رات"], [4, "Other azkaar · دیگر"], [13, "Qurani duain · قرآنی"], [9, "Namaz · نماز"], [11, "Durood · درود"], [7, "Kalimay · کلمے"], [8, "Asma-ul-Husna · اسماء"], [10, "Janaza · جنازہ"], [5, "Sunnatein · سنتیں"]];
+  const FILTERS = [["all", "All · سب"], ["day", "Every day · روزانہ"], ["prayer", "After prayer · نماز کے بعد"]].concat(AZ_CHIPS.map(c => ["az" + c[0], c[1]]));
   const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function tasVisible(t) {
-    if (tFilter === "today") return t.slot !== "weekday" || t.weekday === todayWd();
-    if (tFilter === "daily") return ["daily", "morning", "evening", "bedtime"].indexOf(t.slot) >= 0;
     if (tFilter === "prayer") return t.slot.indexOf("after_") === 0;
     if (tFilter === "day") return t.slot === "weekday" && t.weekday === (tDay === null ? todayWd() : tDay);
     return true;
@@ -1058,8 +1057,8 @@
   function renderTasbeeh() {
     tasRoll();
     $("tasFilters").innerHTML = FILTERS.map(f => '<button class="chip' + (f[0] === tFilter ? " active" : "") + '" data-f="' + f[0] + '">' + f[1] + '</button>').join("");
-    $("tasAddBtn").hidden = !tAdmin || tFilter === "azkaar";
-    if (tFilter === "azkaar") { $("tasDays").hidden = true; renderAzkaar(); return; }
+    $("tasAddBtn").hidden = !tAdmin || tFilter.indexOf("az") === 0;
+    if (tFilter.indexOf("az") === 0) { $("tasDays").hidden = true; azSec = +tFilter.slice(2); renderAzkaar(); return; }
     const wd = todayWd(), selWd = tDay === null ? wd : tDay;
     $("tasDays").hidden = tFilter !== "day";
     if (tFilter === "day") {
@@ -1157,12 +1156,11 @@
   async function renderAzkaar() {
     const box = $("tasList");
     try { if (!AZ) AZ = await fetchJson("azkaar.json"); } catch (e) { box.innerHTML = '<p class="times-note">Azkaar load nahi huay. Internet check karke dobara kholo.</p>'; return; }
-    if (tFilter !== "azkaar") return;
+    if (tFilter.indexOf("az") !== 0) return;
     azRoll();
     const sec = AZ.find(x => x.id === azSec) || AZ[0];
     const para = (arr, cls) => arr.map(x => '<p class="' + cls + '">' + esc(x) + '</p>').join("");
-    box.innerHTML = '<div class="chips az-secs">' + AZ.map(x => '<button class="chip' + (x.id === sec.id ? " active" : "") + '" data-az="' + x.id + '">' + esc(x.te) + ' · <span lang="ur">' + esc(x.tu) + '</span></button>').join("") + '</div>' +
-      '<p class="az-count">' + sec.items.length + ' items · eQuran Library</p>' +
+    box.innerHTML = '<p class="az-count">' + esc(sec.te) + ' · <span lang="ur">' + esc(sec.tu) + '</span> · ' + sec.items.length + ' items · eQuran Library</p>' +
       sec.items.map(it => {
         const c = azCnt.c[it.n] || 0;
         return '<section class="az-card"><p class="az-h" lang="ur" dir="rtl">' + esc(it.h) + (it.c ? ' <b class="az-x">× ' + it.c + '</b>' : "") + '</p>' +
@@ -1173,8 +1171,7 @@
       }).join("");
   }
   $("tasList").addEventListener("click", e => {
-    if (tFilter !== "azkaar") return;
-    const s = e.target.closest("[data-az]"); if (s) { azSec = +s.dataset.az; renderAzkaar(); return; }
+    if (tFilter.indexOf("az") !== 0) return;
     const t = e.target.closest("[data-azc]"); if (!t) return;
     azRoll(); const n = t.dataset.azc, mx = +t.dataset.max, c = azCnt.c[n] || 0;
     azCnt.c[n] = c >= mx ? 0 : c + 1;
@@ -1738,8 +1735,15 @@
     const ds = new DecompressionStream("gzip"), w = ds.writable.getWriter(); w.write(buf); w.close();
     return JSON.parse(await new Response(ds.readable).text());
   }
+  // The data normally lives in the "hadith" folder; if it was uploaded loose next to index.html, that works too.
+  async function hkGet(f) {
+    let r = null; try { r = await fetch("hadith/" + f); } catch (e) { r = null; }
+    if (!r || !r.ok) r = await fetch(f);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r;
+  }
   async function hkFile(name) {
-    if (!HK.files[name]) { const r = await fetch("hadith/" + name + ".hz"); if (!r.ok) throw new Error("http " + r.status); HK.files[name] = await hkGunzip(await r.arrayBuffer()); }
+    if (!HK.files[name]) { const r = await hkGet(name + ".hz"); HK.files[name] = await hkGunzip(await r.arrayBuffer()); }
     return HK.files[name];
   }
   function hkTab(t) {
@@ -1750,7 +1754,7 @@
   }
   async function renderKutub() {
     const body = $("hkBody");
-    try { if (!HK.idx) HK.idx = await fetchJson("hadith/index.json"); } catch (e) { body.innerHTML = '<p class="times-note">Hadith load nahi huay. Internet check karke dobara kholo.</p>'; return; }
+    try { if (!HK.idx) HK.idx = await (await hkGet("index.json")).json(); } catch (e) { body.innerHTML = '<p class="times-note">Hadith load nahi huay. Internet check karke dobara kholo.</p>'; return; }
     if (view !== "hadith" || HK.tab !== "kutub") return;
     const book = HK.book && HK.idx.find(b => b.k === HK.book);
     $("hkNav").hidden = !book;
