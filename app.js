@@ -1087,7 +1087,104 @@
     renderTasToday(); renderTasbeeh();
     if (!$("tasbihModal").hidden) renderTasbih();
   }
-  function renderTasbih() {
+
+  // ---------- Tasbeeh scene: bead ring, pond and a garden that grows ----------
+  const NS = "http://www.w3.org/2000/svg", SCX = 180, SCY = 120, SCR = 100, GAPD = 26;
+  const SC = { id: null, N: 0, done: 0, cycle: 0, rr: 4, plants: [], total0: 0 };
+  const scPos = (() => {
+    const out = [];
+    for (let k = 1; k < 3000 && out.length < 100; k++) {
+      const r = Math.sqrt(k), th = k * 2.39996323, x = 180 + r * 12.5 * Math.cos(th), y = 378 + r * 4.4 * Math.sin(th);
+      if (x < 16 || x > 344 || y < 318 || y > 452) continue;
+      if (Math.pow((x - 180) / 98, 2) + Math.pow((y - 384) / 34, 2) < 1) continue;
+      out.push([Math.round(x), Math.round(y)]);
+    }
+    return out;
+  })();
+  const scEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k])); if (parent) parent.appendChild(e); return e; };
+  function scTree(g, k) {
+    const palm = k % 3 === 1, hue = [["#3f8f3c", "#4fa646"], ["#2f7d45", "#44a05a"], ["#5a9a2f", "#74b73c"]][k % 3];
+    scEl("ellipse", { cx: 0, cy: 0, rx: 15, ry: 4, fill: "rgba(30,60,20,.28)" }, g);
+    if (palm) {
+      scEl("path", { d: "M-2.5 0 Q5 -30 0 -62 L4.5 -62 Q10 -30 2.5 0Z", fill: "#8a6a42" }, g);
+      [[-34, -8], [-12, -22], [14, -22], [36, -8], [0, -26]].forEach(l => scEl("path", { d: "M2 -62 Q" + (2 + l[0] * .6) + " " + (-62 + l[1] - 10) + " " + (2 + l[0]) + " " + (-62 + l[1] + 14), stroke: hue[k % 2], "stroke-width": 6, "stroke-linecap": "round", fill: "none" }, g));
+    } else {
+      scEl("rect", { x: -3, y: -36, width: 6, height: 36, fill: "#7a5233", rx: 2 }, g);
+      scEl("circle", { cx: 0, cy: -50, r: 22, fill: hue[0] }, g); scEl("circle", { cx: -14, cy: -40, r: 14, fill: hue[1] }, g); scEl("circle", { cx: 14, cy: -40, r: 14, fill: hue[1] }, g); scEl("circle", { cx: 0, cy: -64, r: 13, fill: hue[1] }, g);
+    }
+  }
+  function scBuildAll() {
+    const svg = $("tasSvg"); svg.innerHTML = "";
+    svg.innerHTML = '<defs><linearGradient id="scSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86a9d1"/><stop offset=".6" stop-color="#e9d6b6"/></linearGradient><linearGradient id="scSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2c48f"/><stop offset="1" stop-color="#cfa66a"/></linearGradient><radialGradient id="scBead" cx=".35" cy=".3"><stop offset="0" stop-color="#9fe0cf"/><stop offset="1" stop-color="#3f8f86"/></radialGradient><radialGradient id="scGold" cx=".35" cy=".3"><stop offset="0" stop-color="#fff0a8"/><stop offset="1" stop-color="#d49a1c"/></radialGradient></defs>' +
+      '<rect width="360" height="300" fill="url(#scSky)"/><path d="M0 290 Q60 262 130 282 T260 276 T360 284 V300 H0Z" fill="#dcc08c"/><rect y="285" width="360" height="175" fill="url(#scSand)"/>' +
+      '<g id="scGrass" style="transform-origin:180px 378px"><ellipse cx="180" cy="378" rx="200" ry="82" fill="#6faa45"/><ellipse cx="180" cy="384" rx="170" ry="62" fill="#7dbb4e"/></g>' +
+      '<g id="scSide" opacity="0"></g><g id="scBirds" opacity="0"><path d="M60 70 q6 -7 12 0 q6 -7 12 0" stroke="#4d5560" fill="none" stroke-width="1.6"/><path d="M290 48 q5 -6 10 0 q5 -6 10 0" stroke="#4d5560" fill="none" stroke-width="1.6"/></g>' +
+      '<ellipse cx="180" cy="380" rx="76" ry="22" fill="#a07a4a"/><ellipse cx="180" cy="379" rx="70" ry="18" fill="#58a9d3"/><ellipse cx="170" cy="376" rx="30" ry="6" fill="rgba(255,255,255,.28)"/>' +
+      '<g id="scRip"></g><g id="scPlants"></g><g id="scCamel" opacity="0"></g>' +
+      '<circle cx="180" cy="120" r="94" fill="none" stroke="rgba(60,70,80,.18)" stroke-width="1"/><g id="scBeads"></g><g id="scFall"></g>' +
+      '<path d="M180 218 q-6 8 0 16 q6 -8 0 -16z" fill="#c9a24a"/>';
+    const side = $("scSide");
+    [[22, 0.9], [338, 0.9]].forEach((p, i) => { const g = scEl("g", { transform: "translate(" + p[0] + " 330) scale(" + (i ? -p[1] : p[1]) + " " + p[1] + ")" }, side); scTree(g, 1); });
+    const camel = $("scCamel"); const cg = scEl("g", { transform: "translate(262 392)" }, camel);
+    scEl("ellipse", { cx: 0, cy: -16, rx: 17, ry: 9, fill: "#b98450" }, cg); scEl("ellipse", { cx: -4, cy: -27, rx: 6, ry: 6, fill: "#b98450" }, cg);
+    scEl("path", { d: "M12 -22 Q22 -36 24 -44 L28 -44 Q27 -34 19 -20Z", fill: "#b98450" }, cg); scEl("circle", { cx: 27, cy: -45, r: 4, fill: "#b98450" }, cg);
+    [[-9, 0], [-3, 0], [7, 0], [13, 0]].forEach(l => scEl("rect", { x: l[0] - 1.5, y: -10, width: 3, height: 12, fill: "#a5713f", rx: 1 }, cg));
+    const pl = $("scPlants"); SC.plants = [];
+    scPos.map((p, k) => ({ p, k })).sort((a, b) => a.p[1] - b.p[1]).forEach(o => {
+      const g = scEl("g", { class: "sc-plant" }, pl); g.style.transform = "translate(" + o.p[0] + "px," + o.p[1] + "px) scale(0)"; scTree(g, o.k); SC.plants[o.k] = g;
+    });
+    SC.id = null; SC.N = 0;
+  }
+  function scBuildRing(N) {
+    const g = $("scBeads"); g.innerHTML = "";
+    const rr = Math.max(1.9, Math.min(7.2, (2 * Math.PI * SCR * (360 - GAPD) / 360 / Math.max(N - 1, 1)) * 0.42)); SC.rr = rr;
+    for (let b = 0; b < N; b++) { const c = scEl("circle", { cx: SCX + SCR, cy: SCY, r: rr, fill: "url(#scBead)", class: "sc-bead" }, g); c.style.transformOrigin = SCX + "px " + SCY + "px"; }
+    SC.N = N;
+  }
+  const scAngle = (j, N) => 90 + GAPD / 2 + (N > 1 ? j * (360 - GAPD) / (N - 1) : 0);
+  function scDrop(done0) {
+    const N = SC.N, a = scAngle(0, N) * Math.PI / 180, x0 = SCX + SCR * Math.cos(a), y0 = SCY + SCR * Math.sin(a);
+    const c = scEl("circle", { r: SC.rr + 0.9, fill: "url(#scGold)", cx: x0, cy: y0 }, $("scFall")), t0 = performance.now();
+    const step = ts => {
+      const t = ts - t0;
+      if (t >= 800) { c.remove(); scSplash(); return; }
+      let x, y;
+      if (t < 260) { const u = t / 260; x = x0 + (180 - x0) * u; y = y0 + (228 - y0) * u; }
+      else { const u = (t - 260) / 540; x = 180; y = 228 + (372 - 228) * u * u; }
+      c.setAttribute("cx", x); c.setAttribute("cy", y); requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function scSplash() {
+    const g = $("scRip"); if (!g) return;
+    [0, 1].forEach(i => { const e = scEl("ellipse", { cx: 180, cy: 379, rx: 16, ry: 4.6, fill: "none", stroke: "rgba(255,255,255,.85)", "stroke-width": 1.4, class: "sc-rip" }, g); e.style.animationDelay = (i * 0.22) + "s"; setTimeout(() => e.remove(), 1500); });
+    for (let i = 0; i < 3; i++) { const d = scEl("circle", { cx: 172 + i * 8, cy: 372, r: 1.8, fill: "#9fd6ee", class: "sc-drop" }, g); d.style.setProperty("--dx", (i - 1) * 9 + "px"); setTimeout(() => d.remove(), 800); }
+  }
+  function scUpdate(t, c, animate) {
+    if (!$("tasSvg").firstChild) scBuildAll();
+    const N = Math.min(t.target, 100);
+    if (SC.id !== t.id || SC.N !== N) { scBuildRing(N); SC.id = t.id; SC.done = -1; SC.cycle = -1; animate = false; }
+    const cycle = c > 0 ? Math.floor((c - 1) / t.target) : 0, shown = c - cycle * t.target;
+    const units = (cycle * t.target + shown) * N / t.target, done = Math.floor(shown * N / t.target + 1e-9), total = Math.floor(units + 1e-9);
+    const ring = $("scBeads"), beads = ring.children;
+    if (cycle !== SC.cycle) { ring.classList.add("sc-nt"); }
+    for (let b = 0; b < N; b++) { const el = beads[b]; if (b < done) el.style.opacity = "0"; else { el.style.opacity = "1"; el.style.transform = "rotate(" + scAngle(b - done, N) + "deg)"; } }
+    if (cycle !== SC.cycle) requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("sc-nt")));
+    const M = N >= 100 ? 30 : Math.max(3, Math.round(N * 0.3));
+    for (let k = 0; k < 100; k++) {
+      const g = SC.plants[k], p = scPos[k]; if (!g || !p) continue;
+      const age = units - k, gr = age <= 0 ? 0 : Math.min(1, age / M), sc = age <= 0 ? 0 : 0.1 + 0.9 * gr;
+      const isNew = animate && k === total - 1 && total > SC.total0;
+      g.style.transitionDelay = isNew ? ".8s" : "0s"; g.style.transform = "translate(" + p[0] + "px," + p[1] + "px) scale(" + (sc * 0.5).toFixed(3) + ")";
+    }
+    const prog = Math.min(1, total / 100);
+    $("scGrass").style.transform = "scale(" + (0.5 + 0.5 * prog).toFixed(3) + ")";
+    $("scSide").setAttribute("opacity", total >= 20 || cycle > 0 ? 1 : 0); $("scBirds").setAttribute("opacity", total >= 50 || cycle > 0 ? 1 : 0); $("scCamel").setAttribute("opacity", total >= 80 || cycle > 0 ? 1 : 0);
+    if (animate && SC.done >= 0 && done === SC.done + 1 && cycle === SC.cycle) scDrop(done);
+    SC.done = done; SC.cycle = cycle; SC.total0 = total;
+  }
+
+  function renderTasbih(animate) {
     tasRoll();
     const t = tasById(tOpen); if (!t) { $("tasbihModal").hidden = true; return; }
     const c = tcnt.counts[t.id] || 0, shown = c > 0 && c % t.target === 0 ? t.target : c % t.target;
@@ -1095,6 +1192,7 @@
     $("tasbihTitle").textContent = t.title;
     $("tasbihAr").textContent = t.ar;
     $("tasbihCount").textContent = shown; $("tasbihTarget").textContent = "of " + t.target;
+    scUpdate(t, c, animate === true);
     $("tasbihStats").textContent = tasStatLine(t.id);
     $("tasbihInfo").textContent = "Rounds completed: " + Math.floor(c / t.target) + " · Total counted: " + fmtN(tcnt.total[t.id] || 0);
     [["tasbihUr", "tasUrBlock", t.ur], ["tasbihEn", "tasEnBlock", t.en], ["tasbihCtx", "tasCtxBlock", t.ctx]].forEach(x => { $(x[0]).textContent = x[2]; $(x[1]).hidden = !x[2]; });
@@ -1106,7 +1204,7 @@
     tasBump(t.id, 1); tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1, t.id); tasSave();
     if (tcnt.counts[t.id] % t.target === 0) { toast("Round of " + t.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
     else { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ } }
-    renderTasbih();
+    renderTasbih(true);
   }
   function openTasbih(id) { tOpen = id; renderTasbih(); $("tasbihModal").hidden = false; }
   function closeTasbih() { $("tasbihModal").hidden = true; tOpen = null; renderTasbeeh(); renderTasToday(); }
@@ -1236,7 +1334,7 @@
   });
   $("tasbihClose").addEventListener("click", closeTasbih);
   $("tasbihModal").addEventListener("click", e => { if (e.target === $("tasbihModal")) closeTasbih(); });
-  $("tasbihTap").addEventListener("click", tasTap);
+  $("tasScene").addEventListener("click", tasTap);
   $("tasbihUndo").addEventListener("click", () => { tasRoll(); const t = tasById(tOpen); if (t && (tcnt.counts[t.id] || 0) > 0) { tcnt.counts[t.id]--; tcnt.total[t.id] = Math.max(0, (tcnt.total[t.id] || 0) - 1); tasDayAdd(-1, t.id); tasSave(); renderTasbih(); } });
   $("tasbihReset").addEventListener("click", async () => {
     const t = tasById(tOpen); if (!t || !(tcnt.counts[t.id] > 0)) return;
