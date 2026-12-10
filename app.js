@@ -334,7 +334,7 @@
     $("seerahSection").hidden = next !== "seerah";
     if (next === "seerah") renderSeerah();
     $("todoSection").hidden = next !== "todo";
-    if (next === "hadith") { renderHadithSection(); if (HK.tab === "kutub") renderKutub(); }
+    
     if (next === "kids") { renderKids(); refreshContentViews(); }
     if (next === "learn") { renderLearn(learnOpen); refreshContentViews(); }
     if (next === "todo") renderTodo();
@@ -1848,16 +1848,7 @@
       '<p><b lang="ur">درجہ</b><span lang="ur" dir="rtl">' + esc(d.grade) + '</span></p>';
     $("hadModal").hidden = false;
   }
-  async function renderHadithSection() {
-    try { await hadLoad(); } catch (e) { $("hadList").innerHTML = '<p class="times-note">Could not load the hadith list. Check your internet and open this page again.</p>'; return; }
-    const topics = Array.from(new Set(HAD.map(h => h.topic)));
-    $("hadChips").innerHTML = ['<button class="chip' + (hadTopic ? "" : " active") + '" data-topic="" lang="ur">سب</button>'].concat(topics.map(t => '<button class="chip' + (hadTopic === t ? " active" : "") + '" data-topic="' + esc(t) + '" lang="ur">' + esc(t) + '</button>')).join("");
-    $("hadList").innerHTML = HAD.filter(h => !hadTopic || h.topic === hadTopic).map(h =>
-      '<button class="had-row" data-had="' + h.id + '"><span class="had-row-ur" lang="ur" dir="rtl">' + esc(h.ur) + '</span><small>' + esc(h.src) + " · " + esc(h.num) + " · " + esc(h.topic) + '</small></button>').join("");
-  }
   onCard($("hadCard"), () => { if (hadNow) openHadith(hadNow); });
-  $("hadChips").addEventListener("click", e => { const b = e.target.closest("[data-topic]"); if (!b) return; hadTopic = b.dataset.topic; renderHadithSection(); });
-  $("hadList").addEventListener("click", e => { const b = e.target.closest("[data-had]"); if (!b || !HAD) return; openHadith(HAD.find(h => String(h.id) === b.dataset.had)); });
   const closeHad = () => { $("hadModal").hidden = true; };
   $("hadClose").addEventListener("click", closeHad); $("hadClose2").addEventListener("click", closeHad);
   $("hadModal").addEventListener("click", e => { if (e.target === $("hadModal")) closeHad(); });
@@ -1866,11 +1857,13 @@
   $("qHadithBtn").addEventListener("click", () => showView("hadith"));
 
 
-  // ---------- Sihah Sitta (eQuran Library): books -> chapters -> hadith ----------
-  const HK = { idx: null, book: null, ch: null, pg: 0, files: {}, tab: "sel", show: { a: true, u: true, e: true } };
-  const HK_KEY = "qaza-salah-hk-v1", HK_PER = 12;
-  try { const j = JSON.parse(storage.getItem(HK_KEY) || "null"); if (j) { HK.book = j.b || null; HK.ch = j.c === undefined ? null : j.c; HK.pg = j.p || 0; if (j.show) HK.show = j.show; } } catch (e) { /* ignore */ }
-  const hkSave = () => { try { storage.setItem(HK_KEY, JSON.stringify({ b: HK.book, c: HK.ch, p: HK.pg, show: HK.show })); } catch (e) { /* ignore */ } };
+  // ---------- Hadith search (Sihah Sitta, eQuran Library) ----------
+  const HK = { idx: null, files: {}, show: { a: true, u: true, e: true } };
+  const HS = { s: null, q: "", rows: null, book: null, pg: 0, deep: false, running: false, stop: false, cur: null };
+  const HS_PER = 15;
+  const HS_TOPICS = [["نماز", "prayer", "namaz salah"], ["روزہ", "fasting", "roza ramadan"], ["زکوٰۃ", "zakat charity", "zakat"], ["حج", "hajj pilgrimage", "hajj"], ["نیت", "intention", "niyyat niyat"], ["صبر", "patience", "sabr"], ["والدین", "parents", "walidain maa baap"], ["توبہ", "repent", "tauba"], ["جنت", "paradise", "jannat"], ["جہنم", "hell fire", "jahannam dozakh"], ["اخلاق", "character manners", "akhlaq"], ["علم", "knowledge", "ilm"], ["صدقہ", "charity sadaqah", "sadaqah sadqa"], ["نکاح", "marriage", "nikah shadi"], ["وضو", "ablution wudu", "wudu wazu"], ["دعا", "supplication dua", "dua"], ["سچ", "truth truthful", "sach"], ["ایمان", "faith belief", "iman"], ["قرآن", "quran", "quran"], ["غصہ", "anger", "gussa ghussa"], ["سلام", "greeting salam", "salam"], ["پڑوسی", "neighbour neighbor", "padosi"], ["رزق", "provision sustenance", "rizq"], ["موت", "death", "maut"], ["قیامت", "judgement day resurrection", "qayamat"], ["ذکر", "remembrance dhikr", "zikr dhikr"], ["حیا", "modesty", "haya"], ["یتیم", "orphan", "yateem"], ["جھوٹ", "lie lying", "jhoot"], ["مسجد", "mosque", "masjid"]];
+  const hkNorm = x => String(x || "").replace(/[ً-ٰٟۖ-ۭ‌-‏ـ]/g, "").replace(/[يىۓے]/g, "ی").replace(/[كک]/g, "ک").replace(/[ةۃہھ]/g, "ه").replace(/[أإآٱ]/g, "ا").replace(/ؤ/g, "و").replace(/ئ/g, "ی").toLowerCase();
+  const BOOK_HINTS = { bukhari: ["bukhari", "بخاری"], muslim: ["muslim", "مسلم"], abudawood: ["abudawood", "abu dawood", "abu dawud", "dawood", "ابوداود", "ابوداؤد"], nasai: ["nasai", "nasa'i", "نسائی"], tirmadhi: ["tirmidhi", "tirmizi", "tirmadhi", "ترمذی"], ibnemajah: ["ibnemajah", "ibn majah", "ibn maja", "majah", "ابن ماجہ"] };
   async function hkGunzip(buf) {
     if (typeof DecompressionStream === "undefined") throw new Error("nogz");
     const ds = new DecompressionStream("gzip"), w = ds.writable.getWriter(); w.write(buf); w.close();
@@ -1883,61 +1876,116 @@
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r;
   }
-  async function hkFile(name) {
-    if (!HK.files[name]) { const r = await hkGet(name + ".hz"); HK.files[name] = await hkGunzip(await r.arrayBuffer()); }
-    return HK.files[name];
+  const hkLoad = async name => hkGunzip(await (await hkGet(name + ".hz")).arrayBuffer());
+  async function hkFile(name) { if (!HK.files[name]) HK.files[name] = await hkLoad(name); return HK.files[name]; }
+  async function hkReady() {
+    if (!HK.idx) HK.idx = await (await hkGet("index.json")).json();
+    if (!HS.s) {
+      const raw = await hkLoad("search"); HS.s = {};
+      HK.idx.forEach(b => { HS.s[b.k] = (raw[b.k] || []).map(r => ({ n: r[0], ci: r[1], p: r[2], h: r[3], hn: hkNorm(r[3] + " " + b.ch[r[1]].t) })); });
+    }
   }
-  function hkTab(t) {
-    HK.tab = t;
-    document.querySelectorAll("#hadTabs [data-htab]").forEach(b => b.classList.toggle("active", b.dataset.htab === t));
-    $("hadSel").hidden = t !== "sel"; $("hadKutub").hidden = t !== "kutub";
-    if (t === "kutub") renderKutub();
+  const bookOf = k => HK.idx.find(b => b.k === k);
+  function hsExpand(q) {
+    const alts = [], t = q.trim(); if (!t) return alts;
+    const words = x => hkNorm(x).split(/\s+/).filter(Boolean);
+    alts.push(words(t));
+    const low = t.toLowerCase();
+    HS_TOPICS.forEach(tp => { if (low === hkNorm(tp[0]) || tp[1].split(" ").indexOf(low) >= 0 || tp[2].split(" ").indexOf(low) >= 0) { alts.push(words(tp[0])); tp[1].split(" ").forEach(w => alts.push([w])); } });
+    return alts;
   }
-  async function renderKutub() {
-    const body = $("hkBody");
-    try { if (!HK.idx) HK.idx = await (await hkGet("index.json")).json(); } catch (e) { body.innerHTML = '<p class="times-note">Hadith load nahi huay. Internet check karke dobara kholo.</p>'; return; }
-    if (view !== "hadith" || HK.tab !== "kutub") return;
-    const book = HK.book && HK.idx.find(b => b.k === HK.book);
-    $("hkNav").hidden = !book;
-    if (!book) {
-      body.innerHTML = HK.idx.map(b => '<button class="learn-card" data-hkb="' + b.k + '"><span class="learn-ic">❝</span><span class="learn-t"><b>' + esc(b.te) + '</b><span lang="ur">' + esc(b.tu) + ' · ' + b.total + ' hadith · ' + b.ch.length + ' abwab</span></span><span class="arrow">›</span></button>').join("") +
-        '<p class="times-note">Data: eQuran Library (Arabic, Urdu, English). Mustanad aalim se tasdeeq zaroor karein.</p>';
+  const hsMatch = (text, alts) => alts.some(ws => ws.every(w => text.indexOf(w) >= 0));
+  function hsNumberQuery(q) {
+    const m = q.trim().match(/^(?:(.+?)\s+)?(\d{1,5})$/); if (!m) return null;
+    let keys = HK.idx.map(b => b.k);
+    if (m[1]) { const h = hkNorm(m[1]).trim(); const hit = Object.keys(BOOK_HINTS).filter(k => BOOK_HINTS[k].some(x => hkNorm(x) === h || hkNorm(x).indexOf(h) === 0 || h.indexOf(hkNorm(x)) === 0)); if (!hit.length) return null; keys = hit; }
+    return { n: +m[2], keys };
+  }
+  async function hsRun(q) {
+    HS.q = q; HS.rows = null; HS.book = null; HS.pg = 0; HS.deep = false; HS.stop = true;
+    const out = $("hsOut"); if (!q.trim()) { out.innerHTML = ""; $("hsTopics").hidden = false; $("hsSugT").hidden = false; return; }
+    out.innerHTML = '<p class="times-note">Dhoond raha hun…</p>';
+    try { await hkReady(); } catch (e) { out.innerHTML = '<p class="times-note">Hadith load nahi huay. Internet check karke dobara koshish karo (iPhone iOS 16.4 ya naya chahiye).</p>'; return; }
+    const rows = {}, nq = hsNumberQuery(q);
+    if (nq) { nq.keys.forEach(k => { const r = HS.s[k].find(x => x.n === nq.n); if (r) rows[k] = [Object.assign({ k }, r)]; }); HS.numQ = true; }
+    else {
+      HS.numQ = false; const alts = hsExpand(q);
+      HK.idx.forEach(b => { const l = HS.s[b.k].filter(r => hsMatch(r.hn, alts)); if (l.length) rows[b.k] = l.map(r => Object.assign({ k: b.k }, r)); });
+    }
+    HS.rows = rows; hsPaint();
+  }
+  function hsPaint() {
+    const out = $("hsOut"), rows = HS.rows || {}, keys = HK.idx.map(b => b.k).filter(k => rows[k]), total = keys.reduce((s, k) => s + rows[k].length, 0);
+    $("hsTopics").hidden = true; $("hsSugT").hidden = true;
+    const deepBtn = HS.numQ ? "" : (HS.running ? '<button class="secondary-btn hs-deep" id="hsStop">Rok do · stop</button>' : (HS.deep ? "" : '<button class="secondary-btn hs-deep" id="hsDeep">🔍 Poore text mein dhundo (Arabic · Urdu · English)</button>'));
+    const head = '<div class="hs-head"><button class="mini-btn" id="hsClear">‹ Topics</button><span>“' + esc(HS.q) + '” · ' + total + ' natije</span></div>';
+    if (!total) { out.innerHTML = head + '<p class="times-note">Titles mein kuch nahi mila.' + (HS.numQ ? " Ye number nahi mila." : " Neeche se poore text mein dhoondo ya koi aur lafz try karo.") + '</p>' + deepBtn + '<p class="times-note" id="hsProg"></p>'; return; }
+    if (HS.book && rows[HS.book]) {
+      const b = bookOf(HS.book), list = rows[HS.book], pages = Math.max(1, Math.ceil(list.length / HS_PER)); HS.pg = Math.min(HS.pg, pages - 1);
+      out.innerHTML = head + '<div class="hs-sub"><button class="secondary-btn" id="hsBooks">‹ Kitabein</button><b>' + esc(b.te) + ' · <span lang="ur">' + esc(b.tu) + '</span></b></div>' +
+        list.slice(HS.pg * HS_PER, HS.pg * HS_PER + HS_PER).map(r => hsRow(r, b)).join("") +
+        '<div class="sr-pn"><button class="secondary-btn" data-hsp="1"' + (HS.pg >= pages - 1 ? " disabled" : "") + '>‹ Agla</button><span class="hs-pg">' + (HS.pg + 1) + ' / ' + pages + '</span><button class="secondary-btn" data-hsp="-1"' + (HS.pg <= 0 ? " disabled" : "") + '>Pichla ›</button></div>' + deepBtn + '<p class="times-note" id="hsProg"></p>';
       return;
     }
-    if (HK.ch === null) {
-      body.innerHTML = '<h3 class="learn-h1">' + esc(book.te) + ' · <span lang="ur">' + esc(book.tu) + '</span></h3>' +
-        '<div class="hk-go"><input id="hkNum" type="number" inputmode="numeric" placeholder="Hadith number" min="1"><button class="mini-btn" id="hkGo">Go</button></div><p class="times-note" id="hkGoMsg" hidden></p>' +
-        book.ch.map((c, i) => '<button class="sr-row" data-hkc="' + i + '"><span class="sr-n">' + c.n + '</span><span lang="ur" dir="rtl">' + esc(c.t) + '</span></button>').join("");
-      return;
-    }
-    const ch = book.ch[HK.ch]; if (!ch) { HK.ch = null; renderKutub(); return; }
-    body.innerHTML = '<p class="times-note">Load ho raha hai…</p>';
-    let data; try { data = await hkFile(ch.f); } catch (e) { body.innerHTML = '<p class="times-note">Ye hissa load nahi hua. Internet check karke dobara koshish karo (iPhone iOS 16.4 ya naya chahiye).</p>'; return; }
-    if (view !== "hadith" || HK.tab !== "kutub" || HK.ch === null) return;
-    const list = data[String(ch.id)] || [], pages = Math.max(1, Math.ceil(list.length / HK_PER));
-    if (HK.jump) { const ji = list.findIndex(h => parseInt((String(h.no).match(/(\d+)\s*$/) || [])[1], 10) === HK.jump); if (ji >= 0) HK.pg = Math.floor(ji / HK_PER); HK.jump = 0; }
-    HK.pg = Math.min(HK.pg, pages - 1);
-    const part = list.slice(HK.pg * HK_PER, HK.pg * HK_PER + HK_PER), sh = HK.show;
-    body.innerHTML = '<h3 class="learn-h1" lang="ur" dir="rtl">' + esc(ch.t) + '</h3><div class="hk-opts"><button class="chip' + (sh.a ? " active" : "") + '" data-hko="a">عربی</button><button class="chip' + (sh.u ? " active" : "") + '" data-hko="u">اردو</button><button class="chip' + (sh.e ? " active" : "") + '" data-hko="e">English</button><span>' + (HK.pg + 1) + ' / ' + pages + '</span></div>' +
-      part.map(h => '<section class="hk-card"><div class="hk-top"><b>' + esc(h.no) + '</b>' + (h.g ? '<span lang="ur">' + esc(h.g) + '</span>' : "") + '</div>' + (h.h ? '<p class="hk-h" lang="ur" dir="rtl">' + esc(h.h) + '</p>' : "") +
-        (sh.a && h.a ? '<p class="hk-ar" lang="ar" dir="rtl">' + esc(h.a) + '</p>' : "") + (sh.u && h.u ? '<p class="hk-ur" lang="ur" dir="rtl">' + esc(h.u) + '</p>' : "") + (sh.e && h.e ? '<p class="hk-en" dir="ltr">' + esc(h.e) + '</p>' : "") + '</section>').join("") +
-      '<div class="sr-pn"><button class="secondary-btn" data-hkp="1"' + (HK.pg >= pages - 1 ? " disabled" : "") + '>‹ Agla</button><button class="secondary-btn" data-hkp="-1"' + (HK.pg <= 0 ? " disabled" : "") + '>Pichla ›</button></div>';
+    out.innerHTML = head + '<p class="az-count">Kis kitab mein dekhna hai? · کون سی کتاب</p>' + keys.map(k => { const b = bookOf(k); return '<button class="learn-card" data-hsb="' + k + '"><span class="learn-ic">❝</span><span class="learn-t"><b>' + esc(b.te) + '</b><span lang="ur">' + esc(b.tu) + '</span></span><span class="hs-cnt">' + rows[k].length + '</span><span class="arrow">›</span></button>'; }).join("") + deepBtn + '<p class="times-note" id="hsProg"></p>';
   }
-  $("hadTabs").addEventListener("click", e => { const b = e.target.closest("[data-htab]"); if (b) hkTab(b.dataset.htab); });
-  $("hkBody").addEventListener("click", e => {
-    const top = () => window.scrollTo(0, 0);
-    const bk = e.target.closest("[data-hkb]"); if (bk) { HK.book = bk.dataset.hkb; HK.ch = null; HK.pg = 0; hkSave(); renderKutub(); top(); return; }
-    const c = e.target.closest("[data-hkc]"); if (c) { HK.ch = +c.dataset.hkc; HK.pg = 0; hkSave(); renderKutub(); top(); return; }
-    const o = e.target.closest("[data-hko]"); if (o) { HK.show[o.dataset.hko] = !HK.show[o.dataset.hko]; if (!HK.show.a && !HK.show.u && !HK.show.e) HK.show.u = true; hkSave(); renderKutub(); return; }
-    const p = e.target.closest("[data-hkp]"); if (p && !p.disabled) { HK.pg += +p.dataset.hkp; hkSave(); renderKutub(); top(); return; }
-    if (e.target.closest("#hkGo")) {
-      const n = parseInt($("hkNum").value, 10), book = HK.idx.find(b => b.k === HK.book), msg = $("hkGoMsg");
-      const i = book.ch.findIndex(c => c.lo && n >= c.lo && n <= c.hi);
-      if (!n || i < 0) { msg.hidden = false; msg.textContent = "Ye number nahi mila."; return; }
-      HK.ch = i; HK.pg = 0; HK.jump = n; hkSave(); renderKutub(); window.scrollTo(0, 0); return;
+  const hsRow = (r, b) => '<button class="hs-row" data-hsr="' + r.k + ':' + r.ci + ':' + r.p + '"><span class="hs-no">' + esc(b.te.replace("Sahih ", "").replace("Sunan ", "").replace("Jami at-", "")) + ' ' + r.n + '</span><span class="hs-t" lang="ur" dir="rtl">' + esc(r.h || b.ch[r.ci].t) + '</span>' + (r.sn ? '<span class="hs-sn" dir="auto">' + esc(r.sn) + '</span>' : '') + '<small lang="ur" dir="rtl">' + esc(b.ch[r.ci].t) + '</small></button>';
+  async function hsDeep() {
+    if (HS.running || HS.numQ) return; HS.running = true; HS.stop = false; const q = HS.q, alts = hsExpand(q), start = HS.rows || {};
+    const nameList = []; HK.idx.forEach(b => { const seen = {}; b.ch.forEach(c => { if (!seen[c.f]) { seen[c.f] = 1; nameList.push([b.k, c.f]); } }); });
+    hsPaint(); let done = 0;
+    const lat = alts.every(ws => ws.every(w => /^[\x00-\x7f]+$/.test(w)));
+    for (const [k, f] of nameList) {
+      if (HS.stop || HS.q !== q) break;
+      let data; try { data = await hkLoad(f); } catch (e) { continue; }
+      const b = bookOf(k), byId = {}; b.ch.forEach((c, ci) => { byId[String(c.id)] = ci; });
+      const rows = HS.rows[k] || (HS.rows[k] = []), have = {}; rows.forEach(r => { have[r.ci + ":" + r.p] = r; });
+      Object.keys(data).forEach(id => { const ci = byId[id]; data[id].forEach((h, p) => {
+        const txt = lat ? hkNorm(h.e) : hkNorm((h.u || "") + " " + (h.a || "") + " " + (h.e || ""));
+        if (!hsMatch(txt, alts)) return;
+        const sn = ((lat ? h.e : h.u) || h.e || h.a || "").slice(0, 110), ex = have[ci + ":" + p];
+        if (ex) ex.sn = sn; else { const r = { k, n: +(String(h.no).match(/(\d+)\s*$/) || [0, 0])[1], ci, p, h: h.h, sn }; rows.push(r); have[ci + ":" + p] = r; }
+      }); });
+      done++; const pr = $("hsProg"); if (pr) pr.textContent = "Scan: " + done + " / " + nameList.length + " hisse…";
+      if (done % 6 === 0) { const keep = HS.book; hsPaint(); HS.book = keep; }
+      await new Promise(r => setTimeout(r, 0));
     }
+    if (HS.q === q) { HS.running = false; HS.deep = !HS.stop; HS.rows = HS.rows; Object.keys(HS.rows).forEach(k => HS.rows[k].sort((x, y) => x.n - y.n)); hsPaint(); const pr = $("hsProg"); if (pr) pr.textContent = HS.stop ? "Ruk gaya." : "Poora scan mukammal."; }
+    HS.running = false;
+  }
+  async function hsOpen(k, ci, p) {
+    const b = bookOf(k), ch = b.ch[ci]; HS.cur = { k, ci, p };
+    $("hkModal").hidden = false; $("hkBook").textContent = (b.te + " · " + b.tu).toUpperCase(); $("hkTitle").textContent = ch.t; $("hkRead").innerHTML = '<p class="times-note">Load ho raha hai…</p>';
+    let data; try { data = await hkFile(ch.f); } catch (e) { $("hkRead").innerHTML = '<p class="times-note">Ye hadith load nahi hui. Internet check karke dobara koshish karo.</p>'; return; }
+    const list = data[String(ch.id)] || [], h = list[p]; if (!h) return;
+    const sh = HK.show;
+    $("hkRead").innerHTML = '<div class="hk-opts"><button class="chip' + (sh.a ? " active" : "") + '" data-hko="a">عربی</button><button class="chip' + (sh.u ? " active" : "") + '" data-hko="u">اردو</button><button class="chip' + (sh.e ? " active" : "") + '" data-hko="e">English</button><span>' + (p + 1) + ' / ' + list.length + '</span></div>' +
+      '<section class="hk-card"><div class="hk-top"><b>' + esc(h.no) + '</b>' + (h.g ? '<span lang="ur">' + esc(h.g) + '</span>' : "") + '</div>' + (h.h ? '<p class="hk-h" lang="ur" dir="rtl">' + esc(h.h) + '</p>' : "") +
+      (sh.a && h.a ? '<p class="hk-ar" lang="ar" dir="rtl">' + esc(h.a) + '</p>' : "") + (sh.u && h.u ? '<p class="hk-ur" lang="ur" dir="rtl">' + esc(h.u) + '</p>' : "") + (sh.e && h.e ? '<p class="hk-en" dir="ltr">' + esc(h.e) + '</p>' : "") + '</section>' +
+      '<div class="sr-pn"><button class="secondary-btn" data-hkn="1"' + (p >= list.length - 1 ? " disabled" : "") + '>‹ Agla</button><button class="secondary-btn" data-hkn="-1"' + (p <= 0 ? " disabled" : "") + '>Pichla ›</button></div>';
+  }
+  function hsTopics() { $("hsTopics").innerHTML = HS_TOPICS.map((t, i) => '<button class="chip" data-hst="' + i + '"><span lang="ur">' + t[0] + '</span> · ' + t[2].split(" ")[0] + '</button>').join(""); }
+  hsTopics();
+  const hsSubmit = () => { const q = $("hsInput").value; hsRun(q); };
+  $("hsGo").addEventListener("click", hsSubmit);
+  $("hsInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("hsInput").blur(); hsSubmit(); } });
+  $("hsInput").addEventListener("search", () => { if (!$("hsInput").value) hsRun(""); });
+  $("hsTopics").addEventListener("click", e => { const b = e.target.closest("[data-hst]"); if (!b) return; const t = HS_TOPICS[+b.dataset.hst]; $("hsInput").value = t[0]; hsRun(t[0]); });
+  $("hsOut").addEventListener("click", e => {
+    if (e.target.closest("#hsClear")) { HS.stop = true; $("hsInput").value = ""; hsRun(""); return; }
+    if (e.target.closest("#hsDeep")) { hsDeep(); return; }
+    if (e.target.closest("#hsStop")) { HS.stop = true; return; }
+    const bk = e.target.closest("[data-hsb]"); if (bk) { HS.book = bk.dataset.hsb; HS.pg = 0; hsPaint(); window.scrollTo(0, 0); return; }
+    if (e.target.closest("#hsBooks")) { HS.book = null; hsPaint(); return; }
+    const pg = e.target.closest("[data-hsp]"); if (pg && !pg.disabled) { HS.pg += +pg.dataset.hsp; hsPaint(); window.scrollTo(0, 0); return; }
+    const r = e.target.closest("[data-hsr]"); if (r) { const x = r.dataset.hsr.split(":"); hsOpen(x[0], +x[1], +x[2]); }
   });
-  $("hkBack").addEventListener("click", () => { if (HK.ch !== null) HK.ch = null; else HK.book = null; HK.pg = 0; hkSave(); renderKutub(); window.scrollTo(0, 0); });
+  $("hkClose").addEventListener("click", () => { $("hkModal").hidden = true; });
+  $("hkModal").addEventListener("click", e => {
+    if (e.target === $("hkModal")) { $("hkModal").hidden = true; return; }
+    const o = e.target.closest("[data-hko]"); if (o && HS.cur) { HK.show[o.dataset.hko] = !HK.show[o.dataset.hko]; if (!HK.show.a && !HK.show.u && !HK.show.e) HK.show.u = true; hsOpen(HS.cur.k, HS.cur.ci, HS.cur.p); return; }
+    const n = e.target.closest("[data-hkn]"); if (n && !n.disabled && HS.cur) hsOpen(HS.cur.k, HS.cur.ci, HS.cur.p + +n.dataset.hkn);
+  });
 
   // ---------- Editable content (Kids duain / Islam seekhain): shared by everybody, only the admin can change ----------
   const CKEY = "qaza-salah-content-v1";

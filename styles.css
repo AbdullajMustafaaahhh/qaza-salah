@@ -719,3 +719,15 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 @keyframes scRip{from{transform:scale(.3);opacity:.9}to{transform:scale(3.4);opacity:0}}
 .sc-drop{animation:scDrop .7s ease-out forwards}
 @keyframes scDrop{0%{transform:translate(0,0);opacity:1}60%{transform:translate(var(--dx),-16px);opacity:1}100%{transform:translate(var(--dx),2px);opacity:0}}
+
+/* v7.4 hadith search */
+.hs-box{display:flex;gap:8px;margin:0 0 10px}.hs-box .text-input{flex:1;min-width:0}
+.hs-topics{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.hs-topics .chip span{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif}
+.hs-head{display:flex;gap:10px;align-items:center;margin:4px 0 10px;font-size:13px;color:var(--muted)}
+.hs-sub{display:flex;gap:10px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.hs-cnt{background:var(--accent);color:var(--on-accent);border-radius:999px;font-size:12px;font-weight:700;padding:2px 9px;margin-right:6px}
+.hs-row{display:block;width:100%;text-align:right;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 8px;color:var(--ink)}
+.hs-no{display:block;text-align:left;font-size:12px;font-weight:700;color:var(--accent)}
+.hs-t{display:block;font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.2}
+.hs-sn{display:block;font-size:12px;line-height:1.5;color:var(--muted);margin:2px 0}.hs-row small{display:block;font-size:12px;color:var(--muted);font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;line-height:2}
+.hs-deep{width:100%;margin:10px 0 4px}.hs-pg{font-size:12px;color:var(--muted);align-self:center}

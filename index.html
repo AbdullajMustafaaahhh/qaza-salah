@@ -179,16 +179,11 @@
         <div><p class="eyebrow">AHADEES</p><h2>Hadith</h2></div>
         <button class="today-btn" id="hadithQuranBtn">☪ Quran</button>
       </div>
-      <div class="chips" id="hadTabs"><button class="chip active" data-htab="sel">Chuni hui · منتخب</button><button class="chip" data-htab="kutub">Sihah Sitta · صحاح ستہ</button></div>
-      <div id="hadSel">
-      <div class="chips had-chips" id="hadChips"></div>
-      <div id="hadList"></div>
-      <p class="times-note">Hawale (kitab aur number) apni yaad se likhe hain. Kisi masle mein kisi mustanad aalim se zaroor poochein.</p>
-      </div>
-      <div id="hadKutub" hidden>
-        <div class="sr-nav" id="hkNav" hidden><button class="secondary-btn" id="hkBack">‹ Back</button></div>
-        <div id="hkBody"></div>
-      </div>
+      <div class="hs-box"><input class="text-input" id="hsInput" type="search" enterkeyhint="search" placeholder="Search · topic, word or number (e.g. نماز, prayer, Bukhari 1)" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary-btn" id="hsGo">Search</button></div>
+      <p class="az-count" id="hsSugT">Suggested topics · تجویز کردہ موضوعات</p>
+      <div class="hs-topics" id="hsTopics"></div>
+      <div id="hsOut"></div>
+      <p class="times-note">Data: eQuran Library (Sihah Sitta: Bukhari, Muslim, Abu Dawood, Nasai, Tirmizi, Ibn Majah). Kisi masle mein kisi mustanad aalim se zaroor poochein.</p>
     </section>
 
     <!-- KIDS DUAS -->
@@ -584,6 +579,15 @@
       </div>
       <p class="drawer-foot">More sections will appear here.</p>
     </nav>
+  </div>
+
+  <!-- Hadith reader (from search) -->
+  <div class="modal-backdrop" id="hkModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="hkTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><div><p class="eyebrow" id="hkBook">HADITH</p><h2 id="hkTitle" lang="ur" dir="rtl"></h2></div><button class="close-btn" id="hkClose" aria-label="Close">×</button></div>
+      <div id="hkRead"></div>
+    </section>
   </div>
 
   <!-- Ayah of the day -->
