@@ -1,4 +1,4 @@
-/* Qaza Salah Tracker - screens and buttons. Calculations live in core.js. */
+/* Sirat-e-Mustaqeem (Qaza Salah Tracker) - screens and buttons. Calculations live in core.js. */
 (() => {
   "use strict";
   const C = window.SalahCore;
@@ -529,7 +529,7 @@
     }
   }
   async function shareCode(code) {
-    const text = "Join my circle on Qaza Salah Tracker. Circle code: " + code;
+    const text = "Join my circle on Sirat-e-Mustaqeem. Circle code: " + code;
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(text); toast("Code copied: " + code); } catch (e) { toast("Circle code: " + code); }
   }
@@ -1029,7 +1029,7 @@
     $("tasBars").innerHTML = bars; if ($("tasBars2")) $("tasBars2").innerHTML = bars;
   }
   const tasDayOpen = e => { const b = e.target.closest("[data-wd]"); if (!b) return; e.stopPropagation(); tFilter = "day"; tDay = Number(b.dataset.wd); showView("tasbeeh"); renderTasbeeh(); };
-  $("tasBars").addEventListener("click", tasDayOpen); $("tasBars2").addEventListener("click", tasDayOpen);
+  $("tasBars").addEventListener("click", tasDayOpen);
   function renderTasToday() {
     const el = $("tasTodayCards"); if (!el) return; tasRoll();
     const wd = todayWd(); let items = tlib.filter(t => t.slot === "weekday" && t.weekday === wd);
@@ -1037,7 +1037,7 @@
     el.hidden = !items.length; $("tasTodayCap").hidden = !items.length;
     el.innerHTML = items.map(t => {
       const c = tcnt.counts[t.id] || 0, pc = Math.min(100, Math.round(c / t.target * 100));
-      return '<button class="tt-card" data-tt="' + esc(t.id) + '"><span class="tt-top"><b>' + esc(t.title) + '</b><span class="tt-num' + (c >= t.target ? " full" : "") + '">' + fmtN(c) + ' / ' + fmtN(t.target) + (c >= t.target ? " ✓" : "") + '</span></span><span class="tt-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</span><span class="tt-bar"><i style="width:' + pc + '%"></i></span><small>' + WEEKDAYS[wd] + ' · <span lang="ur">' + WD_UR[wd] + '</span> · tap to count</small></button>';
+      return '<button class="tt-card" data-tt="' + esc(t.id) + '"><span class="tt-top"><b>' + esc(t.title) + '</b><span class="tt-num' + (c >= t.target ? " full" : "") + '">' + fmtN(c) + ' / ' + fmtN(t.target) + (c >= t.target ? " ✓" : "") + '</span></span><span class="tt-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</span><span class="tt-bar"><i style="width:' + pc + '%"></i></span><small>' + WEEKDAYS[wd] + ' · <span lang="ur">' + WD_UR[wd] + '</span><em>tap to count</em></small></button>';
     }).join("");
   }
   const tasSave = () => { renderTasToday(); renderTasOverview(); try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
@@ -1341,7 +1341,7 @@
     document.querySelectorAll("#notifPrayers .chip").forEach(b => b.classList.toggle("active", notif.prayers.charAt(Number(b.dataset.p)) === "1"));
     $("notifOpenSub").textContent = on ? "On · " + (notif.lead ? notif.lead + " min before" : "at prayer time") : "Get an alert at prayer time, even when the app is closed.";
     if (!pushSupported()) $("notifStatus").textContent = isIOS()
-      ? "On iPhone, notifications work only from the Home Screen app (iOS 16.4 or newer). Open Qaza Salah from its Home Screen icon, not from Safari, then come back here."
+      ? "On iPhone, notifications work only from the Home Screen app (iOS 16.4 or newer). Open Sirat-e-Mustaqeem from its Home Screen icon, not from Safari, then come back here."
       : "This browser does not support notifications.";
     else if (typeof Notification !== "undefined" && Notification.permission === "denied") $("notifStatus").textContent = "Notifications are blocked for this app. On iPhone: Settings, Notifications, Qaza Salah, Allow Notifications. Then come back here.";
     else if (on) $("notifStatus").textContent = "Notifications are on for this phone. Times are for Lahore.";
@@ -1915,7 +1915,6 @@
   $("drawerClose").addEventListener("click", closeDrawer);
   $("drawer").addEventListener("click", e => { if (e.target === $("drawer")) closeDrawer(); });
   $("drawerList").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return; closeDrawer(); showView(b.dataset.go); });
-  onCard($("tasOv2"), () => showView("tasbeeh"));
   $("urNameInput").addEventListener("input", e => { try { storage.setItem("qaza-salah-urdu-name", e.target.value.trim()); } catch (x) { /* ignore */ } applyName(); });
 
   // ---------- start ----------

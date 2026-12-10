@@ -45,7 +45,7 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* ---- Splash, sync chip, text inputs ---- */
-.splash{position:fixed;inset:0;z-index:100;background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;pointer-events:none;animation:splashOut .45s ease 1.5s forwards}
+.splash{position:fixed;inset:0;z-index:100;background:#06260a url(splash-bg.jpg) center/cover no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;pointer-events:none;animation:splashOut .5s ease 3s forwards}
 .splash img{width:96px;height:96px;border-radius:24px;box-shadow:0 8px 28px rgba(36,74,124,.18);margin-bottom:22px}
 .splash p{margin:0}
 .splash-greet{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:650}
@@ -61,7 +61,7 @@ button{font:inherit;touch-action:manipulation;cursor:pointer}body{overflow-x:hid
 .text-input{display:block;width:100%;margin:0 0 8px;border:1px solid var(--line);border-radius:12px;padding:12px 13px;font-size:16px;font-family:inherit;color:var(--ink);background:var(--surface);-webkit-appearance:none;appearance:none}
 .text-input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .code-box{font-size:12px;word-break:break-all;resize:none}
-@media (prefers-reduced-motion:reduce){.splash{animation-duration:.01s;animation-delay:.6s}}
+@media (prefers-reduced-motion:reduce){.splash{animation-duration:.01s;animation-delay:3s}}
 
 /* ---- Habits (Daily Arc Challenge) ---- */
 .bottom-nav{grid-template-columns:repeat(4,1fr);padding-left:8px;padding-right:8px}
@@ -637,3 +637,15 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .tt-ar{display:block;font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:22px;line-height:1.8;text-align:center;margin:6px 0 4px}
 .tt-bar{display:block;height:9px;border-radius:9px;background:var(--line);overflow:hidden}.tt-bar i{display:block;height:100%;border-radius:9px;background:var(--accent);transition:width .35s}
 .tt-card small{display:block;font-size:11px;color:var(--muted);margin-top:6px}
+
+/* v7.0.2 splash on the new green artwork, tasbeeh card day name */
+.splash{justify-content:flex-start;padding-top:10vh}
+.splash-title{font-family:Georgia,"Times New Roman",serif;font-size:34px;font-weight:700;color:#f3ecd2!important;letter-spacing:.3px;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.splash-title-ur{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:26px;line-height:2.1;color:#f3ecd2!important;margin-bottom:10px!important}
+.splash .splash-ayah{margin-top:16px}
+.splash .splash-ar{color:#f3ecd2;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.splash .splash-ur{color:#e9f1dc}.splash .splash-en{color:#cfe0c4}.splash .splash-ref{color:#b8d2ae}
+.splash .splash-app{position:absolute;left:0;right:0;bottom:6vh;color:#8fb98a;font-size:12px;letter-spacing:.14em;margin:0!important}
+.tt-card small{text-align:center;font-size:16px;font-weight:700;color:var(--ink);margin-top:9px}
+.tt-card small span[lang]{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:20px;line-height:1.9;font-weight:400}
+.tt-card small em{font-style:normal;font-size:11px;font-weight:500;color:var(--muted);display:block;margin-top:2px}
