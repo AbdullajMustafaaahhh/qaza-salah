@@ -671,3 +671,13 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .sr-read{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;line-height:2.5;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
 .sr-read h3{font-size:1.15em;color:var(--accent);margin:0 0 10px;line-height:2.2}.sr-read p{margin:0 0 12px}
 .sr-pn{display:flex;gap:10px;margin:12px 0 80px}.sr-pn .secondary-btn{flex:1}
+
+/* v7.3 sihah sitta */
+.hk-go{display:flex;gap:8px;margin:0 0 12px}.hk-go input{flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px}
+.hk-opts{display:flex;gap:6px;align-items:center;margin:0 0 10px;flex-wrap:wrap}.hk-opts span{margin-left:auto;font-size:12px;color:var(--muted)}
+.hk-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.hk-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--accent);margin-bottom:4px}.hk-top span{font-size:14px}
+.hk-h{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.3;font-weight:700;margin:2px 0 6px}
+.hk-ar{font-family:"AmiriLocal","Amiri","Geeza Pro",serif;font-size:24px;line-height:2.2;color:var(--accent);margin:4px 0;text-align:right}
+.hk-ur{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:2.5;margin:6px 0;border-top:1px solid var(--line);padding-top:6px}
+.hk-en{font-size:14px;line-height:1.6;color:var(--muted);margin:6px 0 2px;border-top:1px solid var(--line);padding-top:6px}

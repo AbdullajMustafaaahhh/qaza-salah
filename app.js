@@ -334,7 +334,7 @@
     $("seerahSection").hidden = next !== "seerah";
     if (next === "seerah") renderSeerah();
     $("todoSection").hidden = next !== "todo";
-    if (next === "hadith") renderHadithSection();
+    if (next === "hadith") { renderHadithSection(); if (HK.tab === "kutub") renderKutub(); }
     if (next === "kids") { renderKids(); refreshContentViews(); }
     if (next === "learn") { renderLearn(learnOpen); refreshContentViews(); }
     if (next === "todo") renderTodo();
@@ -1726,6 +1726,73 @@
   $("hadOpen").addEventListener("click", () => { closeHad(); showView("hadith"); });
   $("hadithQuranBtn").addEventListener("click", () => showView("quran"));
   $("qHadithBtn").addEventListener("click", () => showView("hadith"));
+
+
+  // ---------- Sihah Sitta (eQuran Library): books -> chapters -> hadith ----------
+  const HK = { idx: null, book: null, ch: null, pg: 0, files: {}, tab: "sel", show: { a: true, u: true, e: true } };
+  const HK_KEY = "qaza-salah-hk-v1", HK_PER = 12;
+  try { const j = JSON.parse(storage.getItem(HK_KEY) || "null"); if (j) { HK.book = j.b || null; HK.ch = j.c === undefined ? null : j.c; HK.pg = j.p || 0; if (j.show) HK.show = j.show; } } catch (e) { /* ignore */ }
+  const hkSave = () => { try { storage.setItem(HK_KEY, JSON.stringify({ b: HK.book, c: HK.ch, p: HK.pg, show: HK.show })); } catch (e) { /* ignore */ } };
+  async function hkGunzip(buf) {
+    if (typeof DecompressionStream === "undefined") throw new Error("nogz");
+    const ds = new DecompressionStream("gzip"), w = ds.writable.getWriter(); w.write(buf); w.close();
+    return JSON.parse(await new Response(ds.readable).text());
+  }
+  async function hkFile(name) {
+    if (!HK.files[name]) { const r = await fetch("hadith/" + name + ".hz"); if (!r.ok) throw new Error("http " + r.status); HK.files[name] = await hkGunzip(await r.arrayBuffer()); }
+    return HK.files[name];
+  }
+  function hkTab(t) {
+    HK.tab = t;
+    document.querySelectorAll("#hadTabs [data-htab]").forEach(b => b.classList.toggle("active", b.dataset.htab === t));
+    $("hadSel").hidden = t !== "sel"; $("hadKutub").hidden = t !== "kutub";
+    if (t === "kutub") renderKutub();
+  }
+  async function renderKutub() {
+    const body = $("hkBody");
+    try { if (!HK.idx) HK.idx = await fetchJson("hadith/index.json"); } catch (e) { body.innerHTML = '<p class="times-note">Hadith load nahi huay. Internet check karke dobara kholo.</p>'; return; }
+    if (view !== "hadith" || HK.tab !== "kutub") return;
+    const book = HK.book && HK.idx.find(b => b.k === HK.book);
+    $("hkNav").hidden = !book;
+    if (!book) {
+      body.innerHTML = HK.idx.map(b => '<button class="learn-card" data-hkb="' + b.k + '"><span class="learn-ic">❝</span><span class="learn-t"><b>' + esc(b.te) + '</b><span lang="ur">' + esc(b.tu) + ' · ' + b.total + ' hadith · ' + b.ch.length + ' abwab</span></span><span class="arrow">›</span></button>').join("") +
+        '<p class="times-note">Data: eQuran Library (Arabic, Urdu, English). Mustanad aalim se tasdeeq zaroor karein.</p>';
+      return;
+    }
+    if (HK.ch === null) {
+      body.innerHTML = '<h3 class="learn-h1">' + esc(book.te) + ' · <span lang="ur">' + esc(book.tu) + '</span></h3>' +
+        '<div class="hk-go"><input id="hkNum" type="number" inputmode="numeric" placeholder="Hadith number" min="1"><button class="mini-btn" id="hkGo">Go</button></div><p class="times-note" id="hkGoMsg" hidden></p>' +
+        book.ch.map((c, i) => '<button class="sr-row" data-hkc="' + i + '"><span class="sr-n">' + c.n + '</span><span lang="ur" dir="rtl">' + esc(c.t) + '</span></button>').join("");
+      return;
+    }
+    const ch = book.ch[HK.ch]; if (!ch) { HK.ch = null; renderKutub(); return; }
+    body.innerHTML = '<p class="times-note">Load ho raha hai…</p>';
+    let data; try { data = await hkFile(ch.f); } catch (e) { body.innerHTML = '<p class="times-note">Ye hissa load nahi hua. Internet check karke dobara koshish karo (iPhone iOS 16.4 ya naya chahiye).</p>'; return; }
+    if (view !== "hadith" || HK.tab !== "kutub" || HK.ch === null) return;
+    const list = data[String(ch.id)] || [], pages = Math.max(1, Math.ceil(list.length / HK_PER));
+    if (HK.jump) { const ji = list.findIndex(h => parseInt((String(h.no).match(/(\d+)\s*$/) || [])[1], 10) === HK.jump); if (ji >= 0) HK.pg = Math.floor(ji / HK_PER); HK.jump = 0; }
+    HK.pg = Math.min(HK.pg, pages - 1);
+    const part = list.slice(HK.pg * HK_PER, HK.pg * HK_PER + HK_PER), sh = HK.show;
+    body.innerHTML = '<h3 class="learn-h1" lang="ur" dir="rtl">' + esc(ch.t) + '</h3><div class="hk-opts"><button class="chip' + (sh.a ? " active" : "") + '" data-hko="a">عربی</button><button class="chip' + (sh.u ? " active" : "") + '" data-hko="u">اردو</button><button class="chip' + (sh.e ? " active" : "") + '" data-hko="e">English</button><span>' + (HK.pg + 1) + ' / ' + pages + '</span></div>' +
+      part.map(h => '<section class="hk-card"><div class="hk-top"><b>' + esc(h.no) + '</b>' + (h.g ? '<span lang="ur">' + esc(h.g) + '</span>' : "") + '</div>' + (h.h ? '<p class="hk-h" lang="ur" dir="rtl">' + esc(h.h) + '</p>' : "") +
+        (sh.a && h.a ? '<p class="hk-ar" lang="ar" dir="rtl">' + esc(h.a) + '</p>' : "") + (sh.u && h.u ? '<p class="hk-ur" lang="ur" dir="rtl">' + esc(h.u) + '</p>' : "") + (sh.e && h.e ? '<p class="hk-en" dir="ltr">' + esc(h.e) + '</p>' : "") + '</section>').join("") +
+      '<div class="sr-pn"><button class="secondary-btn" data-hkp="1"' + (HK.pg >= pages - 1 ? " disabled" : "") + '>‹ Agla</button><button class="secondary-btn" data-hkp="-1"' + (HK.pg <= 0 ? " disabled" : "") + '>Pichla ›</button></div>';
+  }
+  $("hadTabs").addEventListener("click", e => { const b = e.target.closest("[data-htab]"); if (b) hkTab(b.dataset.htab); });
+  $("hkBody").addEventListener("click", e => {
+    const top = () => window.scrollTo(0, 0);
+    const bk = e.target.closest("[data-hkb]"); if (bk) { HK.book = bk.dataset.hkb; HK.ch = null; HK.pg = 0; hkSave(); renderKutub(); top(); return; }
+    const c = e.target.closest("[data-hkc]"); if (c) { HK.ch = +c.dataset.hkc; HK.pg = 0; hkSave(); renderKutub(); top(); return; }
+    const o = e.target.closest("[data-hko]"); if (o) { HK.show[o.dataset.hko] = !HK.show[o.dataset.hko]; if (!HK.show.a && !HK.show.u && !HK.show.e) HK.show.u = true; hkSave(); renderKutub(); return; }
+    const p = e.target.closest("[data-hkp]"); if (p && !p.disabled) { HK.pg += +p.dataset.hkp; hkSave(); renderKutub(); top(); return; }
+    if (e.target.closest("#hkGo")) {
+      const n = parseInt($("hkNum").value, 10), book = HK.idx.find(b => b.k === HK.book), msg = $("hkGoMsg");
+      const i = book.ch.findIndex(c => c.lo && n >= c.lo && n <= c.hi);
+      if (!n || i < 0) { msg.hidden = false; msg.textContent = "Ye number nahi mila."; return; }
+      HK.ch = i; HK.pg = 0; HK.jump = n; hkSave(); renderKutub(); window.scrollTo(0, 0); return;
+    }
+  });
+  $("hkBack").addEventListener("click", () => { if (HK.ch !== null) HK.ch = null; else HK.book = null; HK.pg = 0; hkSave(); renderKutub(); window.scrollTo(0, 0); });
 
   // ---------- Editable content (Kids duain / Islam seekhain): shared by everybody, only the admin can change ----------
   const CKEY = "qaza-salah-content-v1";
