@@ -771,3 +771,9 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .sr-nav{margin:6px 0}.az-sub{font-weight:700;margin:12px 0 4px;font-size:13px}
 #scPlants g{will-change:transform}
 .gr-n{display:flex;flex-direction:column;align-items:center;line-height:1.1}.gr-n b{font-size:34px}.gr-n span{font-size:12px;font-weight:500;color:var(--muted)}
+/* floating dark-green bottom bar */
+.bottom-nav{width:min(calc(100% - 24px),496px);bottom:calc(10px + env(safe-area-inset-bottom));padding:9px 6px;border:0;border-radius:26px;background:#0d4a3a;backdrop-filter:none;box-shadow:0 10px 28px rgba(8,40,30,.35)}
+.bottom-nav .nav-item{color:#bcd5ca}.bottom-nav .nav-item.active{color:#f4b73f}.bottom-nav .nav-item.active small{font-weight:800}
+.bottom-nav.seven{grid-template-columns:repeat(7,1fr);padding-left:2px;padding-right:2px}.bottom-nav.seven .nav-item small{font-size:8.5px}.bottom-nav.seven .ni-i,.bottom-nav.seven .ni-i svg{width:22px;height:22px}
+.nav-dot{background:#ff6b57}
+.app-shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}

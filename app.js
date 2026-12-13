@@ -280,8 +280,7 @@
       go: async v => { try { storage.setItem("qaza-salah-urdu-name", v.trim()); } catch (e) { /* ignore */ } applyName(); } });
     $("circleInput").setAttribute("lang", "ur"); $("circleInput").setAttribute("dir", "rtl");
   }
-  function updateNav() {
-  }
+  function updateNav() { const on = !!(typeof cloudOn !== "undefined" && cloudOn); $("chatNav").hidden = !on; document.querySelector(".bottom-nav").classList.toggle("seven", on); }
 
   // ---------- navigation ----------
   const LASTKEY = "qaza-salah-last-view-v1";
@@ -307,7 +306,7 @@
     navDepth = st.d || 0; showView(st.v === "chat" ? "chats" : st.v, { pop: true });
   });
   // which bottom tab lights up for which screen
-  function tabFor(v) { if (v === "overview" || v === "quran" || v === "namaz" || v === "explore") return v; if (v === "qaza" || v === "current") return "namaz"; return "explore"; }
+  function tabFor(v) { if (v === "overview" || v === "quran" || v === "namaz" || v === "explore") return v; if (v === "qaza" || v === "current") return "namaz"; if (v === "chats" || v === "chat" || v === "circles") return !$("chatNav").hidden ? "chats" : "explore"; return "explore"; }
   function showView(next, opts) {
     opts = opts || {};
     if (typeof wizardGate === "function" && wzReady && wizardGate(next)) next = "overview";
@@ -1158,9 +1157,9 @@
     return out;
   }
   const scEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k])); if (parent) parent.appendChild(e); return e; };
-  function scTree(g, k) {
+  function scTree(g, k, noShadow) {
     const palm = k % 3 === 1, hue = [["#3f8f3c", "#4fa646"], ["#2f7d45", "#44a05a"], ["#5a9a2f", "#74b73c"]][k % 3];
-    if (SC.P <= 300) scEl("ellipse", { cx: 0, cy: 0, rx: 15, ry: 4, fill: "rgba(30,60,20,.28)" }, g);
+    if (!noShadow) scEl("ellipse", { cx: 0, cy: 0, rx: 15, ry: 4, fill: "rgba(30,60,20,.28)" }, g);
     if (palm) {
       scEl("path", { d: "M-2.5 0 Q5 -30 0 -62 L4.5 -62 Q10 -30 2.5 0Z", fill: "#8a6a42" }, g);
       [[-34, -8], [-12, -22], [14, -22], [36, -8], [0, -26]].forEach(l => scEl("path", { d: "M2 -62 Q" + (2 + l[0] * .6) + " " + (-62 + l[1] - 10) + " " + (2 + l[0]) + " " + (-62 + l[1] + 14), stroke: hue[k % 2], "stroke-width": 6, "stroke-linecap": "round", fill: "none" }, g));
@@ -1176,15 +1175,12 @@
       '<g id="scGrass" style="transform-origin:180px 378px"><ellipse cx="180" cy="378" rx="200" ry="82" fill="#6faa45"/><ellipse cx="180" cy="384" rx="170" ry="62" fill="#7dbb4e"/></g>' +
       '<g id="scSide"></g><g id="scBirds" opacity="0"><path d="M60 70 q6 -7 12 0 q6 -7 12 0" stroke="#4d5560" fill="none" stroke-width="1.6"/><path d="M290 48 q5 -6 10 0 q5 -6 10 0" stroke="#4d5560" fill="none" stroke-width="1.6"/></g>' +
       '<ellipse cx="180" cy="380" rx="76" ry="22" fill="#a07a4a"/><ellipse cx="180" cy="379" rx="70" ry="18" fill="#58a9d3"/><ellipse cx="170" cy="376" rx="30" ry="6" fill="rgba(255,255,255,.28)"/>' +
-      '<g id="scRip"></g><g id="scPlants"></g><g id="scCamel" opacity="0"></g>' +
+      '<g id="scRip"></g><g id="scPlants"></g>' +
       '<circle cx="180" cy="120" r="94" fill="none" stroke="rgba(60,70,80,.18)" stroke-width="1"/><g id="scBeads"></g><g id="scFall"></g>' +
       '<path d="M180 218 q-6 8 0 16 q6 -8 0 -16z" fill="#c9a24a"/>';
+    const defs = svg.querySelector("defs"); for (let v = 0; v < 3; v++) { const dg = scEl("g", { id: "scT" + v }, defs); scTree(dg, v, true); }
     const side = $("scSide");
     [[22, 0.9], [338, 0.9]].forEach((p, i) => { const g = scEl("g", { transform: "translate(" + p[0] + " 330) scale(" + (i ? -p[1] : p[1]) + " " + p[1] + ")" }, side); scTree(g, 1); });
-    const camel = $("scCamel"); const cg = scEl("g", { transform: "translate(262 392)" }, camel);
-    scEl("ellipse", { cx: 0, cy: -16, rx: 17, ry: 9, fill: "#b98450" }, cg); scEl("ellipse", { cx: -4, cy: -27, rx: 6, ry: 6, fill: "#b98450" }, cg);
-    scEl("path", { d: "M12 -22 Q22 -36 24 -44 L28 -44 Q27 -34 19 -20Z", fill: "#b98450" }, cg); scEl("circle", { cx: 27, cy: -45, r: 4, fill: "#b98450" }, cg);
-    [[-9, 0], [-3, 0], [7, 0], [13, 0]].forEach(l => scEl("rect", { x: l[0] - 1.5, y: -10, width: 3, height: 12, fill: "#a5713f", rx: 1 }, cg));
     SC.id = null; SC.N = 0; SC.P = 0;
   }
   const SC_PALMS = [[22, 330, 1], [338, 330, 1], [48, 440, 0.8], [312, 442, 0.8], [92, 304, 0.7], [268, 304, 0.7], [16, 400, 0.85], [344, 398, 0.85], [128, 456, 0.75], [236, 456, 0.75]];
@@ -1196,7 +1192,7 @@
     SC.P = P; scBuildPalms(T);
     const pl = $("scPlants"); pl.innerHTML = ""; SC.plants = []; SC.pos = scPositions(P);
     SC.pos.map((p, k) => ({ p, k })).sort((a, b) => a.p[1] - b.p[1]).forEach(o => {
-      const g = scEl("g", { class: "sc-plant" }, pl); g.style.transform = "translate(" + o.p[0] + "px," + o.p[1] + "px) scale(0)"; scTree(g, o.k); SC.plants[o.k] = g;
+      const g = scEl("g", { class: "sc-plant" }, pl); g.style.transform = "translate(" + o.p[0] + "px," + o.p[1] + "px) scale(0)"; if (P > 100) scEl("use", { href: "#scT" + (o.k % 3) }, g); else scTree(g, o.k); SC.plants[o.k] = g;
     });
   }
   function scBuildRing(N) {
@@ -1226,7 +1222,7 @@
   }
   function scUpdate(t, c, animate) {
     if (!$("tasSvg").firstChild) scBuildAll();
-    const T = t.target, win = T > 100, N = Math.min(T, 100), P = win ? Math.min(T, 1000) : N;
+    const T = t.target, win = T > 100, N = Math.min(T, 100), P = win ? Math.min(T, 10000) : N;
     if (SC.id !== t.id || SC.N !== N || SC.win !== win) { scBuildRing(N); SC.id = t.id; SC.done = -1; SC.cycle = -1; SC.win = win; animate = false; }
     if (SC.P !== P || SC.T !== T) { SC.T = T; scBuildPlants(P, T); SC.sty = []; }
     const cycle = c > 0 ? Math.floor((c - 1) / T) : 0, shown = c - cycle * T;
@@ -1245,7 +1241,7 @@
       for (let b = 0; b < N; b++) { const el = beads[b]; if (b < done) el.style.opacity = "0"; else { el.style.opacity = "1"; el.style.transform = "rotate(" + scAngle(b - done, N) + "deg)"; } }
     }
     if (cycle !== SC.cycle) requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("sc-nt")));
-    const M = P >= 100 ? Math.max(30, Math.round(P * 0.3)) : Math.max(3, Math.round(P * 0.3)), base = P > 100 ? 0.5 * Math.pow(100 / P, 0.4) : 0.5;
+    const M = P >= 100 ? 30 : Math.max(3, Math.round(P * 0.3)), base = P > 100 ? 0.5 * Math.pow(100 / P, 0.4) : 0.5;
     for (let k = 0; k < P; k++) {
       const g = SC.plants[k], p = SC.pos[k]; if (!g || !p) continue;
       const age = units - k, gr = age <= 0 ? 0 : Math.min(1, age / M), sc = age <= 0 ? 0 : 0.1 + 0.9 * gr;
@@ -1256,7 +1252,7 @@
     const prog = Math.min(1, total / P);
     { const gx = T > 100 ? 1 + 0.45 * Math.min(1, (T - 100) / 900) : 1; $("scGrass").style.transform = "scale(" + ((0.5 + 0.5 * prog) * gx).toFixed(3) + ")"; }
     const frac = win ? (cycle * T + shown) / T : prog;
-    SC.palms.forEach((g, i) => g.setAttribute("opacity", cycle > 0 || frac >= (i < 2 ? 0.2 : 0.2 + (i - 1) * 0.08) ? 1 : 0)); $("scBirds").setAttribute("opacity", frac >= 0.5 || cycle > 0 ? 1 : 0); $("scCamel").setAttribute("opacity", frac >= 0.8 || cycle > 0 ? 1 : 0);
+    SC.palms.forEach((g, i) => g.setAttribute("opacity", cycle > 0 || frac >= (i < 2 ? 0.2 : 0.2 + (i - 1) * 0.08) ? 1 : 0)); $("scBirds").setAttribute("opacity", frac >= 0.5 || cycle > 0 ? 1 : 0);
     if (animate && SC.done >= 0 && done === SC.done + 1 && cycle === SC.cycle) scDrop(done);
     SC.done = done; SC.cycle = cycle; SC.total0 = total;
   }
