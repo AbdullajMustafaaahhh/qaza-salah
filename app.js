@@ -161,6 +161,7 @@
       `<span class="pbar-track"><i style="width:${q.perPrayerPct[i]}%;background:${COLORS[i]}"></i></span>` +
       `<span class="pbar-count tot">${fmtN(q.perPrayer[i])}/${fmtN(Math.round(q.perPrayerTotal))}</span></span>`).join("");
     renderHabitStats();
+    if (typeof renderGoalCard === "function") { try { renderGoalCard(); } catch (e) { /* not ready yet */ } }
     if (typeof renderInsights === "function") { try { renderInsights(); } catch (e) { /* not ready yet */ } }
     $("todayLabel").textContent = now().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   }
@@ -280,14 +281,11 @@
     $("circleInput").setAttribute("lang", "ur"); $("circleInput").setAttribute("dir", "rtl");
   }
   function updateNav() {
-    $("chatNav").hidden = !cloudOn;
-    document.querySelector(".bottom-nav").classList.toggle("five", !cloudOn);
-    document.querySelector(".bottom-nav").classList.toggle("six", cloudOn);
   }
 
   // ---------- navigation ----------
   const LASTKEY = "qaza-salah-last-view-v1";
-  const VIEWS = ["overview", "habits", "qaza", "current", "circles", "tasbeeh", "quran", "hadith", "seerah", "kids", "learn", "todo", "chats"];
+  const VIEWS = ["overview", "explore", "namaz", "duas", "goals", "habits", "qaza", "current", "circles", "tasbeeh", "quran", "hadith", "seerah", "kids", "learn", "todo", "chats"];
   var navDepth = 0, lockY = 0, lockOn = false;
   const overlays = () => Array.from(document.querySelectorAll(".modal-backdrop, .drawer-backdrop"));
   function overlayOpen() { return overlays().some(m => !m.hidden); }
@@ -308,6 +306,8 @@
     if (!st || !st.v) { navDepth = 0; showView("overview", { pop: true }); return; }
     navDepth = st.d || 0; showView(st.v === "chat" ? "chats" : st.v, { pop: true });
   });
+  // which bottom tab lights up for which screen
+  function tabFor(v) { if (v === "overview" || v === "quran" || v === "namaz" || v === "explore") return v; if (v === "qaza" || v === "current") return "namaz"; return "explore"; }
   function showView(next, opts) {
     opts = opts || {};
     if (typeof wizardGate === "function" && wzReady && wizardGate(next)) next = "overview";
@@ -317,8 +317,17 @@
     if (next !== "chat") { try { storage.setItem(LASTKEY, next); } catch (e) { /* ignore */ } }
     if (!opts.pop && next !== prevView) { navDepth++; try { history.pushState({ v: next, d: navDepth }, ""); } catch (e) { /* ignore */ } }
     if (next === "habits") habitDate = todayKey();
-    document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === (next === "chat" ? "chats" : next)));
+    { const tab = tabFor(next); document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === tab)); }
     $("overviewSection").hidden = next !== "overview";
+    $("exploreSection").hidden = next !== "explore";
+    $("namazSection").hidden = next !== "namaz";
+    $("duasSection").hidden = next !== "duas";
+    $("goalsSection").hidden = next !== "goals";
+    if (next === "explore") renderExplore();
+    if (next === "namaz") renderNamazHub();
+    if (next === "duas") renderDuas();
+    if (next === "goals") renderGoals();
+    if (next === "hadith" && !$("hsBooks").firstChild) hsHome();
     $("habitsSection").hidden = next !== "habits";
     $("trackerSection").hidden = next !== "qaza" && next !== "current";
     $("circlesSection").hidden = next !== "circles";
@@ -709,7 +718,7 @@
     const r = habits.removeHabit(id);
     if (!r.ok) toast(r.error); else habitsChanged();
   });
-  document.querySelectorAll(".nav-item").forEach(b => b.addEventListener("click", () => showView(b.dataset.tab)));
+  document.querySelectorAll(".nav-item").forEach(b => b.addEventListener("click", () => { const t = b.dataset.tab; if (t === "qibla") openQibla(); else if (t === "settings") openSettings(); else showView(t); }));
   $("prevMonth").addEventListener("click", () => shiftMonth(-1));
   $("nextMonth").addEventListener("click", () => shiftMonth(1));
   $("todayBtn").addEventListener("click", () => {
@@ -847,7 +856,7 @@
     if (!$("confirmModal").hidden) closeConfirm(false);
     else if (!$("tasEditModal").hidden) $("tasEditModal").hidden = true;
     else if (!$("tasbihModal").hidden) closeTasbih();
-    else if (!$("drawer").hidden) closeDrawer();
+    else if (!$("logoModal").hidden) $("logoModal").hidden = true;
     else if (!$("aodModal").hidden) closeAod();
     else if (!$("qiblaModal").hidden) closeQibla();
     else if (!$("notifModal").hidden) $("notifModal").hidden = true;
@@ -884,7 +893,40 @@
   const ST = window.SalahTimes;
   const TNAMES = { fajr: "Fajr", sunrise: "Sunrise", zuhr: "Zuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" };
   const TCOLOR = { fajr: COLORS[0], zuhr: COLORS[1], asr: COLORS[2], maghrib: COLORS[3], isha: COLORS[4] };
+  // ---- arc card on Overview: sun travels along the arc of the prayer that is running now ----
+  const UR_PN = { fajr: "فجر", zuhr: "ظہر", asr: "عصر", maghrib: "مغرب", isha: "عشاء" };
+  function prayerWindow() {
+    const n = ST.nowPlace(), pp = n.key.split("-").map(Number), t = ST.times(pp[0], pp[1], pp[2]), h = n.hours;
+    let name, s, e, running = true;
+    if (h < t.fajr) { const yk = ST.addDays(n.key, -1).split("-").map(Number); name = "isha"; s = ST.times(yk[0], yk[1], yk[2]).isha - 24; e = t.fajr; }
+    else if (h < t.sunrise) { name = "fajr"; s = t.fajr; e = t.sunrise; }
+    else if (h < t.zuhr) { name = "zuhr"; s = t.sunrise; e = t.zuhr; running = false; }
+    else if (h < t.asr) { name = "zuhr"; s = t.zuhr; e = t.asr; }
+    else if (h < t.maghrib) { name = "asr"; s = t.asr; e = t.maghrib; }
+    else if (h < t.isha) { name = "maghrib"; s = t.maghrib; e = t.isha; }
+    else { const tk = ST.addDays(n.key, 1).split("-").map(Number); name = "isha"; s = t.isha; e = ST.times(tk[0], tk[1], tk[2]).fajr + 24; }
+    return { name, s, e, h, running, t };
+  }
+  const arcPt = f => [170 - 140 * Math.cos(Math.PI * f), 118 - 104 * Math.sin(Math.PI * f)];
+  const arcPath = (f0, f1) => { let d = ""; const N = Math.max(2, Math.ceil((f1 - f0) * 48)); for (let i = 0; i <= N; i++) { const p = arcPt(f0 + (f1 - f0) * i / N); d += (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); } return d; };
+  const fmtLeft = hrs => { const s = Math.max(0, Math.floor(hrs * 3600)), H = Math.floor(s / 3600), M = Math.floor(s % 3600 / 60), S = s % 60; return H > 0 ? H + "h " + M + "m" : M + "m " + String(S).padStart(2, "0") + "s"; };
+  function renderArc() {
+    if (!$("arcCard")) return;
+    const w = prayerWindow(), f = Math.max(0, Math.min(1, (w.h - w.s) / (w.e - w.s))), p = arcPt(f);
+    $("arcDone").setAttribute("d", f > 0.002 ? arcPath(0, f) : ""); $("arcRest").setAttribute("d", f < 0.998 ? arcPath(f, 1) : "");
+    $("arcSun").setAttribute("cx", p[0].toFixed(1)); $("arcSun").setAttribute("cy", p[1].toFixed(1)); $("arcGlow").setAttribute("cx", p[0].toFixed(1)); $("arcGlow").setAttribute("cy", p[1].toFixed(1));
+    const nm = TNAMES[w.name];
+    $("arcName").innerHTML = (w.running ? nm.toUpperCase() : "NEXT · " + nm.toUpperCase()) + ' · <span lang="ur">' + UR_PN[w.name] + '</span>';
+    $("arcLeft").textContent = fmtLeft(w.e - w.h);
+    $("arcSub").textContent = w.running ? nm + " ka waqt khatam hone mein" : nm + " ka waqt shuru hone mein";
+    const rec = store.getRecord("current", todayKey()), FR = ["fajr", "zuhr", "asr", "maghrib", "isha"];
+    $("arcRow").innerHTML = FR.map((k, i) => '<span class="arc-t' + (w.running && k === w.name ? " cur" : "") + '"><small>' + TNAMES[k] + '</small><b>' + ST.fmt(w.t[k]).replace(/ (AM|PM)/, "") + '</b><i class="arc-dot' + (rec[i] ? " ok" : "") + '">' + (rec[i] ? "✓" : "") + '</i></span>').join("");
+    const sn = Number($("streakNow").textContent) || 0; $("arcStreak").textContent = sn + " din lagataar";
+  }
+  $("arcRow").addEventListener("click", () => showView("current"));
+  $("arcStreak").addEventListener("click", () => showView("namaz"));
   function renderTimes() {
+    renderArc();
     const n = ST.next(), cur = ST.current();
     $("timesNext").textContent = TNAMES[n.name] + (n.tomorrow ? " (tomorrow)" : "");
     $("timesCount").textContent = "in " + ST.countdown(n.left);
@@ -1046,8 +1088,7 @@
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
-  const AZ_CHIPS = [[1, "Subah · صبح"], [2, "Shaam · شام"], [3, "Jaagte waqt · جاگنا"], [4, "Sote waqt · سونا"], [5, "Namaz ke baad · نماز کے بعد"], [6, "Namaz aur masjid · نماز اور مسجد"], [7, "Ramazan · رمضان"], [8, "Rozmarra · روزمرہ"], [9, "Hifazat · حفاظت"], [10, "Shifa · شفا"], [11, "Pareshani aur rizq · پریشانی اور رزق"], [12, "Maghfirat · مغفرت"], [13, "Ghar aur khandan · خاندان"], [14, "Maut aur janaza · موت"], [15, "Qurani duain · قرآنی"], [16, "Hamd aur durood · حمد و درود"], [17, "Safar · سفر"], [18, "Hajj aur Umrah · حج و عمرہ"], [19, "Aur duain · دیگر"]];
-  const FILTERS = [["asma", "Asma-ul-Husna · اسماء الحسنیٰ"], ["all", "All · سب"], ["day", "Every day · روزانہ"], ["prayer", "After prayer · نماز کے بعد"]].concat(AZ_CHIPS.map(c => ["az" + c[0], c[1]]));
+  const FILTERS = [["asma", "Asma-ul-Husna · اسماء الحسنیٰ"], ["all", "All · سب"], ["day", "Every day · روزانہ"], ["prayer", "After prayer · نماز کے بعد"]];
   const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function tasVisible(t) {
     if (tFilter === "prayer") return t.slot.indexOf("after_") === 0;
@@ -1058,10 +1099,8 @@
     tasRoll();
     $("tasFilters").innerHTML = FILTERS.map(f => '<button class="chip' + (f[0] === tFilter ? " active" : "") + '" data-f="' + f[0] + '">' + f[1] + '</button>').join("");
     const isAs = tFilter === "asma";
-    $("asmaCard").hidden = !isAs; $("tasNote").hidden = isAs;
-    $("tasAddBtn").hidden = !tAdmin || tFilter.indexOf("az") === 0 || isAs;
-    if (isAs) { $("tasDays").hidden = true; $("tasList").innerHTML = ""; renderAsma(); return; }
-    if (tFilter.indexOf("az") === 0) { $("tasDays").hidden = true; azSec = +tFilter.slice(2); renderAzkaar(); return; }
+    $("asmaCard").hidden = !isAs; $("tasNote").hidden = false;
+    $("tasAddBtn").hidden = !tAdmin || isAs;
     const wd = todayWd(), selWd = tDay === null ? wd : tDay;
     $("tasDays").hidden = tFilter !== "day";
     if (tFilter === "day") {
@@ -1075,7 +1114,9 @@
         '<p class="tas-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</p><p class="tas-tr">' + esc(t.title) + '</p>' + (t.en ? '<p class="tas-en">' + esc(t.en) + '</p>' : '') +
         (t.ctx ? '<p class="tas-src" lang="ur" dir="auto">' + esc(t.ctx) + '</p>' : '') + '<p class="tas-stats">' + esc(tasStatLine(t.id)) + '</p></button>';
     }).join("") : '<p class="circles-empty">' + (tFilter === "day" ? WEEKDAYS[selWd] + " ki tasbeeh abhi nahi hai." : "Nothing here yet.") + '</p>';
+    if (isAs) { renderAsma(); if (asJustOpened) { asJustOpened = false; setTimeout(() => $("asmaCard").scrollIntoView({ behavior: "smooth", block: "start" }), 60); } }
   }
+  let asJustOpened = false;
   const NOTE_DEFAULT = "The same tasbeeh list for everybody. Tap one to read it and count.";
   async function refreshLib() {
     if (!cloudOn) { $("tasNote").textContent = NOTE_DEFAULT + " (Online account is not set up, so only the built-in list is shown.)"; return; }
@@ -1093,13 +1134,25 @@
 
   // ---------- Tasbeeh scene: bead ring, pond and a garden that grows ----------
   const NS = "http://www.w3.org/2000/svg", SCX = 180, SCY = 120, SCR = 100, GAPD = 26;
-  const SC = { id: null, N: 0, P: 0, pos: [], win: false, done: 0, cycle: 0, rr: 4, plants: [], total0: 0 };
+  const SC = { id: null, N: 0, P: 0, T: 0, sty: [], palms: [], pos: [], win: false, done: 0, cycle: 0, rr: 4, plants: [], total0: 0 };
   function scPositions(P) {
-    const out = [], q = Math.sqrt(100 / Math.max(P, 100));
-    for (let k = 1; k < 9000 && out.length < P; k++) {
-      const r = Math.sqrt(k), th = k * 2.39996323, x = 180 + r * 12.5 * q * Math.cos(th), y = 378 + r * 4.4 * q * Math.sin(th);
-      if (x < 16 || x > 344 || y < 318 || y > 452) continue;
-      if (Math.pow((x - 180) / 98, 2) + Math.pow((y - 384) / 34, 2) < 1) continue;
+    const out = [];
+    if (P <= 100) {
+      const q = Math.sqrt(100 / Math.max(P, 100));
+      for (let k = 1; k < 9000 && out.length < P; k++) {
+        const r = Math.sqrt(k), th = k * 2.39996323, x = 180 + r * 12.5 * q * Math.cos(th), y = 378 + r * 4.4 * q * Math.sin(th);
+        if (x < 16 || x > 344 || y < 318 || y > 452) continue;
+        if (Math.pow((x - 180) / 98, 2) + Math.pow((y - 384) / 34, 2) < 1) continue;
+        out.push([Math.round(x), Math.round(y)]);
+      }
+      return out;
+    }
+    // big garden (500 / 1000): spread over the whole ground, growing outward from the pond
+    const rmax = Math.sqrt(P * 1.35);
+    for (let k = 1; k < P * 6 && out.length < P; k++) {
+      const f = Math.sqrt(k) / rmax, th = k * 2.39996323, x = 180 + f * 172 * Math.cos(th), y = 380 + f * 80 * Math.sin(th);
+      if (x < 10 || x > 350 || y < 298 || y > 458) continue;
+      if (Math.pow((x - 180) / 96, 2) + Math.pow((y - 383) / 33, 2) < 1) continue;
       out.push([Math.round(x), Math.round(y)]);
     }
     return out;
@@ -1107,7 +1160,7 @@
   const scEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k])); if (parent) parent.appendChild(e); return e; };
   function scTree(g, k) {
     const palm = k % 3 === 1, hue = [["#3f8f3c", "#4fa646"], ["#2f7d45", "#44a05a"], ["#5a9a2f", "#74b73c"]][k % 3];
-    scEl("ellipse", { cx: 0, cy: 0, rx: 15, ry: 4, fill: "rgba(30,60,20,.28)" }, g);
+    if (SC.P <= 300) scEl("ellipse", { cx: 0, cy: 0, rx: 15, ry: 4, fill: "rgba(30,60,20,.28)" }, g);
     if (palm) {
       scEl("path", { d: "M-2.5 0 Q5 -30 0 -62 L4.5 -62 Q10 -30 2.5 0Z", fill: "#8a6a42" }, g);
       [[-34, -8], [-12, -22], [14, -22], [36, -8], [0, -26]].forEach(l => scEl("path", { d: "M2 -62 Q" + (2 + l[0] * .6) + " " + (-62 + l[1] - 10) + " " + (2 + l[0]) + " " + (-62 + l[1] + 14), stroke: hue[k % 2], "stroke-width": 6, "stroke-linecap": "round", fill: "none" }, g));
@@ -1121,7 +1174,7 @@
     svg.innerHTML = '<defs><linearGradient id="scSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86a9d1"/><stop offset=".6" stop-color="#e9d6b6"/></linearGradient><linearGradient id="scSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2c48f"/><stop offset="1" stop-color="#cfa66a"/></linearGradient><radialGradient id="scBead" cx=".35" cy=".3"><stop offset="0" stop-color="#9fe0cf"/><stop offset="1" stop-color="#3f8f86"/></radialGradient><radialGradient id="scGold" cx=".35" cy=".3"><stop offset="0" stop-color="#fff0a8"/><stop offset="1" stop-color="#d49a1c"/></radialGradient></defs>' +
       '<rect width="360" height="300" fill="url(#scSky)"/><path d="M0 290 Q60 262 130 282 T260 276 T360 284 V300 H0Z" fill="#dcc08c"/><rect y="285" width="360" height="175" fill="url(#scSand)"/>' +
       '<g id="scGrass" style="transform-origin:180px 378px"><ellipse cx="180" cy="378" rx="200" ry="82" fill="#6faa45"/><ellipse cx="180" cy="384" rx="170" ry="62" fill="#7dbb4e"/></g>' +
-      '<g id="scSide" opacity="0"></g><g id="scBirds" opacity="0"><path d="M60 70 q6 -7 12 0 q6 -7 12 0" stroke="#4d5560" fill="none" stroke-width="1.6"/><path d="M290 48 q5 -6 10 0 q5 -6 10 0" stroke="#4d5560" fill="none" stroke-width="1.6"/></g>' +
+      '<g id="scSide"></g><g id="scBirds" opacity="0"><path d="M60 70 q6 -7 12 0 q6 -7 12 0" stroke="#4d5560" fill="none" stroke-width="1.6"/><path d="M290 48 q5 -6 10 0 q5 -6 10 0" stroke="#4d5560" fill="none" stroke-width="1.6"/></g>' +
       '<ellipse cx="180" cy="380" rx="76" ry="22" fill="#a07a4a"/><ellipse cx="180" cy="379" rx="70" ry="18" fill="#58a9d3"/><ellipse cx="170" cy="376" rx="30" ry="6" fill="rgba(255,255,255,.28)"/>' +
       '<g id="scRip"></g><g id="scPlants"></g><g id="scCamel" opacity="0"></g>' +
       '<circle cx="180" cy="120" r="94" fill="none" stroke="rgba(60,70,80,.18)" stroke-width="1"/><g id="scBeads"></g><g id="scFall"></g>' +
@@ -1134,8 +1187,14 @@
     [[-9, 0], [-3, 0], [7, 0], [13, 0]].forEach(l => scEl("rect", { x: l[0] - 1.5, y: -10, width: 3, height: 12, fill: "#a5713f", rx: 1 }, cg));
     SC.id = null; SC.N = 0; SC.P = 0;
   }
-  function scBuildPlants(P) {
-    const pl = $("scPlants"); pl.innerHTML = ""; SC.plants = []; SC.pos = scPositions(P); SC.P = P;
+  const SC_PALMS = [[22, 330, 1], [338, 330, 1], [48, 440, 0.8], [312, 442, 0.8], [92, 304, 0.7], [268, 304, 0.7], [16, 400, 0.85], [344, 398, 0.85], [128, 456, 0.75], [236, 456, 0.75]];
+  function scBuildPalms(T) {
+    const n = T <= 100 ? 2 : Math.min(10, 2 + Math.round(8 * (Math.min(T, 1000) - 100) / 900)), side = $("scSide"); side.innerHTML = ""; SC.palms = [];
+    for (let i = 0; i < n; i++) { const p = SC_PALMS[i], g = scEl("g", { transform: "translate(" + p[0] + " " + p[1] + ") scale(" + (p[0] > 180 ? -p[2] * 0.9 : p[2] * 0.9) + " " + p[2] * 0.9 + ")" }, side); scTree(g, 1); SC.palms.push(g); }
+  }
+  function scBuildPlants(P, T) {
+    SC.P = P; scBuildPalms(T);
+    const pl = $("scPlants"); pl.innerHTML = ""; SC.plants = []; SC.pos = scPositions(P);
     SC.pos.map((p, k) => ({ p, k })).sort((a, b) => a.p[1] - b.p[1]).forEach(o => {
       const g = scEl("g", { class: "sc-plant" }, pl); g.style.transform = "translate(" + o.p[0] + "px," + o.p[1] + "px) scale(0)"; scTree(g, o.k); SC.plants[o.k] = g;
     });
@@ -1167,9 +1226,9 @@
   }
   function scUpdate(t, c, animate) {
     if (!$("tasSvg").firstChild) scBuildAll();
-    const T = t.target, win = T > 100, N = Math.min(T, 100), P = win ? Math.min(T, 240) : N;
+    const T = t.target, win = T > 100, N = Math.min(T, 100), P = win ? Math.min(T, 1000) : N;
     if (SC.id !== t.id || SC.N !== N || SC.win !== win) { scBuildRing(N); SC.id = t.id; SC.done = -1; SC.cycle = -1; SC.win = win; animate = false; }
-    if (SC.P !== P) scBuildPlants(P);
+    if (SC.P !== P || SC.T !== T) { SC.T = T; scBuildPlants(P, T); SC.sty = []; }
     const cycle = c > 0 ? Math.floor((c - 1) / T) : 0, shown = c - cycle * T;
     const units = (cycle * T + shown) * P / T, done = win ? shown : Math.floor(shown * N / T + 1e-9), total = Math.floor(units + 1e-9);
     const ring = $("scBeads"), beads = ring.children;
@@ -1191,12 +1250,13 @@
       const g = SC.plants[k], p = SC.pos[k]; if (!g || !p) continue;
       const age = units - k, gr = age <= 0 ? 0 : Math.min(1, age / M), sc = age <= 0 ? 0 : 0.1 + 0.9 * gr;
       const isNew = animate && k === total - 1 && total > SC.total0;
-      g.style.transitionDelay = isNew ? ".8s" : "0s"; g.style.transform = "translate(" + p[0] + "px," + p[1] + "px) scale(" + (sc * base).toFixed(3) + ")";
+      const st = "translate(" + p[0] + "px," + p[1] + "px) scale(" + (sc * base).toFixed(3) + ")";
+      if (SC.sty[k] !== st) { SC.sty[k] = st; g.style.transitionDelay = isNew ? ".8s" : "0s"; g.style.transform = st; }
     }
     const prog = Math.min(1, total / P);
-    $("scGrass").style.transform = "scale(" + (0.5 + 0.5 * prog).toFixed(3) + ")";
+    { const gx = T > 100 ? 1 + 0.45 * Math.min(1, (T - 100) / 900) : 1; $("scGrass").style.transform = "scale(" + ((0.5 + 0.5 * prog) * gx).toFixed(3) + ")"; }
     const frac = win ? (cycle * T + shown) / T : prog;
-    $("scSide").setAttribute("opacity", frac >= 0.2 || cycle > 0 ? 1 : 0); $("scBirds").setAttribute("opacity", frac >= 0.5 || cycle > 0 ? 1 : 0); $("scCamel").setAttribute("opacity", frac >= 0.8 || cycle > 0 ? 1 : 0);
+    SC.palms.forEach((g, i) => g.setAttribute("opacity", cycle > 0 || frac >= (i < 2 ? 0.2 : 0.2 + (i - 1) * 0.08) ? 1 : 0)); $("scBirds").setAttribute("opacity", frac >= 0.5 || cycle > 0 ? 1 : 0); $("scCamel").setAttribute("opacity", frac >= 0.8 || cycle > 0 ? 1 : 0);
     if (animate && SC.done >= 0 && done === SC.done + 1 && cycle === SC.cycle) scDrop(done);
     SC.done = done; SC.cycle = cycle; SC.total0 = total;
   }
@@ -1312,42 +1372,74 @@
   try { const j = JSON.parse(storage.getItem(AZO_KEY) || "null"); if (j) azOpt = { tr: !!j.tr, en: !!j.en, ur: !!j.ur }; } catch (e) { /* ignore */ }
   try { const j = JSON.parse(storage.getItem(AZK_KEY) || "null"); if (j && j.c) azCnt = j; } catch (e) { /* ignore */ }
   function azRoll() { const k = ST.nowPlace().key; if (azCnt.day !== k) azCnt = { day: k, c: {} }; }
-  async function renderAzkaar() {
-    const box = $("tasList");
-    try { if (!AZ) AZ = await fetchJson("azkaar.json"); } catch (e) { box.innerHTML = '<p class="times-note">Azkaar load nahi huay. Internet check karke dobara kholo.</p>'; return; }
-    if (tFilter.indexOf("az") !== 0) return;
-    azRoll();
-    const sec = AZ.find(x => x.id === azSec) || AZ[0], o = azOpt;
-    const multi = sec.subs.length > 1;
-    const tog = (k, l) => '<button class="chip' + (o[k] ? " active" : "") + '" data-azo="' + k + '">' + l + '</button>';
-    let last = -1, html = '<p class="az-count">' + esc(sec.te) + ' · <span lang="ur">' + esc(sec.tu) + '</span> · ' + sec.items.length + ' duain · IslamOne</p>' +
-      '<div class="az-opts">' + tog("tr", "Roman") + tog("en", "English") + tog("ur", "اردو") + '</div>';
-    sec.items.forEach(it => {
-      if (multi && it.s !== last) { last = it.s; const sb = sec.subs[it.s]; html += '<h3 class="az-sub">' + esc(sb.te) + ' · <span lang="ur">' + esc(sb.tu) + '</span></h3>'; }
-      const c = azCnt.c[it.n] || 0, note = !it.ar;
-      html += '<section class="az-card">' + (it.h || it.c ? '<p class="az-h" lang="ur" dir="rtl">' + (it.h ? esc(it.h) : "") + (it.c ? ' <b class="az-x">× ' + it.c + '</b>' : "") + '</p>' : "") +
-        (it.ar ? '<p class="az-ar" lang="ar" dir="rtl">' + esc(it.ar) + '</p>' : "") +
-        (it.tr && o.tr ? '<p class="az-tr" dir="ltr">' + esc(it.tr) + '</p>' : "") +
-        (it.ur && (o.ur || note) ? '<p class="az-ur" lang="ur" dir="rtl">' + esc(it.ur) + '</p>' : "") +
-        (it.en && (o.en || note) ? '<p class="az-en" dir="ltr">' + esc(it.en) + '</p>' : "") +
-        (it.rp ? '<p class="az-rp">' + esc(it.rp) + (it.rpu ? ' · <span lang="ur">' + esc(it.rpu) + '</span>' : "") + '</p>' : "") +
-        (it.r ? '<p class="az-ref" dir="auto">' + esc(it.r) + (it.ru ? ' · <span lang="ur">' + esc(it.ru) + '</span>' : "") + '</p>' : "") +
-        (it.bu ? '<details class="az-bg"><summary>Pas-e-manzar · پس منظر</summary><p lang="ur" dir="rtl">' + esc(it.bu) + '</p></details>' : "") +
-        (it.c ? '<button class="az-tap' + (c >= it.c ? " full" : "") + '" data-azc="' + it.n + '" data-max="' + it.c + '">' + c + ' / ' + it.c + (c >= it.c ? " ✓" : " · tap") + '</button>' : "") + '</section>';
-    });
-    box.innerHTML = html;
+  // ---------- Masnoon Duain: search + category cards + dua list ----------
+  const DU = { sec: null, q: "", n: 30, idx: null, sug: [["Safar · سفر", "سفر"], ["Sone ki dua · سونے", "سونے"], ["Istighfar · استغفار", "استغفار"]] };
+  const duaCard = it => {
+    const o = azOpt, c = azCnt.c[it.n] || 0, note = !it.ar;
+    return '<section class="az-card">' + (it.h || it.c ? '<p class="az-h" lang="ur" dir="rtl">' + (it.h ? esc(it.h) : "") + (it.c ? ' <b class="az-x">× ' + it.c + '</b>' : "") + '</p>' : "") +
+      (it.ar ? '<p class="az-ar" lang="ar" dir="rtl">' + esc(it.ar) + '</p>' : "") +
+      (it.tr && o.tr ? '<p class="az-tr" dir="ltr">' + esc(it.tr) + '</p>' : "") +
+      (it.ur && (o.ur || note) ? '<p class="az-ur" lang="ur" dir="rtl">' + esc(it.ur) + '</p>' : "") +
+      (it.en && (o.en || note) ? '<p class="az-en" dir="ltr">' + esc(it.en) + '</p>' : "") +
+      (it.rp ? '<p class="az-rp">' + esc(it.rp) + (it.rpu ? ' · <span lang="ur">' + esc(it.rpu) + '</span>' : "") + '</p>' : "") +
+      (it.r ? '<p class="az-ref" dir="auto">' + esc(it.r) + (it.ru ? ' · <span lang="ur">' + esc(it.ru) + '</span>' : "") + '</p>' : "") +
+      (it.bu ? '<details class="az-bg"><summary>Pas-e-manzar · پس منظر</summary><p lang="ur" dir="rtl">' + esc(it.bu) + '</p></details>' : "") +
+      (it.c ? '<button class="az-tap' + (c >= it.c ? " full" : "") + '" data-azc="' + it.n + '" data-max="' + it.c + '">' + c + ' / ' + it.c + (c >= it.c ? " ✓" : " · tap") + '</button>' : "") + '</section>';
+  };
+  const duaTog = () => '<div class="az-opts">' + [["tr", "Roman"], ["en", "English"], ["ur", "اردو"]].map(x => '<button class="chip' + (azOpt[x[0]] ? " active" : "") + '" data-azo="' + x[0] + '">' + x[1] + '</button>').join("") + '</div>';
+  function duaIndex() {
+    if (DU.idx) return DU.idx;
+    DU.idx = [];
+    AZ.forEach(sec => sec.items.forEach(it => DU.idx.push({ sec, it, t: hkNorm([it.h, it.ar, it.tr, it.en, it.ur, sec.te, sec.tu, sec.subs[it.s] ? sec.subs[it.s].te + " " + sec.subs[it.s].tu : ""].join(" ")) })));
+    return DU.idx;
   }
-  $("tasList").addEventListener("click", e => {
-    if (tFilter.indexOf("az") !== 0) return;
+  async function renderDuas() {
+    const body = $("duasBody");
+    try { if (!AZ) AZ = await fetchJson("azkaar.json"); } catch (e) { body.innerHTML = '<p class="times-note">Duain load nahi huin. Internet check karke dobara kholo.</p>'; return; }
+    if (view !== "duas") return;
+    azRoll();
+    $("duSug").innerHTML = DU.sug.map((s, i) => '<button class="chip" data-dsug="' + i + '">' + s[0] + '</button>').join("");
+    const inSec = DU.sec !== null, q = DU.q.trim();
+    $("duasTop").hidden = inSec;
+    if (inSec) {
+      const sec = AZ.find(x => x.id === DU.sec) || AZ[0], multi = sec.subs.length > 1;
+      let last = -1, html = '<div class="sr-nav"><button class="secondary-btn" data-dback="1">‹ Sab categories</button></div><p class="az-count">' + esc(sec.te) + ' · <span lang="ur">' + esc(sec.tu) + '</span> · ' + sec.items.length + ' duain</p>' + duaTog();
+      sec.items.forEach(it => { if (multi && it.s !== last) { last = it.s; const sb = sec.subs[it.s]; html += '<h3 class="az-sub">' + esc(sb.te) + ' · <span lang="ur">' + esc(sb.tu) + '</span></h3>'; } html += duaCard(it); });
+      body.innerHTML = html; return;
+    }
+    if (!q) {
+      $("duSugT").hidden = false;
+      body.innerHTML = '<div class="xgrid">' + AZ.map((s, i) => xcard("", ["sun", "sun", "duas", "duas", "namaz", "namaz", "current", "duas", "duas", "duas", "duas", "qaza", "kids", "qaza", "quran", "tasbeeh", "qibla", "seerah", "book"][i] || "duas", esc(s.te), s.items.length + " duain", "Open", ["y", "p", "b", "v", "g", "y", "p", "b", "v", "g", "y", "p", "b", "v", "g", "y", "p", "b", "v"][i % 19]).replace('data-go=""', 'data-dsec="' + s.id + '"')).join("") + '</div>';
+      return;
+    }
+    $("duSugT").hidden = true;
+    const ws = hkNorm(q).split(/\s+/).filter(Boolean);
+    const res = duaIndex().filter(x => ws.every(w => x.t.indexOf(w) >= 0)), secs = AZ.filter(s => ws.every(w => hkNorm(s.te + " " + s.tu).indexOf(w) >= 0));
+    let html = '<div class="hs-head"><button class="mini-btn" data-dclear="1">‹ Wapas</button><span>“' + esc(q) + '” · ' + res.length + ' natije</span></div>';
+    if (secs.length) html += '<p class="az-count">Sections</p><div class="xgrid">' + secs.map(s => xcard("", "duas", esc(s.te), s.items.length + " duain", "Open", "g").replace('data-go=""', 'data-dsec="' + s.id + '"')).join("") + '</div>';
+    if (!res.length) html += '<p class="times-note">Kuch nahi mila. Koi aur lafz (Urdu, English ya Roman) try karo.</p>';
+    else html += duaTog() + res.slice(0, DU.n).map(x => '<p class="az-sub">' + esc(x.sec.te) + ' · <span lang="ur">' + esc(x.sec.tu) + '</span></p>' + duaCard(x.it)).join("") + (res.length > DU.n ? '<button class="secondary-btn hs-deep" data-dmore="1">Aur dikhao (' + (res.length - DU.n) + ')</button>' : "");
+    body.innerHTML = html;
+  }
+  const duSearch = () => { DU.q = $("duSearch").value; DU.n = 30; DU.sec = null; renderDuas(); };
+  $("duGo").addEventListener("click", duSearch);
+  $("duSearch").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("duSearch").blur(); duSearch(); } });
+  $("duSearch").addEventListener("search", () => { if (!$("duSearch").value) duSearch(); });
+  $("duSug").addEventListener("click", e => { const b = e.target.closest("[data-dsug]"); if (!b) return; const s = DU.sug[+b.dataset.dsug]; $("duSearch").value = s[1]; duSearch(); });
+  $("duasBody").addEventListener("click", e => {
     const ob = e.target.closest("[data-azo]");
-    if (ob) { azOpt[ob.dataset.azo] = !azOpt[ob.dataset.azo]; try { storage.setItem(AZO_KEY, JSON.stringify(azOpt)); } catch (er) { /* ignore */ } renderAzkaar(); return; }
+    if (ob) { azOpt[ob.dataset.azo] = !azOpt[ob.dataset.azo]; try { storage.setItem(AZO_KEY, JSON.stringify(azOpt)); } catch (er) { /* ignore */ } renderDuas(); return; }
+    const sc = e.target.closest("[data-dsec]"); if (sc) { DU.sec = +sc.dataset.dsec; renderDuas(); window.scrollTo(0, 0); return; }
+    if (e.target.closest("[data-dback]")) { DU.sec = null; renderDuas(); window.scrollTo(0, 0); return; }
+    if (e.target.closest("[data-dclear]")) { DU.q = ""; $("duSearch").value = ""; renderDuas(); return; }
+    if (e.target.closest("[data-dmore]")) { DU.n += 30; renderDuas(); return; }
     const t = e.target.closest("[data-azc]"); if (!t) return;
     azRoll(); const n = t.dataset.azc, mx = +t.dataset.max, c = azCnt.c[n] || 0;
     azCnt.c[n] = c >= mx ? 0 : c + 1;
     try { storage.setItem(AZK_KEY, JSON.stringify(azCnt)); } catch (er) { /* ignore */ }
     const v = azCnt.c[n]; t.textContent = v + " / " + mx + (v >= mx ? " ✓" : " · tap"); t.classList.toggle("full", v >= mx);
   });
-  $("tasFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { tFilter = b.dataset.f; renderTasbeeh(); } });
+  $("tasFilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { asJustOpened = b.dataset.f === "asma"; tFilter = b.dataset.f; renderTasbeeh(); } });
   $("tasList").addEventListener("click", e => { const p = e.target.closest("[data-tedit]"); if (p) { e.stopPropagation(); const t = tasById(p.dataset.tedit); if (t) openTasEdit(t); return; } const b = e.target.closest("[data-id]"); if (b) openTasbih(b.dataset.id); });
   $("tasAddBtn").addEventListener("click", () => { openTasEdit(null); if (tFilter === "day") { $("tasSlot").value = "weekday"; $("tasDay").value = String(tDay === null ? todayWd() : tDay); $("tasDayWrap").hidden = false; } });
   $("tasEditBtn").addEventListener("click", () => { const t = tasById(tOpen); if (t) openTasEdit(t); });
@@ -1490,6 +1582,48 @@
   $("qTabs").addEventListener("click", e => { const b = e.target.closest("[data-qt]"); if (!b) return; qTab = b.dataset.qt; qFilter = ""; $("qSearch").value = ""; renderQHome(); });
   $("qSearch").addEventListener("input", e => { qFilter = e.target.value; renderQHome(); });
   $("qContinue").addEventListener("click", () => { if (qs.last) openReader(qs.last.s, qs.last.a); else openReader(1, 1); });
+
+  // ---------- Goals: "Read 10 ayat" (counts the ayat you mark with the tick in the Quran) ----------
+  const GKEY = "qaza-salah-goal-v1";
+  let goal = { n: 10, day: "", base: 0 };
+  try { const g = JSON.parse(storage.getItem(GKEY) || "null"); if (g && g.n > 0) goal = { n: Math.min(1000, Math.floor(g.n)), day: String(g.day || ""), base: Number(g.base) || 0 }; } catch (e) { /* defaults */ }
+  const goalSave = () => { try { storage.setItem(GKEY, JSON.stringify(goal)); } catch (e) { /* ignore */ } };
+  // ayat marked as read today = total read now - total read when today started
+  async function goalState() {
+    try { await qLoadMeta(); } catch (e) { return null; }
+    const tot = SQ.progress(qs, qCounts()).done, k = todayKey();
+    if (goal.day !== k) { goal.day = k; goal.base = tot; goalSave(); } else if (tot < goal.base) { goal.base = tot; goalSave(); }
+    const p = tot - goal.base, last = qs.last ? { s: qs.last.s, name: qSurahName(qs.last.s), ar: qMeta[qs.last.s - 1].ar, a: Math.min(SQ.readCount(qs, qCounts(), qs.last.s) || qs.last.a, qCounts()[qs.last.s - 1]) } : null;
+    return { p, n: goal.n, last, total: tot };
+  }
+  async function renderGoalCard() {
+    const g = await goalState(); if (!g || !$("goalCard")) return;
+    $("goalT").textContent = "Read " + g.n + " ayat"; $("goalN").textContent = Math.min(g.p, g.n) + " / " + g.n;
+    $("goalBar").style.width = Math.min(100, g.p / g.n * 100) + "%";
+    $("goalSub").textContent = g.p >= g.n ? "✓ Mashallah, aaj ka goal poora" : (g.last ? g.last.name + " · ayat " + g.last.a + " tak parh liya · tap karke wahin se parho" : "Tap karo aur Quran parhna shuru karo");
+  }
+  async function goalOpenQuran() {
+    showView("quran");
+    try { await qLoadMeta(); } catch (e) { return; }
+    if (qs.last) { const s = qs.last.s, c = qCounts()[s - 1], r = SQ.readCount(qs, qCounts(), s); openReader(s, Math.min(c, r + 1)); } else openReader(1, 1);
+  }
+  $("goalCard").addEventListener("click", goalOpenQuran);
+  async function renderGoals() {
+    const body = $("goalsBody"); body.innerHTML = '<p class="times-note">Load ho raha hai…</p>';
+    const g = await goalState(); if (view !== "goals") return;
+    if (!g) { body.innerHTML = '<p class="times-note">Quran ki list load nahi hui. Internet check karke dobara kholo.</p>'; return; }
+    const done = Math.min(g.p, g.n), C2 = 2 * Math.PI * 50, off = C2 * (1 - done / g.n);
+    body.innerHTML = '<div class="gcard"><small>AAJ KA GOAL · TODAY GOAL</small><b>Read ' + g.n + ' ayat · <span lang="ur">قرآن پڑھیں</span></b>' +
+      '<div class="gring"><svg viewBox="0 0 120 120" width="150"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + C2.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 60 60)"/></svg><div class="gr-n"><b>' + done + '</b><span>of ' + g.n + ' ayat</span></div></div>' +
+      '<div class="glast"><small>Aakhri parhi hui · Bookmark</small>' + (g.last ? '<b>' + esc(g.last.name) + ' · <span lang="ur">' + esc(g.last.ar) + '</span></b><span>Ayat ' + g.last.a + ' tak parh liya</span>' : '<b>Abhi shuru nahi kiya</b><span>Surah Al-Fatihah se shuru karo</span>') + '</div>' +
+      '<button class="primary-btn" id="goalGo" style="width:100%">Quran kholo (wahin se)</button>' +
+      '<p class="times-note">Quran mein ayat parhne ke baad us ayat par ✓ dabao. Jitni ayat aaj ✓ ho jayen, goal mein ginti barhti hai.</p>' +
+      '<div class="gstep"><span>Roz ka goal</span><button class="mini-btn" data-gn="-5">−5</button><b>' + g.n + '</b><button class="mini-btn" data-gn="5">+5</button></div></div>';
+  }
+  $("goalsBody").addEventListener("click", e => {
+    if (e.target.closest("#goalGo")) { goalOpenQuran(); return; }
+    const s = e.target.closest("[data-gn]"); if (s) { goal.n = Math.max(1, Math.min(1000, goal.n + Number(s.dataset.gn))); goalSave(); renderGoals(); renderGoalCard(); }
+  });
   $("qMarksBtn").addEventListener("click", openMarks);
   $("qMarksBack").addEventListener("click", openQuranHome);
   $("qMarksList").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) openReader(Number(b.dataset.s), Number(b.dataset.a)); });
@@ -1885,9 +2019,9 @@
   $("qHadithBtn").addEventListener("click", () => showView("hadith"));
 
 
-  // ---------- Hadith search (Sihah Sitta, eQuran Library) ----------
+  // ---------- Hadith search (Sihah Sitta) ----------
   const HK = { idx: null, files: {}, show: { a: true, u: true, e: true } };
-  const HS = { s: null, q: "", rows: null, book: null, pg: 0, deep: false, running: false, stop: false, cur: null };
+  const HS = { s: null, br: null, q: "", rows: null, book: null, pg: 0, deep: false, running: false, stop: false, cur: null };
   const HS_PER = 15;
   const HS_TOPICS = [["نماز", "prayer", "namaz salah"], ["روزہ", "fasting", "roza ramadan"], ["زکوٰۃ", "zakat charity", "zakat"], ["حج", "hajj pilgrimage", "hajj"], ["نیت", "intention", "niyyat niyat"], ["صبر", "patience", "sabr"], ["والدین", "parents", "walidain maa baap"], ["توبہ", "repent", "tauba"], ["جنت", "paradise", "jannat"], ["جہنم", "hell fire", "jahannam dozakh"], ["اخلاق", "character manners", "akhlaq"], ["علم", "knowledge", "ilm"], ["صدقہ", "charity sadaqah", "sadaqah sadqa"], ["نکاح", "marriage", "nikah shadi"], ["وضو", "ablution wudu", "wudu wazu"], ["دعا", "supplication dua", "dua"], ["سچ", "truth truthful", "sach"], ["ایمان", "faith belief", "iman"], ["قرآن", "quran", "quran"], ["غصہ", "anger", "gussa ghussa"], ["سلام", "greeting salam", "salam"], ["پڑوسی", "neighbour neighbor", "padosi"], ["رزق", "provision sustenance", "rizq"], ["موت", "death", "maut"], ["قیامت", "judgement day resurrection", "qayamat"], ["ذکر", "remembrance dhikr", "zikr dhikr"], ["حیا", "modesty", "haya"], ["یتیم", "orphan", "yateem"], ["جھوٹ", "lie lying", "jhoot"], ["مسجد", "mosque", "masjid"]];
   const hkNorm = x => String(x || "").replace(/[ً-ٰٟۖ-ۭ‌-‏ـ]/g, "").replace(/[يىۓے]/g, "ی").replace(/[كک]/g, "ک").replace(/[ةۃہھ]/g, "ه").replace(/[أإآٱ]/g, "ا").replace(/ؤ/g, "و").replace(/ئ/g, "ی").toLowerCase();
@@ -1931,7 +2065,8 @@
   }
   async function hsRun(q) {
     HS.q = q; HS.rows = null; HS.book = null; HS.pg = 0; HS.deep = false; HS.stop = true;
-    const out = $("hsOut"); if (!q.trim()) { out.innerHTML = ""; $("hsTopics").hidden = false; $("hsSugT").hidden = false; return; }
+    HS.br = null;
+    const out = $("hsOut"); if (!q.trim()) { out.innerHTML = ""; $("hsTopics").hidden = false; $("hsSugT").hidden = false; $("hsBooks").hidden = false; return; }
     out.innerHTML = '<p class="times-note">Dhoond raha hun…</p>';
     try { await hkReady(); } catch (e) { out.innerHTML = '<p class="times-note">Hadith load nahi huay. Internet check karke dobara koshish karo (iPhone iOS 16.4 ya naya chahiye).</p>'; return; }
     const rows = {}, nq = hsNumberQuery(q);
@@ -1944,13 +2079,13 @@
   }
   function hsPaint() {
     const out = $("hsOut"), rows = HS.rows || {}, keys = HK.idx.map(b => b.k).filter(k => rows[k]), total = keys.reduce((s, k) => s + rows[k].length, 0);
-    $("hsTopics").hidden = true; $("hsSugT").hidden = true;
+    $("hsTopics").hidden = true; $("hsSugT").hidden = true; $("hsBooks").hidden = true;
     const deepBtn = HS.numQ ? "" : (HS.running ? '<button class="secondary-btn hs-deep" id="hsStop">Rok do · stop</button>' : (HS.deep ? "" : '<button class="secondary-btn hs-deep" id="hsDeep">🔍 Poore text mein dhundo (Arabic · Urdu · English)</button>'));
     const head = '<div class="hs-head"><button class="mini-btn" id="hsClear">‹ Topics</button><span>“' + esc(HS.q) + '” · ' + total + ' natije</span></div>';
     if (!total) { out.innerHTML = head + '<p class="times-note">Titles mein kuch nahi mila.' + (HS.numQ ? " Ye number nahi mila." : " Neeche se poore text mein dhoondo ya koi aur lafz try karo.") + '</p>' + deepBtn + '<p class="times-note" id="hsProg"></p>'; return; }
     if (HS.book && rows[HS.book]) {
       const b = bookOf(HS.book), list = rows[HS.book], pages = Math.max(1, Math.ceil(list.length / HS_PER)); HS.pg = Math.min(HS.pg, pages - 1);
-      out.innerHTML = head + '<div class="hs-sub"><button class="secondary-btn" id="hsBooks">‹ Kitabein</button><b>' + esc(b.te) + ' · <span lang="ur">' + esc(b.tu) + '</span></b></div>' +
+      out.innerHTML = head + '<div class="hs-sub"><button class="secondary-btn" id="hsBack">‹ Kitabein</button><b>' + esc(b.te) + ' · <span lang="ur">' + esc(b.tu) + '</span></b></div>' +
         list.slice(HS.pg * HS_PER, HS.pg * HS_PER + HS_PER).map(r => hsRow(r, b)).join("") +
         '<div class="sr-pn"><button class="secondary-btn" data-hsp="1"' + (HS.pg >= pages - 1 ? " disabled" : "") + '>‹ Agla</button><span class="hs-pg">' + (HS.pg + 1) + ' / ' + pages + '</span><button class="secondary-btn" data-hsp="-1"' + (HS.pg <= 0 ? " disabled" : "") + '>Pichla ›</button></div>' + deepBtn + '<p class="times-note" id="hsProg"></p>';
       return;
@@ -1992,8 +2127,28 @@
       (sh.a && h.a ? '<p class="hk-ar" lang="ar" dir="rtl">' + esc(h.a) + '</p>' : "") + (sh.u && h.u ? '<p class="hk-ur" lang="ur" dir="rtl">' + esc(h.u) + '</p>' : "") + (sh.e && h.e ? '<p class="hk-en" dir="ltr">' + esc(h.e) + '</p>' : "") + '</section>' +
       '<div class="sr-pn"><button class="secondary-btn" data-hkn="1"' + (p >= list.length - 1 ? " disabled" : "") + '>‹ Agla</button><button class="secondary-btn" data-hkn="-1"' + (p <= 0 ? " disabled" : "") + '>Pichla ›</button></div>';
   }
-  function hsTopics() { $("hsTopics").innerHTML = HS_TOPICS.map((t, i) => '<button class="chip" data-hst="' + i + '"><span lang="ur">' + t[0] + '</span> · ' + t[2].split(" ")[0] + '</button>').join(""); }
+  function hsTopics() { $("hsTopics").innerHTML = [0, 5, 4, 6, 8].map(i => { const t = HS_TOPICS[i]; return '<button class="chip" data-hst="' + i + '"><span lang="ur">' + t[0] + '</span> · ' + t[2].split(" ")[0] + '</button>'; }).join(""); }
   hsTopics();
+  // the six book cards (browse a whole book: chapters -> hadith)
+  const HS_BOOKS = [["bukhari", "Sahih Bukhari", "صحیح بخاری", "7,282", "g"], ["muslim", "Sahih Muslim", "صحیح مسلم", "7,564", "y"], ["abudawood", "Abu Dawood", "سنن ابی داود", "5,267", "p"], ["nasai", "Sunan Nasai", "سنن نسائی", "5,737", "v"], ["tirmadhi", "Jami Tirmizi", "جامع ترمذی", "3,958", "b"], ["ibnemajah", "Ibn Majah", "سنن ابن ماجہ", "4,341", "r"]];
+  const hsHome = () => { $("hsBooks").innerHTML = '<div class="xgrid">' + HS_BOOKS.map(b => xcard("", "book", b[1], '<span lang="ur">' + b[2] + '</span><br>' + b[3] + ' ahadees', "Open", b[4]).replace('data-go=""', 'data-hsbk="' + b[0] + '"')).join("") + '</div>'; };
+  async function hsBrowse() {
+    if (!$("hsBooks").firstChild) hsHome();
+    const out = $("hsOut"), br = HS.br; if (!$("hsBooks").firstChild) hsHome(); if (!br) { out.innerHTML = ""; $("hsBooks").hidden = false; $("hsTopics").hidden = false; $("hsSugT").hidden = false; return; }
+    $("hsBooks").hidden = true; $("hsTopics").hidden = true; $("hsSugT").hidden = true;
+    out.innerHTML = '<p class="times-note">Load ho raha hai…</p>';
+    try { await hkReady(); } catch (e) { out.innerHTML = '<p class="times-note">Hadith load nahi huay. Internet check karke dobara koshish karo.</p>'; return; }
+    const b = bookOf(br.k);
+    if (br.ci === null) {
+      out.innerHTML = '<div class="hs-sub"><button class="secondary-btn" data-hbb="books">‹ Kitabein</button><b>' + esc(b.te) + ' · <span lang="ur">' + esc(b.tu) + '</span></b></div>' +
+        b.ch.map((c, i) => '<button class="sr-row" data-hbc="' + i + '"><span class="sr-n">' + (i + 1) + '</span><span lang="ur" dir="rtl">' + esc(c.t) + '</span><small>' + c.n + '</small></button>').join(""); return;
+    }
+    const list = HS.s[br.k].filter(r => r.ci === br.ci).map(r => Object.assign({ k: br.k }, r)), pages = Math.max(1, Math.ceil(list.length / HS_PER)); HS.pg = Math.min(HS.pg, pages - 1);
+    out.innerHTML = '<div class="hs-sub"><button class="secondary-btn" data-hbb="chapters">‹ Abwab</button><b lang="ur" dir="rtl">' + esc(b.ch[br.ci].t) + '</b></div>' +
+      list.slice(HS.pg * HS_PER, HS.pg * HS_PER + HS_PER).map(r => hsRow(r, b)).join("") +
+      '<div class="sr-pn"><button class="secondary-btn" data-hsp="1"' + (HS.pg >= pages - 1 ? " disabled" : "") + '>‹ Agla</button><span class="hs-pg">' + (HS.pg + 1) + ' / ' + pages + '</span><button class="secondary-btn" data-hsp="-1"' + (HS.pg <= 0 ? " disabled" : "") + '>Pichla ›</button></div>';
+  }
+  $("hsBooks").addEventListener("click", e => { const b = e.target.closest("[data-hsbk]"); if (!b) return; HS.br = { k: b.dataset.hsbk, ci: null }; HS.pg = 0; hsBrowse(); window.scrollTo(0, 0); });
   const hsSubmit = () => { const q = $("hsInput").value; hsRun(q); };
   $("hsGo").addEventListener("click", hsSubmit);
   $("hsInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("hsInput").blur(); hsSubmit(); } });
@@ -2004,8 +2159,10 @@
     if (e.target.closest("#hsDeep")) { hsDeep(); return; }
     if (e.target.closest("#hsStop")) { HS.stop = true; return; }
     const bk = e.target.closest("[data-hsb]"); if (bk) { HS.book = bk.dataset.hsb; HS.pg = 0; hsPaint(); window.scrollTo(0, 0); return; }
-    if (e.target.closest("#hsBooks")) { HS.book = null; hsPaint(); return; }
-    const pg = e.target.closest("[data-hsp]"); if (pg && !pg.disabled) { HS.pg += +pg.dataset.hsp; hsPaint(); window.scrollTo(0, 0); return; }
+    if (e.target.closest("#hsBack")) { HS.book = null; hsPaint(); return; }
+    const hb = e.target.closest("[data-hbb]"); if (hb) { if (hb.dataset.hbb === "chapters") HS.br.ci = null; else HS.br = null; HS.pg = 0; hsBrowse(); window.scrollTo(0, 0); return; }
+    const hc = e.target.closest("[data-hbc]"); if (hc) { HS.br.ci = +hc.dataset.hbc; HS.pg = 0; hsBrowse(); window.scrollTo(0, 0); return; }
+    const pg = e.target.closest("[data-hsp]"); if (pg && !pg.disabled) { HS.pg += +pg.dataset.hsp; if (HS.br) hsBrowse(); else hsPaint(); window.scrollTo(0, 0); return; }
     const r = e.target.closest("[data-hsr]"); if (r) { const x = r.dataset.hsr.split(":"); hsOpen(x[0], +x[1], +x[2]); }
   });
   $("hkClose").addEventListener("click", () => { $("hkModal").hidden = true; });
@@ -2150,7 +2307,7 @@
   $("kidsAddBtn").addEventListener("click", () => openCed("kids", null));
 
 
-  // ---------- Seerat (eQuran Library): books -> pages -> reader ----------
+  // ---------- Seerat: books -> pages -> reader ----------
   const SR = { idx: null, book: null, page: null, files: {}, fs: 19 };
   const SR_KEY = "qaza-salah-seerah-pos-v1";
   try { const j = JSON.parse(storage.getItem(SR_KEY) || "null"); if (j) { SR.book = j.b; SR.page = j.p; } } catch (e) { /* ignore */ }
@@ -2161,13 +2318,15 @@
     try { if (!SR.idx) SR.idx = await fetchJson("seerah-index.json"); } catch (e) { body.innerHTML = '<p class="times-note">Seerat load nahi hui. Internet check karke dobara kholo.</p>'; return; }
     if (view !== "seerah") return;
     const book = SR.book !== null && SR.idx.find(b => b.id === SR.book);
-    $("seerahNav").hidden = !book;
+    $("seerahNav").hidden = !book; $("srSearchBox").hidden = !!book;
     if (!book) {
       $("seerahTitle").textContent = "Seerat-un-Nabi ﷺ";
-      const card = b => '<button class="learn-card" data-sbook="' + b.id + '"><span class="learn-ic">' + (b.g === "huzoor" ? "☪" : "✦") + '</span><span class="learn-t"><b>' + esc(b.te || b.tu) + '</b><span lang="ur">' + (b.te ? esc(b.tu) : "") + (b.au ? ' · ' + esc(b.au) : "") + ' · ' + b.n + '</span></span><span class="arrow">›</span></button>';
-      body.innerHTML = '<p class="az-count">Huzoor ﷺ ki seerat</p>' + SR.idx.filter(b => b.g === "huzoor").map(card).join("") +
-        '<p class="az-count">Sahaba Karam رضی اللہ عنہم (' + SR.idx.filter(b => b.g === "sahaba").length + ')</p>' + SR.idx.filter(b => b.g === "sahaba").map(card).join("") +
-        '<p class="times-note">Data: eQuran Library. Kitabon ke naam aur musannif ke naam har kitab mein likhe hain.</p>';
+      const TINTS = ["g", "y", "p", "v", "b", "r"], q = hkNorm(SR.q || "").trim();
+      const card = (b, i) => xcard("", b.g === "huzoor" ? "book" : "seerah", esc(b.te || b.tu), (b.te ? '<span lang="ur">' + esc(b.tu) + '</span>' : (b.n || "") + " safhat"), "Read", TINTS[i % 6]).replace('data-go=""', 'data-sbook="' + b.id + '"');
+      const match = b => !q || q.split(/\s+/).every(w => hkNorm((b.te || "") + " " + (b.tu || "")).indexOf(w) >= 0);
+      const hz = SR.idx.filter(b => b.g === "huzoor").filter(match), sh = SR.idx.filter(b => b.g === "sahaba").filter(match);
+      body.innerHTML = (hz.length ? '<p class="az-count">Huzoor ﷺ ki seerat</p><div class="xgrid">' + hz.map(card).join("") + '</div>' : "") +
+        (sh.length ? '<p class="az-count">Sahaba Karam رضی اللہ عنہم (' + sh.length + ')</p><div class="xgrid">' + sh.map(card).join("") + '</div>' : "") + (!hz.length && !sh.length ? '<p class="times-note">Kuch nahi mila.</p>' : "");
       return;
     }
     $("seerahTitle").textContent = book.te || book.tu;
@@ -2190,6 +2349,7 @@
     const f = e.target.closest("[data-sfs]"); if (f) { SR.fs = Math.max(15, Math.min(32, SR.fs + 2 * +f.dataset.sfs)); const r = $("seerahBody").querySelector(".sr-read"); if (r) r.style.fontSize = SR.fs + "px"; return; }
     const n = e.target.closest("[data-spn]"); if (n && !n.disabled) { SR.page += +n.dataset.spn; srSave(); renderSeerah(); window.scrollTo(0, 0); }
   });
+  $("srSearch").addEventListener("input", e => { SR.q = e.target.value; renderSeerah(); });
   $("seerahBack").addEventListener("click", () => { if (SR.page !== null) SR.page = null; else SR.book = null; srSave(); renderSeerah(); window.scrollTo(0, 0); });
 
   // ---------- Learn Islam (cards) ----------
@@ -2275,13 +2435,25 @@
   onCard($("todoJump"), () => showView("todo"));
   $("todoBack").addEventListener("click", () => showView("overview"));
 
-  // ---------- side menu ----------
-  function openDrawer() { $("drawerCircles").hidden = !cloudOn; $("drawerChats").hidden = !cloudOn; $("drawer").hidden = false; $("menuBtn").setAttribute("aria-expanded", "true"); }
-  function closeDrawer() { $("drawer").hidden = true; $("menuBtn").setAttribute("aria-expanded", "false"); }
-  $("menuBtn").addEventListener("click", openDrawer);
-  $("drawerClose").addEventListener("click", closeDrawer);
-  $("drawer").addEventListener("click", e => { if (e.target === $("drawer")) closeDrawer(); });
-  $("drawerList").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return; closeDrawer(); showView(b.dataset.go); });
+  // ---------- logo (top left) ----------
+  $("logoBtn").addEventListener("click", () => { $("logoModal").hidden = false; });
+  $("logoModal").addEventListener("click", () => { $("logoModal").hidden = true; });
+
+  // ---------- icons, Explore menu, Namaz page, bottom bar ----------
+  const XIC = {"quran": "<rect x=\"14\" y=\"10\" width=\"36\" height=\"44\" rx=\"5\" fill=\"currentColor\"/><rect x=\"19\" y=\"15\" width=\"26\" height=\"34\" rx=\"3\" fill=\"none\" stroke=\"#e8c766\" stroke-width=\"2\"/><path d=\"M32 24l3 6 6 1-5 4 1 7-5-4-5 4 1-7-5-4 6-1z\" fill=\"#e8c766\"/>", "hadith": "<path d=\"M10 20c8-4 16-3 22 2 6-5 14-6 22-2v30c-8-4-16-3-22 2-6-5-14-6-22-2z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M32 22v30M17 29h9M17 36h9M38 29h9M38 36h9\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>", "tasbeeh": "<circle cx=\"32.0\" cy=\"10.0\" r=\"4.2\" fill=\"#e8c766\"/><circle cx=\"43.0\" cy=\"12.7\" r=\"4.2\" fill=\"currentColor\"/><circle cx=\"51.1\" cy=\"20.0\" r=\"4.2\" fill=\"currentColor\"/><circle cx=\"54.0\" cy=\"30.0\" r=\"4.2\" fill=\"#e8c766\"/><circle cx=\"51.0\" cy=\"40.0\" r=\"4.2\" fill=\"currentColor\"/><circle cx=\"43.0\" cy=\"47.3\" r=\"4.2\" fill=\"currentColor\"/><circle cx=\"32.0\" cy=\"50.0\" r=\"4.2\" fill=\"#e8c766\"/><circle cx=\"21.0\" cy=\"47.3\" r=\"4.2\" fill=\"currentColor\"/><circle cx=\"12.9\" cy=\"40.0\" r=\"4.2\" fill=\"currentColor\"/><circle cx=\"10.0\" cy=\"30.0\" r=\"4.2\" fill=\"#e8c766\"/><circle cx=\"13.0\" cy=\"20.0\" r=\"4.2\" fill=\"currentColor\"/><circle cx=\"21.0\" cy=\"12.7\" r=\"4.2\" fill=\"currentColor\"/><path d=\"M32 50v8\" stroke=\"currentColor\" stroke-width=\"3\"/><circle cx=\"32\" cy=\"60\" r=\"3.5\" fill=\"#e8c766\"/>", "learn": "<path d=\"M8 26l24-12 24 12-24 12z\" fill=\"currentColor\"/><path d=\"M18 33v11c8 7 20 7 28 0V33\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"/><path d=\"M54 27v16\" stroke=\"#e8c766\" stroke-width=\"3\" stroke-linecap=\"round\"/>", "seerah": "<path d=\"M8 50h48M14 50V30c0-10 8-14 18-22 10 8 18 12 18 22v20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M26 50V38a6 6 0 0112 0v12\" fill=\"currentColor\"/><circle cx=\"32\" cy=\"14\" r=\"2.6\" fill=\"#e8c766\"/>", "duas": "<path d=\"M20 42c-6-4-8-12-2-16 3-2 6 0 8 3l6 10c-2 4-8 6-12 3zM44 42c6-4 8-12 2-16-3-2-6 0-8 3l-6 10c2 4 8 6 12 3z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M32 8v8M24 12l3 5M40 12l-3 5\" stroke=\"#e8c766\" stroke-width=\"3\" stroke-linecap=\"round\"/>", "kids": "<circle cx=\"32\" cy=\"26\" r=\"14\" fill=\"#f5c9a0\" stroke=\"currentColor\" stroke-width=\"3\"/><circle cx=\"26\" cy=\"24\" r=\"2\" fill=\"currentColor\"/><circle cx=\"38\" cy=\"24\" r=\"2\" fill=\"currentColor\"/><path d=\"M26 31c3 4 9 4 12 0\" stroke=\"currentColor\" stroke-width=\"2.4\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M14 56c2-10 10-14 18-14s16 4 18 14z\" fill=\"currentColor\"/>", "qaza": "<path d=\"M40 8a22 22 0 1 0 14 38A18 18 0 0 1 40 8z\" fill=\"currentColor\"/><path d=\"M50 14l2 5 5 .6-4 3.4 1.2 5-4.2-2.8-4.4 2.8 1.4-5-4-3.4 5-.6z\" fill=\"#e8c766\"/>", "current": "<circle cx=\"32\" cy=\"32\" r=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\"/><path d=\"M32 18v15l10 6\" stroke=\"currentColor\" stroke-width=\"3.5\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"32\" r=\"2.5\" fill=\"#e8c766\"/>", "habits": "<rect x=\"10\" y=\"12\" width=\"44\" height=\"42\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"/><path d=\"M10 24h44\" stroke=\"currentColor\" stroke-width=\"3\"/><path d=\"M20 38l6 6 14-14\" stroke=\"#e8a63a\" stroke-width=\"4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "todo": "<rect x=\"14\" y=\"8\" width=\"36\" height=\"48\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"/><path d=\"M22 22h20M22 32h20M22 42h12\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>", "circles": "<circle cx=\"24\" cy=\"24\" r=\"9\" fill=\"currentColor\"/><circle cx=\"42\" cy=\"26\" r=\"7\" fill=\"#e8c766\"/><path d=\"M8 52c1-10 8-14 16-14s15 4 16 14zM38 52c0-6 3-9 8-9s8 3 10 9z\" fill=\"currentColor\" opacity=\".9\"/>", "qibla": "<circle cx=\"32\" cy=\"32\" r=\"23\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\"/><path d=\"M32 12l7 20H25z\" fill=\"#d4584c\"/><path d=\"M32 52l-7-20h14z\" fill=\"currentColor\"/><circle cx=\"32\" cy=\"32\" r=\"3\" fill=\"#e8c766\"/>", "namaz": "<path d=\"M8 54h48M12 54V28l20-16 20 16v26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M24 54V38a8 8 0 0116 0v16\" fill=\"currentColor\"/>", "chat": "<path d=\"M10 14h44v30H30l-10 10v-10h-10z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M20 24h24M20 33h14\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>", "search": "<circle cx=\"28\" cy=\"28\" r=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"4\"/><path d=\"M39 39l14 14\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linecap=\"round\"/>", "home": "<path d=\"M10 30L32 10l22 20M16 26v26h32V26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "grid": "<rect x=\"10\" y=\"10\" width=\"19\" height=\"19\" rx=\"5\" fill=\"currentColor\"/><rect x=\"35\" y=\"10\" width=\"19\" height=\"19\" rx=\"5\" fill=\"currentColor\"/><rect x=\"10\" y=\"35\" width=\"19\" height=\"19\" rx=\"5\" fill=\"currentColor\"/><rect x=\"35\" y=\"35\" width=\"19\" height=\"19\" rx=\"5\" fill=\"currentColor\"/>", "cog": "<circle cx=\"32\" cy=\"32\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5\"/><path d=\"M32 6v10M32 48v10M6 32h10M48 32h10M14 14l7 7M43 43l7 7M50 14l-7 7M21 43l-7 7\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linecap=\"round\"/>", "book": "<rect x=\"12\" y=\"8\" width=\"40\" height=\"48\" rx=\"5\" fill=\"currentColor\"/><rect x=\"17\" y=\"13\" width=\"30\" height=\"38\" rx=\"3\" fill=\"none\" stroke=\"#e8c766\" stroke-width=\"2\"/><path d=\"M24 26h16M24 33h16M24 40h10\" stroke=\"#e8c766\" stroke-width=\"2.5\" stroke-linecap=\"round\"/>", "sun": "<circle cx=\"32\" cy=\"32\" r=\"11\" fill=\"#e8a63a\"/><path d=\"M32 6v9M32 49v9M6 32h9M49 32h9M14 14l6 6M44 44l6 6M50 14l-6 6M20 44l-6 6\" stroke=\"#e8a63a\" stroke-width=\"4\" stroke-linecap=\"round\"/>", "n_quran": "<path d=\"M8 14c8-4 16-3 24 3 8-6 16-7 24-3v36c-8-4-16-3-24 3-8-6-16-7-24-3z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M32 17v36\" stroke=\"currentColor\" stroke-width=\"5\"/>", "n_namaz": "<path d=\"M8 54h48M12 54V30l20-16 20 16v24M24 54V40a8 8 0 0116 0v14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linejoin=\"round\"/>", "n_qibla": "<circle cx=\"32\" cy=\"32\" r=\"23\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5\"/><path d=\"M32 14l7 18H25z\" fill=\"currentColor\"/>", "goals": "<circle cx=\"32\" cy=\"32\" r=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"4\"/><circle cx=\"32\" cy=\"32\" r=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"4\"/><circle cx=\"32\" cy=\"32\" r=\"4.5\" fill=\"#e8a63a\"/><path d=\"M32 32L52 12\" stroke=\"#e8a63a\" stroke-width=\"4\" stroke-linecap=\"round\"/>"};
+  const xsvg = k => '<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">' + (XIC[k] || "") + '</svg>';
+  { const nm = { quran: "n_quran", namaz: "n_namaz", qibla: "n_qibla" }; document.querySelectorAll("[data-ico]").forEach(el => { el.innerHTML = xsvg(nm[el.dataset.ico] || el.dataset.ico); }); }
+  const xcard = (go, ico, t, sub, btn, tint) => '<button class="xcard t-' + tint + '" data-go="' + go + '"><span class="xi">' + xsvg(ico) + '</span><b>' + t + '</b><small>' + sub + '</small><i>' + btn + ' ›</i></button>';
+  function renderExplore() {
+    let h = xcard("quran", "quran", "Quran Majeed", "Parho aur suno", "Read", "g") + xcard("hadith", "hadith", "Ahadees", "Sihah Sitta", "Explore", "y") + xcard("tasbeeh", "tasbeeh", "Tasbeeh", "Aaj ki tasbeeh", "Open", "p") +
+      xcard("learn", "learn", "Islam Seekhain", "Seekho aur parho", "Learn", "v") + xcard("seerah", "seerah", "Seerat", "Huzoor ﷺ aur Sahaba", "Read", "b") + xcard("duas", "duas", "Masnoon Duain", "Duain aur azkaar", "Open", "g") +
+      xcard("kids", "kids", "Kids Section", "Bachon ki duain", "Open", "y") + xcard("goals", "goals", "Goals", "Quran ka hadaf", "Open", "p") + xcard("qaza", "qaza", "Qaza Tracker", "Qaza namazain", "Open", "v") +
+      xcard("current", "current", "Current Namaz", "Aaj ki namazain", "Open", "b") + xcard("habits", "habits", "Daily Arc", "Rozana ki aadatein", "Open", "g") + xcard("todo", "todo", "To-do", "Kaam ki list", "Open", "y");
+    if (cloudOn) h += xcard("chats", "chat", "Chat", "Dost aur messages", "Open", "p") + xcard("circles", "circles", "Circles", "Dostoon ke circles", "Open", "r");
+    $("exploreGrid").innerHTML = h;
+  }
+  function renderNamazHub() { $("namazGrid").innerHTML = xcard("current", "current", "Current Namaz", "Aaj ki namazain", "Open", "b") + xcard("qaza", "qaza", "Qaza Tracker", "Qaza namazain", "Open", "v"); }
+  ["exploreGrid", "namazGrid"].forEach(id => $(id).addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) showView(b.dataset.go); }));
   $("urNameInput").addEventListener("input", e => { try { storage.setItem("qaza-salah-urdu-name", e.target.value.trim()); } catch (x) { /* ignore */ } applyName(); });
 
   // ---------- start ----------

@@ -31,21 +31,29 @@
   </div>
   <main class="app-shell">
     <header class="topbar">
-      <div class="topbar-left"><button class="brand-mark" id="menuBtn" aria-label="Open menu" aria-expanded="false">☾</button><button class="back-btn" id="backBtn" aria-label="Go back" hidden>‹ Back</button></div>
+      <div class="topbar-left"><button class="brand-mark logo-btn" id="logoBtn" aria-label="Show logo"><img src="icon-192.png" alt="" width="34" height="34"></button><button class="back-btn" id="backBtn" aria-label="Go back" hidden>‹ Back</button></div>
       <div class="topbar-right">
         <button class="sync-chip" id="syncChip" hidden aria-label="Google Drive sync status"></button>
-        <button class="settings-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
+        <button class="settings-btn" id="settingsBtn" aria-label="Settings" title="Settings" hidden>⚙</button>
       </div>
     </header>
 
     <!-- OVERVIEW -->
     <div id="overviewSection">
+      <section class="arc-card" id="arcCard" aria-label="Prayer time now">
+        <div class="arc-sky"><svg viewBox="0 0 340 130" id="arcSvg" aria-hidden="true"><path id="arcDone" d="" fill="none" stroke="#1f6fb2" stroke-width="3.5" stroke-linecap="round"/><path id="arcRest" d="" fill="none" stroke="#8fb4d8" stroke-width="2.5" stroke-dasharray="1 7" stroke-linecap="round"/><line x1="20" y1="118" x2="320" y2="118" stroke="#cfe0ef" stroke-width="1.5"/><circle id="arcA" cx="30" cy="118" r="4.5" fill="#1f6fb2"/><circle id="arcB" cx="310" cy="118" r="4.5" fill="#fff" stroke="#8fb4d8" stroke-width="2"/><circle id="arcGlow" r="13" fill="#f6c445" opacity=".4"/><circle id="arcSun" r="8" fill="#f6c445"/></svg>
+          <div class="arc-mid"><small id="arcName">ZUHR</small><b id="arcLeft">--</b><span id="arcSub">--</span></div></div>
+        <div class="arc-row" id="arcRow"></div>
+        <div class="arc-foot"><span id="arcPlace">📍 Lahore, PK</span><button class="arc-streak" id="arcStreak" type="button">0 din lagataar</button></div>
+      </section>
       <p class="bismillah top-bism" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
       <p class="ov-cap"><span>AAJ KI AYAT</span><span lang="ur">آج کی آیت</span></p>
       <button class="aod-head" id="aodCard" aria-label="Ayah of the day - tap to open" hidden><span class="aod-head-ur" id="aodAr" lang="ur" dir="rtl"></span></button>
       <p class="ov-cap"><span>AAJ KI HADEES</span><span lang="ur">آج کی حدیث</span></p>
       <button class="aod-head had-head" id="hadCard" aria-label="Hadith of the day - tap to open" hidden><span class="aod-head-ur" id="hadUr" lang="ur" dir="rtl"></span><small id="hadSrc"></small></button>
 
+      <p class="ov-cap"><span>TODAY GOAL</span><span lang="ur">آج کا ہدف</span></p>
+      <button class="goal-card" id="goalCard" type="button" aria-label="Today's Quran goal - tap to read"><span class="goal-t" id="goalT">Read 10 ayat</span><span class="goal-n" id="goalN">0 / 10</span><span class="goal-bar"><i id="goalBar"></i></span><small id="goalSub">--</small></button>
       <p class="ov-cap" id="tasTodayCap" hidden><span>AAJ KI TASBEEH</span><span lang="ur">آج کی تسبیح</span></p>
       <div id="tasTodayCards" hidden></div>
 
@@ -59,17 +67,7 @@
         <div class="date-ur"><button class="hijri-adj" id="hijriMinus" aria-label="Hijri date one day earlier">−</button><span id="hijriText" lang="ur" dir="rtl">--</span><button class="hijri-adj" id="hijriPlus" aria-label="Hijri date one day later">+</button></div>
       </section>
 
-      <section class="times-card" id="timesCard" aria-label="Prayer times">
-        <div class="times-head">
-          <div><p class="eyebrow" id="timesPlace">PRAYER TIMES · LAHORE</p><h2 id="timesNext">Next prayer</h2></div>
-          <button class="qibla-btn" id="qiblaBtn" aria-label="Qibla compass">Qibla ➤</button>
-        </div>
-        <p class="times-count" id="timesCount">--</p>
-        <button class="streak-strip" id="streakStrip" aria-expanded="false" aria-label="Streak and weekly report"><span><b id="streakNow">0</b> day streak</span><span><b id="streakBest">0</b> best</span><span><b id="weekPct">0%</b> this week</span><span class="arrow">⌄</span></button>
-        <div class="week-panel" id="weekPanel" hidden><p class="eyebrow">LAST 7 DAYS · CURRENT</p><div id="weekBars"></div><p class="times-note" id="weekNote"></p></div>
-        <div class="times-list" id="timesList"></div>
-        <p class="times-note">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
-      </section>
+
 
       <section class="overview-section">
         <span id="todayLabel" hidden></span>
@@ -112,6 +110,43 @@
         </div>
 
     </div>
+
+    <!-- EXPLORE -->
+    <section class="tracker-section" id="exploreSection" hidden>
+      <div class="section-heading tracker-heading"><div><p class="eyebrow">EXPLORE · دریافت</p><h2>Explore</h2></div></div>
+      <div class="xgrid" id="exploreGrid"></div>
+    </section>
+
+    <!-- NAMAZ -->
+    <section class="tracker-section" id="namazSection" hidden>
+      <div class="section-heading tracker-heading"><div><p class="eyebrow">NAMAZ · نماز</p><h2>Namaz</h2></div></div>
+            <section class="times-card" id="timesCard" aria-label="Prayer times">
+        <div class="times-head">
+          <div><p class="eyebrow" id="timesPlace">PRAYER TIMES · LAHORE</p><h2 id="timesNext">Next prayer</h2></div>
+          <button class="qibla-btn" id="qiblaBtn" aria-label="Qibla compass">Qibla ➤</button>
+        </div>
+        <p class="times-count" id="timesCount">--</p>
+        <button class="streak-strip" id="streakStrip" aria-expanded="false" aria-label="Streak and weekly report"><span><b id="streakNow">0</b> day streak</span><span><b id="streakBest">0</b> best</span><span><b id="weekPct">0%</b> this week</span><span class="arrow">⌄</span></button>
+        <div class="week-panel" id="weekPanel" hidden><p class="eyebrow">LAST 7 DAYS · CURRENT</p><div id="weekBars"></div><p class="times-note" id="weekNote"></p></div>
+        <div class="times-list" id="timesList"></div>
+        <p class="times-note">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
+      </section>
+      <div class="xgrid two" id="namazGrid"></div>
+    </section>
+
+    <!-- MASNOON DUAIN -->
+    <section class="tracker-section" id="duasSection" hidden>
+      <div class="section-heading tracker-heading"><div><p class="eyebrow">DUAIN · دعائیں</p><h2>Masnoon Duain</h2></div></div>
+      <div id="duasTop"><div class="hs-box"><input class="text-input" id="duSearch" type="search" enterkeyhint="search" placeholder="Duain ya sections dhoondo… (e.g. سفر, sleep, forgiveness)" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary-btn" id="duGo">Search</button></div>
+      <p class="az-count" id="duSugT">Suggested · تجویز کردہ</p><div class="hs-topics" id="duSug"></div></div>
+      <div id="duasBody"></div>
+    </section>
+
+    <!-- GOALS -->
+    <section class="tracker-section" id="goalsSection" hidden>
+      <div class="section-heading tracker-heading"><div><p class="eyebrow">GOALS · اہداف</p><h2>Goals</h2></div></div>
+      <div id="goalsBody"></div>
+    </section>
 
     <!-- HABITS -->
     <section class="tracker-section" id="habitsSection" hidden>
@@ -180,10 +215,11 @@
         <button class="today-btn" id="hadithQuranBtn">☪ Quran</button>
       </div>
       <div class="hs-box"><input class="text-input" id="hsInput" type="search" enterkeyhint="search" placeholder="Search · topic, word or number (e.g. نماز, prayer, Bukhari 1)" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary-btn" id="hsGo">Search</button></div>
-      <p class="az-count" id="hsSugT">Suggested topics · تجویز کردہ موضوعات</p>
+      <p class="az-count" id="hsSugT">Suggested · تجویز کردہ</p>
       <div class="hs-topics" id="hsTopics"></div>
+      <div id="hsBooks"></div>
       <div id="hsOut"></div>
-      <p class="times-note">Data: eQuran Library (Sihah Sitta: Bukhari, Muslim, Abu Dawood, Nasai, Tirmizi, Ibn Majah). Kisi masle mein kisi mustanad aalim se zaroor poochein.</p>
+      <p class="times-note">Sihah Sitta: Bukhari, Muslim, Abu Dawood, Nasai, Tirmizi, Ibn Majah. Kisi masle mein kisi mustanad aalim se zaroor poochein.</p>
     </section>
 
     <!-- KIDS DUAS -->
@@ -212,6 +248,7 @@
       <div class="section-heading tracker-heading">
         <div><p class="eyebrow">SEERAT · سیرت</p><h2 id="seerahTitle">Seerat-un-Nabi ﷺ</h2></div>
       </div>
+      <div class="hs-box" id="srSearchBox"><input class="text-input" id="srSearch" type="search" enterkeyhint="search" placeholder="Seerat mein dhoondo… (kitab ya sahabi ka naam)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="sr-nav" id="seerahNav" hidden><button class="secondary-btn" id="seerahBack">‹ Back</button></div>
       <div id="seerahBody"></div>
     </section>
@@ -273,10 +310,7 @@
         <div><p class="eyebrow">DHIKR</p><h2>Tasbeeh</h2></div>
         <button class="today-btn" id="tasBack">‹ Overview</button>
       </div>
-      <section class="asma" id="asmaCard" aria-label="Asma-ul-Husna" hidden>
-        <div class="as-head"><b>ASMA-UL-HUSNA <span lang="ur">· اسماء الحسنیٰ</span></b></div>
-        <div class="as-body" id="asBody"></div>
-      </section>
+
       <p class="settings-info" id="tasNote">The same tasbeeh list for everybody. Tap one to read it and count.</p>
       <section class="tas-ov" id="tasOv" aria-label="Tasbeeh totals">
         <div class="tas-ov-row"><div><b id="tasToday">0</b><small>today</small></div><div><b id="tasMonth">0</b><small>this month</small></div><div><b id="tasAll">0</b><small>all time</small></div></div>
@@ -286,6 +320,10 @@
       <div class="tas-days" id="tasDays" hidden></div>
       <button class="primary-btn tas-add" id="tasAddBtn" hidden>+ Add tasbeeh</button>
       <div id="tasList"></div>
+      <section class="asma" id="asmaCard" aria-label="Asma-ul-Husna" hidden>
+        <div class="as-head"><b>ASMA-UL-HUSNA <span lang="ur">· اسماء الحسنیٰ</span></b></div>
+        <div class="as-body" id="asBody"></div>
+      </section>
     </section>
 
     <!-- CIRCLES -->
@@ -330,13 +368,13 @@
       </div>
     </section>
 
-    <nav class="bottom-nav five" aria-label="Main navigation">
-      <button class="nav-item active" data-tab="overview"><span>⌂</span><small>Overview</small></button>
-      <button class="nav-item" data-tab="chats" id="chatNav" hidden><span>✉</span><small>Chat</small><i class="nav-dot" id="chatNavDot" hidden></i></button>
-      <button class="nav-item" data-tab="quran"><span>☪</span><small>Quran</small></button>
-      <button class="nav-item" data-tab="tasbeeh"><span>✦</span><small>Tasbeeh</small></button>
-      <button class="nav-item" data-tab="qaza"><span>☾</span><small>Qaza Tracker</small></button>
-      <button class="nav-item" data-tab="current"><span>◷</span><small>Current</small></button>
+    <nav class="bottom-nav six" aria-label="Main navigation">
+      <button class="nav-item active" data-tab="overview"><span class="ni-i" data-ico="home"></span><small>Overview</small></button>
+      <button class="nav-item" data-tab="explore"><span class="ni-i" data-ico="grid"></span><small>Explore</small><i class="nav-dot" id="chatNavDot" hidden></i></button>
+      <button class="nav-item" data-tab="quran"><span class="ni-i" data-ico="quran"></span><small>Quran</small></button>
+      <button class="nav-item" data-tab="namaz"><span class="ni-i" data-ico="namaz"></span><small>Namaz</small></button>
+      <button class="nav-item" data-tab="qibla"><span class="ni-i" data-ico="qibla"></span><small>Qibla</small></button>
+      <button class="nav-item" data-tab="settings"><span class="ni-i" data-ico="cog"></span><small>Settings</small></button>
     </nav>
   </main>
 
@@ -558,27 +596,9 @@
     </section>
   </div>
 
-  <!-- Side menu -->
-  <div class="drawer-backdrop" id="drawer" hidden>
-    <nav class="drawer-panel" aria-label="All sections">
-      <div class="drawer-head"><b>Menu</b><button class="close-btn" id="drawerClose" aria-label="Close menu">×</button></div>
-      <div class="drawer-list" id="drawerList">
-        <button data-go="overview"><span>⌂</span>Overview</button>
-        <button data-go="chats" id="drawerChats" hidden><span>✉</span>Chat and Friends</button>
-        <button data-go="quran"><span>☪</span>Quran</button>
-        <button data-go="tasbeeh"><span>✦</span>Tasbeeh</button>
-        <button data-go="qaza"><span>☾</span>Qaza Tracker</button>
-        <button data-go="current"><span>◷</span>Current</button>
-        <button data-go="habits"><span>☑</span>Daily Arc Challenge</button>
-        <button data-go="hadith"><span>❝</span>Hadith</button>
-        <button data-go="kids"><span>☺</span>Kids Duain</button>
-        <button data-go="seerah"><span>❂</span>Seerat · سیرت</button>
-        <button data-go="learn"><span>✎</span>Islam seekhain</button>
-        <button data-go="todo"><span>✓</span>To-do list</button>
-        <button data-go="circles" id="drawerCircles" hidden><span>◎</span>Circles</button>
-      </div>
-      <p class="drawer-foot">More sections will appear here.</p>
-    </nav>
+  <!-- Logo -->
+  <div class="modal-backdrop logo-pop" id="logoModal" hidden>
+    <button class="logo-big" id="logoClose" aria-label="Close"><img src="icon-512.png" alt="Sirat-e-Mustaqeem" width="240" height="240"><span>Sirat-e-Mustaqeem</span><small class="close-btn-lite">tap to close</small></button>
   </div>
 
   <!-- Hadith reader (from search) -->
