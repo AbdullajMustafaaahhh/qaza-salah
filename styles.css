@@ -777,3 +777,12 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .bottom-nav.seven{grid-template-columns:repeat(7,1fr);padding-left:2px;padding-right:2px}.bottom-nav.seven .nav-item small{font-size:8.5px}.bottom-nav.seven .ni-i,.bottom-nav.seven .ni-i svg{width:22px;height:22px}
 .nav-dot{background:#ff6b57}
 .app-shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}
+/* rosary scene (daily tasbeeh) */
+.tas-scene.ros{background:#050505;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.tas-scene.ros .tasbih-btn{inset:0;left:0;top:0;width:100%;height:100%;transform:none;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:5%;color:#fff;gap:0}
+.tas-scene.ros .tasbih-btn b{font-size:44px;font-weight:600;letter-spacing:0;color:#f6f1e8;line-height:1}.tas-scene.ros .tasbih-btn small{font-size:15px;color:#a9a294;margin-top:2px}
+.tas-scene.ros .tasbih-btn:active b{transform:scale(.96)}
+#rosSvg .am{transition:opacity .6s ease}
+#rosSvg .rb.pop{animation:rosPop .55s ease-out;transform-box:fill-box;transform-origin:center}
+@keyframes rosPop{0%{transform:translate(var(--tx,0),var(--ty,0)) scale(1)}40%{filter:brightness(1.5)}100%{filter:none}}
+.tas-scene svg[hidden]{display:none}
