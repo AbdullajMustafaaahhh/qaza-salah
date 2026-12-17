@@ -786,3 +786,29 @@ body.lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 #rosSvg .rb.pop{animation:rosPop .55s ease-out;transform-box:fill-box;transform-origin:center}
 @keyframes rosPop{0%{transform:translate(var(--tx,0),var(--ty,0)) scale(1)}40%{filter:brightness(1.5)}100%{filter:none}}
 .tas-scene svg[hidden]{display:none}
+/* ---- Explore v2: cream cards, hex emblems, mosque header ---- */
+#exploreSection{padding-top:0}
+.xhero{position:relative;margin:-6px -18px 14px;height:212px;color:#fff;overflow:hidden}
+.xh-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.xh-txt{position:absolute;left:22px;top:84px;z-index:2}
+.xh-txt h2{margin:0;font:700 46px/1 Georgia,"Times New Roman",serif;color:#fbf3dc;letter-spacing:.5px;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.xh-txt p{margin:10px 0 0;font-size:11px;letter-spacing:.2em;color:#e2bd62;font-weight:600}
+#exploreGrid.xgrid{grid-template-columns:repeat(6,1fr);gap:11px;margin:6px 0 18px}
+#exploreGrid .xcard{grid-column:span 2;position:relative;min-height:150px;padding:14px 6px 12px;gap:3px;border-radius:20px;color:#173f33;
+ background:linear-gradient(180deg,#fffaf0 0%,#f6ecd3 100%);border:1px solid #e1c677;box-shadow:0 6px 14px rgba(70,52,10,.13),inset 0 0 0 3px rgba(255,255,255,.55);overflow:hidden}
+#exploreGrid .xcard::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;opacity:.14;pointer-events:none;
+ background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 40' preserveAspectRatio='none'><g fill='%231a6a52'><path d='M36 40V26q0-16 24-16t24 16v14z'/></g></svg>") center bottom/100% 100% no-repeat}
+#exploreGrid .xcard>*{position:relative;z-index:1}
+#exploreGrid .xcard .xi{width:54px;height:60px;border-radius:0;background:linear-gradient(160deg,#17604a,#0b3b2d);clip-path:polygon(50% 0,96% 25%,96% 75%,50% 100%,4% 75%,4% 25%);color:#f1dfa0;box-shadow:none}
+#exploreGrid .xcard .xi svg{width:36px;height:36px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+#exploreGrid .xcard.t-y .xi{background:linear-gradient(160deg,#e3bd62,#b98a2c);color:#fffaf0}
+#exploreGrid .xcard b{font:700 16px/1.15 Georgia,"Times New Roman",serif;margin-top:4px;color:#1a3a30}
+#exploreGrid .xcard small{font-size:11.5px;color:#5d5a4b;line-height:1.25;padding:0 2px}
+#exploreGrid .xcard i{margin-top:auto;padding:6px 16px;border-radius:999px;background:linear-gradient(180deg,#1a6a52,#0d4635);color:#fff;font-size:12.5px;font-weight:700;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+#exploreGrid .xcard.t-y i{background:linear-gradient(180deg,#e3bd62,#c0922e);color:#fff}
+#exploreGrid .xcard:active{transform:scale(.97)}
+#exploreGrid .xcard.wide{grid-column:span 3;flex-direction:row;align-items:center;min-height:96px;text-align:left;padding:12px 12px;gap:10px;flex-wrap:wrap}
+#exploreGrid .xcard.wide .xi{width:44px;height:50px;flex:none}#exploreGrid .xcard.wide .xi svg{width:26px;height:26px}
+#exploreGrid .xcard.wide b{margin:0;font-size:15px;flex:1 1 60%}#exploreGrid .xcard.wide small{flex:1 1 100%;margin-top:-6px;padding-left:54px}
+#exploreGrid .xcard.wide i{margin:0 0 0 54px;padding:4px 14px}
+@media(max-width:360px){#exploreGrid .xcard b{font-size:14px}.xh-txt h2{font-size:38px}}
