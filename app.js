@@ -1135,10 +1135,11 @@
       $("tasDays").innerHTML = WD3.map((d, i) => '<button class="tas-dchip' + (i === selWd ? " active" : "") + (i === wd ? " today" : "") + '" data-wd="' + i + '"><b>' + d + '</b><small lang="ur">' + WD_UR[i] + '</small></button>').join("") +
         '<p class="tas-dtitle"><b>' + WEEKDAYS[selWd] + '</b> · <span lang="ur" dir="rtl">' + WD_UR[selWd] + '</span>' + (selWd === wd ? " · " + longDate(ST.nowPlace().key) : "") + '</p>';
     }
-    const items = tlib.filter(tasVisible).sort((a, b) => (b.slot === "weekday" && b.weekday === wd) - (a.slot === "weekday" && a.weekday === wd));
+    const isDone = t => (tcnt.counts[t.id] || 0) >= t.target;
+    const items = tlib.filter(tasVisible).sort((a, b) => (isDone(a) - isDone(b)) || ((b.slot === "weekday" && b.weekday === wd) - (a.slot === "weekday" && a.weekday === wd)));
     $("tasList").innerHTML = items.length ? items.map(t => {
       const c = tcnt.counts[t.id] || 0, isToday = t.slot === "weekday" && t.weekday === wd;
-      return '<button class="tas-item' + (isToday ? " today" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] + " · " + WD_UR[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span><span class="tas-goal"><i style="width:' + Math.round((c > 0 && c % t.target === 0 ? t.target : c % t.target) / t.target * 100) + '%"></i></span>' + (tAdmin ? '<span class="edit-pen" role="button" data-tedit="' + esc(t.id) + '">✎ Edit</span>' : '') +
+      return '<button class="tas-item' + (isToday ? " today" : "") + (isDone(t) ? " done" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] + " · " + WD_UR[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span><span class="tas-goal"><i style="width:' + Math.round((c > 0 && c % t.target === 0 ? t.target : c % t.target) / t.target * 100) + '%"></i></span>' + (tAdmin ? '<span class="edit-pen" role="button" data-tedit="' + esc(t.id) + '">✎ Edit</span>' : '') +
         '<p class="tas-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</p><p class="tas-tr">' + esc(t.title) + '</p>' + (t.en ? '<p class="tas-en">' + esc(t.en) + '</p>' : '') +
         (t.ctx ? '<p class="tas-src" lang="ur" dir="auto">' + esc(t.ctx) + '</p>' : '') + '<p class="tas-stats">' + esc(tasStatLine(t.id)) + '</p></button>';
     }).join("") : '<p class="circles-empty">' + (tFilter === "day" ? WEEKDAYS[selWd] + " ki tasbeeh abhi nahi hai." : "Nothing here yet.") + '</p>';
@@ -1286,69 +1287,6 @@
     SC.done = done; SC.cycle = cycle; SC.total0 = total;
   }
 
-  // ---------- Rosary (daily tasbeeh): matte wooden beads that turn into glowing amber glass as you count ----------
-  const ROS = { N: 0, beads: [], lit: -1, key: "" };
-  function rosBuild(N) {
-    const svg = $("rosSvg"); ROS.N = N; ROS.beads = []; ROS.lit = -1;
-    const cx = 180, cy = 262, rx = 138, ry = 98, gap = 13, span = 360 - 2 * gap, pitch = (span / 360) * Math.PI * 2 * Math.sqrt((rx * rx + ry * ry) / 2) / N;
-    const r0 = Math.max(2.6, Math.min(13, pitch * 0.47));
-    let h = '<defs>' +
-      '<radialGradient id="rsBg" cx="50%" cy="62%" r="75%"><stop offset="0" stop-color="#1b1912"/><stop offset=".55" stop-color="#0b0a07"/><stop offset="1" stop-color="#020202"/></radialGradient>' +
-      '<radialGradient id="rsMatte" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#7d5b45"/><stop offset=".5" stop-color="#52372a"/><stop offset="1" stop-color="#241610"/></radialGradient>' +
-      '<radialGradient id="rsAmber" cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="#ffd987"/><stop offset=".35" stop-color="#f59a22"/><stop offset=".75" stop-color="#c2500c"/><stop offset="1" stop-color="#6d2306"/></radialGradient>' +
-      '<radialGradient id="rsWood" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#85604a"/><stop offset="1" stop-color="#2c1a11"/></radialGradient>' +
-      '<linearGradient id="rsTas" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a3345"/><stop offset="1" stop-color="#4a1220"/></linearGradient>' +
-      '<linearGradient id="rsSil" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d9298"/><stop offset=".5" stop-color="#f1f3f5"/><stop offset="1" stop-color="#7a7f85"/></linearGradient>' +
-      '<filter id="rsGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="' + Math.max(2, r0 * 0.7).toFixed(1) + '"/></filter></defs>' +
-      '<rect width="360" height="460" fill="url(#rsBg)"/><ellipse cx="180" cy="300" rx="190" ry="120" fill="#17150e" opacity=".55"/>';
-    h += '<g id="rsGlowL"></g><g id="rsRing"></g><g id="rsTassel"></g>';
-    svg.innerHTML = h;
-    const ring = svg.querySelector("#rsRing"), glow = svg.querySelector("#rsGlowL"), pts = [];
-    for (let i = 0; i < N; i++) {
-      const ph = (90 - gap - (i + 0.5) * span / N) * Math.PI / 180, x = cx + rx * Math.cos(ph), y = cy + ry * Math.sin(ph), depth = 0.82 + 0.34 * (y - (cy - ry)) / (2 * ry);
-      pts.push({ i, x, y, r: r0 * depth });
-    }
-    const order = pts.slice().sort((a, b) => a.y - b.y), spacers = N >= 60 ? [Math.round(N / 3), Math.round(2 * N / 3)] : [];
-    order.forEach(p => {
-      const g = scEl("g", { class: "rb", transform: "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")" }, ring);
-      scEl("circle", { r: p.r.toFixed(2), fill: "url(#rsMatte)" }, g);
-      scEl("ellipse", { cx: (-p.r * 0.3).toFixed(2), cy: (-p.r * 0.4).toFixed(2), rx: (p.r * 0.28).toFixed(2), ry: (p.r * 0.14).toFixed(2), fill: "#fff", opacity: ".1" }, g);
-      const am = scEl("g", { class: "am" }, g);
-      scEl("circle", { r: p.r.toFixed(2), fill: "url(#rsAmber)" }, am);
-      scEl("circle", { r: (p.r * 0.97).toFixed(2), fill: "none", stroke: "#ffb24a", "stroke-width": (p.r * 0.12).toFixed(2), opacity: ".55" }, am);
-      scEl("ellipse", { cx: (-p.r * 0.33).toFixed(2), cy: (-p.r * 0.45).toFixed(2), rx: (p.r * 0.34).toFixed(2), ry: (p.r * 0.17).toFixed(2), fill: "#fff", opacity: ".9", transform: "rotate(-25 " + (-p.r * 0.33).toFixed(2) + " " + (-p.r * 0.45).toFixed(2) + ")" }, am);
-      scEl("circle", { cx: (p.r * 0.3).toFixed(2), cy: (p.r * 0.38).toFixed(2), r: (p.r * 0.16).toFixed(2), fill: "#ffd98a", opacity: ".5" }, am);
-      const gc = scEl("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: (p.r * 1.25).toFixed(2), fill: "#ff9a1f", opacity: "0" }, glow); gc.style.transition = "opacity .7s";
-      ROS.beads[p.i] = { g, am, gc };
-    });
-    spacers.forEach(k => {
-      const ph = (90 - gap - k * span / N) * Math.PI / 180, x = cx + rx * Math.cos(ph), y = cy + ry * Math.sin(ph), rr = r0 * 0.8;
-      const s = scEl("ellipse", { cx: x.toFixed(1), cy: y.toFixed(1), rx: (rr * 0.4).toFixed(2), ry: rr.toFixed(2), fill: "url(#rsSil)", transform: "rotate(" + (ph * 180 / Math.PI + 90).toFixed(1) + " " + x.toFixed(1) + " " + y.toFixed(1) + ")" }, ring);
-      s.setAttribute("opacity", ".95");
-    });
-    // wooden imam bead + silver cap + tassel (bottom, in front of the ring)
-    const t = svg.querySelector("#rsTassel");
-    scEl("path", { d: "M176 332 Q180 334 184 332 L186 352 L174 352Z", fill: "#3a2418" }, t);
-    scEl("path", { d: "M166 338 Q180 322 194 338 Q196 360 189 372 L171 372 Q164 360 166 338Z", fill: "url(#rsWood)" }, t);
-    scEl("rect", { x: 173, y: 371, width: 14, height: 7, rx: 2, fill: "url(#rsSil)" }, t);
-    scEl("path", { d: "M175 378 L185 378 Q186 392 190 402 Q196 428 214 446 Q192 448 180 440 Q168 448 146 446 Q166 428 172 402 Q174 392 175 378Z", fill: "url(#rsTas)" }, t);
-    for (let k = 0; k < 7; k++) scEl("path", { d: "M" + (176 + k * 1.3) + " 384 Q" + (166 + k * 5) + " 418 " + (150 + k * 11) + " 446", fill: "none", stroke: "#2b0a12", "stroke-width": ".7", opacity: ".45" }, t);
-  }
-  function rosUpdate(t, c, animate) {
-    const N = Math.min(t.target, 100), key = t.id + ":" + N;
-    if (ROS.key !== key || !$("rosSvg").firstChild) { rosBuild(N); ROS.key = key; }
-    const shown = c > 0 && c % t.target === 0 ? t.target : c % t.target;
-    const lit = t.target <= 100 ? shown : (shown % 100 === 0 && shown > 0 ? 100 : shown % 100);
-    const jump = ROS.lit < 0 || Math.abs(lit - ROS.lit) > 1;
-    ROS.beads.forEach((b, i) => {
-      const on = i < lit, was = i < ROS.lit;
-      if (jump) { b.am.style.transition = "none"; b.gc.style.transition = "none"; }
-      b.am.style.opacity = on ? "1" : "0"; b.gc.style.opacity = on ? ".34" : "0";
-      if (jump) { void b.am.getBoundingClientRect(); b.am.style.transition = ""; b.gc.style.transition = "opacity .7s"; }
-      if (on && !was && animate && !jump) { b.g.classList.remove("pop"); void b.g.getBoundingClientRect(); b.g.classList.add("pop"); }
-    });
-    ROS.lit = lit;
-  }
   function renderTasbih(animate) {
     tasRoll();
     const t = tasById(tOpen); if (!t) { $("tasbihModal").hidden = true; return; }
@@ -1357,9 +1295,7 @@
     $("tasbihTitle").textContent = t.title;
     $("tasbihAr").textContent = t.ar;
     $("tasbihCount").textContent = shown; $("tasbihTarget").textContent = "of " + t.target;
-    let tnr = false; try { tnr = localStorage.getItem("qaza-salah-test-noros") === "1"; } catch (e) { /* ignore */ }
-    const ros = t.slot === "daily" && !tnr; $("tasScene").classList.toggle("ros", ros); $("rosSvg").toggleAttribute("hidden", !ros); $("tasSvg").toggleAttribute("hidden", ros);
-    if (ros) rosUpdate(t, c, animate === true); else scUpdate(t, c, animate === true);
+    scUpdate(t, c, animate === true);
     $("tasbihStats").textContent = tasStatLine(t.id);
     $("tasbihInfo").textContent = "Rounds completed: " + Math.floor(c / t.target) + " · Total counted: " + fmtN(tcnt.total[t.id] || 0);
     [["tasbihUr", "tasUrBlock", t.ur], ["tasbihEn", "tasEnBlock", t.en], ["tasbihCtx", "tasCtxBlock", t.ctx]].forEach(x => { $(x[0]).textContent = x[2]; $(x[1]).hidden = !x[2]; });
