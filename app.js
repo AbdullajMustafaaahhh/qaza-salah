@@ -309,6 +309,7 @@
   function tabFor(v) { if (v === "overview" || v === "quran" || v === "namaz" || v === "explore") return v; if (v === "qaza" || v === "current") return "namaz"; if (v === "chats" || v === "chat" || v === "circles") return !$("chatNav").hidden ? "chats" : "explore"; return "explore"; }
   function showView(next, opts) {
     opts = opts || {};
+    if (next === "namaz") next = "current";             // the Namaz tab opens Current Namaz (with the Qaza button)
     if (typeof wizardGate === "function" && wzReady && wizardGate(next)) next = "overview";
     const prevView = view;
     view = next; selected = null;
@@ -349,6 +350,7 @@
     if (next === "quran") openQuranHome();
     if (next === "tasbeeh") { renderTasbeeh(); refreshLib(); refreshContentViews(); }
     if (next === "circles") renderCircles(false);
+    renderNzNext();
     if (next === "qaza") {
       cal.qaza = qazaStartMonth();                 // month of the last completed Qaza prayer
       $("trackerEyebrow").textContent = "HISTORICAL QAZA";
@@ -924,8 +926,17 @@
   }
   $("arcRow").addEventListener("click", () => showView("current"));
   $("arcStreak").addEventListener("click", () => showView("namaz"));
+  function renderNzNext() {
+    if (!$("nzNext")) return;
+    const n = ST.next(), m = Math.max(0, Math.round(n.left / 60));
+    $("nzName").textContent = TNAMES[n.name] + " · " + ST.fmt(n.at).replace(/ (AM|PM)/, " $1");
+    $("nzLeft").textContent = (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + "m baqi";
+    const cur = view === "current"; $("nzNext").hidden = !cur;
+    $("nzSwitchTxt").textContent = cur ? "Qaza Tracker · قضا نمازیں" : "Current Namaz · آج کی نماز";
+  }
+  $("nzSwitch").addEventListener("click", () => showView(view === "current" ? "qaza" : "current"));
   function renderTimes() {
-    renderArc();
+    renderArc(); renderNzNext();
     const n = ST.next(), cur = ST.current();
     $("timesNext").textContent = TNAMES[n.name] + (n.tomorrow ? " (tomorrow)" : "");
     $("timesCount").textContent = "in " + ST.countdown(n.left);
