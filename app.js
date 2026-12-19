@@ -2410,6 +2410,16 @@
     if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2, 0, 7); ctx.clip(); ctx.drawImage(logo, gx, gy - lg / 2, lg, lg); ctx.restore(); ctx.strokeStyle = gold; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2 + 1, 0, 7); ctx.stroke(); }
     ctx.textAlign = "left"; ctx.fillStyle = "#f6e3a1"; ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8; ctx.fillText(SHARE_HANDLE, gx + lg + gap, gy + 15); ctx.restore(); ctx.textAlign = "center";
   }
+  // Reel background: the splash-screen green over the whole picture, no frame; handle + logo at the bottom
+  function vidBg(ctx, logo, bgImg) {
+    const W = SW, H = SHT; ctx.fillStyle = "#031c06"; ctx.fillRect(0, 0, W, H);
+    if (bgImg) { const k = Math.max(W / bgImg.width, H / bgImg.height), w = bgImg.width * k, h = bgImg.height * k; ctx.drawImage(bgImg, (W - w) / 2, H - h, w, h); }
+    const sh = ctx.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, "rgba(0,20,4,.35)"); sh.addColorStop(.5, "rgba(0,20,4,0)"); sh.addColorStop(1, "rgba(0,20,4,.5)"); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = "alphabetic"; ctx.direction = "ltr"; ctx.font = '700 40px Georgia, serif';
+    const tw = ctx.measureText(SHARE_HANDLE).width, lg = 104, gap = 22, gx = W / 2 - (lg + gap + tw) / 2, gy = 1808;
+    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2, 0, 7); ctx.clip(); ctx.drawImage(logo, gx, gy - lg / 2, lg, lg); ctx.restore(); ctx.strokeStyle = "#e3bd62"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2 + 1, 0, 7); ctx.stroke(); }
+    ctx.textAlign = "left"; ctx.fillStyle = "#f6e3a1"; ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8; ctx.fillText(SHARE_HANDLE, gx + lg + gap, gy + 14); ctx.restore(); ctx.textAlign = "center";
+  }
   async function shAssets() {
     try { await Promise.all([document.fonts.load('700 60px AmiriLocal'), document.fonts.load('400 40px AmiriLocal'), document.fonts.load('400 40px NastaliqLocal')]); } catch (e) { /* use fallbacks */ }
     let logo = null, bg = null; try { logo = await loadImg("icon-192.png"); } catch (e) { /* none */ } try { bg = await loadImg("splash-bg.jpg"); } catch (e) { /* none */ }
@@ -2574,15 +2584,15 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.drawImage(V.base, 0, 0);
     const ph = isF ? fatimaPhase(c1 - 1 < 0 ? 0 : c1 - 1) : null;
     ctx.save(); ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 8; ctx.fillStyle = "#fff6d8"; ctx.direction = "rtl";
-    let s = 56, lines; for (; s >= 26; s -= 2) { ctx.font = '700 ' + s + 'px AmiriLocal, serif'; lines = shWrap(ctx, t.ar, 700); if (lines.length * s * 1.45 <= 120) break; } lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, 530 + i * s * 1.45));
+    let s = 58, lines; for (; s >= 26; s -= 2) { ctx.font = '700 ' + s + 'px AmiriLocal, serif'; lines = shWrap(ctx, t.ar, 960); if (lines.length * s * 1.45 <= 150) break; } lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, 140 + i * s * 1.45));
     ctx.restore();
-    const SS = 1.75, cw = 360 * SS, ch = 460 * SS, cx0 = (W - cw) / 2, cy0 = 625;
+    const SS = 2.72, cw = 360 * SS, ch = 460 * SS, cx0 = (W - cw) / 2, cy0 = 270;
     ctx.save(); ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8; ctx.fillStyle = "#86a9d1"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx0, cy0, cw, ch, 22 * SS) : ctx.rect(cx0, cy0, cw, ch); ctx.fill(); ctx.restore();
     ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx0, cy0, cw, ch, 22 * SS) : ctx.rect(cx0, cy0, cw, ch); ctx.clip(); ctx.translate(cx0, cy0); ctx.scale(SS, SS);
     scDraw(ctx, V.S, V.m, c0, c1, f, el, ph); ctx.restore();
     ctx.save(); ctx.textAlign = "center"; ctx.direction = "ltr"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 8; ctx.fillStyle = "#fff6d8"; ctx.font = '700 58px Georgia, serif';
-    ctx.fillText(String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"), W / 2, 1488);
-    ctx.fillStyle = "#f0d27a"; ctx.font = '700 34px Georgia, serif'; ctx.fillText(ph ? ph.tr + " (" + ph.rng + ")" : (t.title.length > 40 ? t.title.slice(0, 39) + "\u2026" : t.title), W / 2, 1536);
+    ctx.fillText(String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"), W / 2, 1612);
+    ctx.fillStyle = "#f0d27a"; ctx.font = '700 34px Georgia, serif'; ctx.fillText(ph ? ph.tr + " (" + ph.rng + ")" : (t.title.length > 40 ? t.title.slice(0, 39) + "\u2026" : t.title), W / 2, 1664);
     ctx.restore();
   }
   async function makeTasVideo() {
@@ -2596,7 +2606,7 @@
     $("vidModal").hidden = false;
     let wl = null; try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen"); } catch (e) { wl = null; }
     try {
-      const as = await shAssets(), base = document.createElement("canvas"); base.width = SW; base.height = SHT; await shScene(base.getContext("2d"), as.logo, as.bg, true);
+      const as = await shAssets(), base = document.createElement("canvas"); base.width = SW; base.height = SHT; vidBg(base.getContext("2d"), as.logo, as.bg);
       const isF = t.id === FATIMA && t.target === 100, V = { base, S: await scSprites(t.target > 100), m: scModel(t) };
       const cv = document.createElement("canvas"); cv.width = SW; cv.height = SHT; const ctx = cv.getContext("2d"), chunks = [];
       let stream = cv.captureStream(30), dest = null;
