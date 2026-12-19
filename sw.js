@@ -1,5 +1,5 @@
 /* Offline support. Tries the network first (so updates arrive), falls back to the saved copy when offline. */
-const CACHE = "qaza-salah-v7-10-1";
+const CACHE = "qaza-salah-v7-10-2";
 const FILES = ["./", "index.html", "styles.css", "core.js", "habits.js", "prayertimes.js", "insights.js", "quran.js", "sync.js", "config.js", "cloud.js", "app.js", "manifest.webmanifest",
   "icon-192.png", "icon-512.png", "splash-bg.jpg", "apple-touch-icon.png", "splash-1290x2796.png", "quran-meta.json", "ayah-of-day.json", "hadith.json", "kids-duas.json", "azkaar.json", "asma.json", "kaaba-circle.webp", "drop1.mp3", "drop2.mp3", "drop3.mp3", "seerah-index.json", "learn.json", "cover-surah.svg", "cover-para.svg", "amiri-arabic-400.woff2", "noto-nastaliq-urdu-400.woff2", "amiri-arabic-700.woff2"];
 self.addEventListener("install", e => {
@@ -12,7 +12,7 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   e.respondWith(
-    fetch(e.request).then(res => {
+    fetch(e.request, { cache: "no-cache" }).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request).then(r => r || caches.match("index.html")))

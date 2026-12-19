@@ -46,13 +46,14 @@
       <p class="ov-cap"><span>AAJ KI HADEES</span><span lang="ur">آج کی حدیث</span></p>
       <button class="aod-head had-head" id="hadCard" aria-label="Hadith of the day - tap to open" hidden><span class="aod-head-ur" id="hadUr" lang="ur" dir="rtl"></span><small id="hadSrc"></small></button>
 
-      <p class="ov-cap"><span>AAJ KI TASBEEH</span><span lang="ur">آج کی تسبیح</span></p>
-      <button class="aod-head had-head" id="tdCard" aria-label="Tasbeeh of the day - tap to open" hidden><span class="aod-head-ur" id="tdAr" lang="ar" dir="rtl"></span><small id="tdSrc"></small></button>
+      <p class="ov-cap" id="tasTodayCap"><span>AAJ KI TASBEEH</span><span lang="ur">آج کی تسبیح</span></p>
+      <div class="tt-group" id="ttGroup">
+        <button class="aod-head had-head" id="tdCard" aria-label="Tasbeeh of the day - tap to open" hidden><span class="aod-head-ur" id="tdAr" lang="ar" dir="rtl"></span><small id="tdSrc"></small><small class="tt-done" id="tdDone" hidden>✓ Completed</small></button>
+        <div id="tasTodayCards" hidden></div>
+      </div>
 
       <p class="ov-cap"><span>TODAY GOAL</span><span lang="ur">آج کا ہدف</span></p>
       <button class="goal-card" id="goalCard" type="button" aria-label="Today's Quran goal - tap to read"><span class="goal-t" id="goalT">Read 10 ayat</span><span class="goal-n" id="goalN">0 / 10</span><span class="goal-bar"><i id="goalBar"></i></span><small id="goalSub">--</small></button>
-      <p class="ov-cap" id="tasTodayCap" hidden><span>AAJ KI TASBEEH</span><span lang="ur">آج کی تسبیح</span></p>
-      <div id="tasTodayCards" hidden></div>
 
       <section class="greet">
         <p class="greet-ar" lang="ar" dir="rtl">السَّلَامُ عَلَيْكُمْ</p>
@@ -496,6 +497,13 @@
             <button class="setting-row" id="accOutBtn"><b>Sign out</b><small>Records stay on this phone and online.</small></button>
           </div>
         </div>
+      </div>
+
+      <h3 class="settings-h">About · ایپ</h3>
+      <p class="settings-info" id="appVer"></p>
+      <div class="settings-list">
+        <a class="setting-row" id="igLink" href="https://www.instagram.com/app.siratemustaqeem/" target="_blank" rel="noopener"><b>Instagram · @app.siratemustaqeem</b><small>Sirat-e-Mustaqeem App. Follow us on Instagram.</small></a>
+        <button class="setting-row" id="updNowBtn"><b>Update app now</b><small>If you do not see the latest changes, tap this. Your records are not touched.</small></button>
       </div>
 
       <h3 class="settings-h" id="driveHeading">Google Drive sync</h3>

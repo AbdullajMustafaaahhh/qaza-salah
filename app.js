@@ -1145,13 +1145,15 @@
     const el = $("tasTodayCards"); if (!el) return; tasRoll();
     const wd = todayWd(); let items = tlib.filter(t => t.slot === "weekday" && t.weekday === wd);
     if (!items.length) { const d = tlib.find(t => ["daily", "morning", "evening", "bedtime"].indexOf(t.slot) >= 0); if (d) items = [d]; }
-    el.hidden = !items.length; $("tasTodayCap").hidden = !items.length;
+    if (tdNow) items = items.filter(t => t.id !== tdNow.id);   // already shown as the first row
+    el.hidden = !items.length; ttGroupShow();
     el.innerHTML = items.map(t => {
       const c = tcnt.counts[t.id] || 0, pc = Math.min(100, Math.round(c / t.target * 100));
-      return '<button class="tt-card" data-tt="' + esc(t.id) + '"><span class="tt-top"><b>' + esc(t.title) + '</b><span class="tt-num' + (c >= t.target ? " full" : "") + '">' + fmtN(c) + ' / ' + fmtN(t.target) + (c >= t.target ? " ✓" : "") + '</span></span><span class="tt-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</span><span class="tt-bar"><i style="width:' + pc + '%"></i></span><small>' + WEEKDAYS[wd] + ' · <span lang="ur">' + WD_UR[wd] + '</span><em>tap to count</em></small></button>';
+      return '<button class="tt-card" data-tt="' + esc(t.id) + '"><span class="tt-top"><b>' + esc(t.title) + '</b><span class="tt-num' + (c >= t.target ? " full" : "") + '">' + fmtN(c) + ' / ' + fmtN(t.target) + (c >= t.target ? " ✓" : "") + '</span></span><span class="tt-ar" lang="ar" dir="rtl">' + esc(t.ar) + '</span><span class="tt-bar"><i style="width:' + pc + '%"></i></span><small class="' + (c >= t.target ? "tt-done" : "") + '">' + (c >= t.target ? "✓ Completed" : WEEKDAYS[wd] + ' · <span lang="ur">' + WD_UR[wd] + '</span><em>tap to count</em>') + '</small></button>';
     }).join("");
   }
-  const tasSave = () => { renderTasToday(); renderTasOverview(); try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
+  function ttGroupShow() { const g = $("ttGroup"); if (!g) return; const any = !($("tdCard").hidden && $("tasTodayCards").hidden); g.hidden = !any; $("tasTodayCap").hidden = !any; }
+  const tasSave = () => { renderTd(); renderTasToday(); renderTasOverview(); try { storage.setItem(TCNT_KEY, JSON.stringify(tcnt)); } catch (e) { /* ignore */ } };
   const tasById = id => tlib.find(t => t.id === id) || null;
   const todayWd = () => new Date(ST.nowPlace().key + "T12:00:00Z").getUTCDay();
   const slotLabel = t => t.id.indexOf("asma-") === 0 ? "Aaj ka naam · Asma-ul-Husna" : t.slot === "weekday" ? "Every " + WEEKDAYS[t.weekday] : SLOTS[t.slot];
@@ -1639,7 +1641,7 @@
     $("qFinish").textContent = r >= c ? "Surah marked as fully read ✓ (tap to undo)" : "Mark this surah as fully read ✓";
   }
   async function openReader(s, a) {
-    $("qHome").hidden = true; $("qMarks").hidden = true; $("qReader").hidden = false; qCur = s;
+    $("qHome").hidden = true; $("qMarks").hidden = true; $("qReader").hidden = false; qCur = s; qStart = { s, a: a || 1 };
     $("qHead").innerHTML = '<p class="circles-empty">Loading…</p>'; $("qAyahs").innerHTML = "";
     try { await qLoadAll(); } catch (e) {
       $("qHead").innerHTML = '<p class="circles-empty">Could not load the Quran text. Check your internet (needed only the first time), then try again.</p><button class="primary-btn" id="qRetry" style="width:100%">Try again</button>';
@@ -1687,12 +1689,27 @@
   let goal = { n: 10, day: "", base: 0 };
   try { const g = JSON.parse(storage.getItem(GKEY) || "null"); if (g && g.n > 0) goal = { n: Math.min(1000, Math.floor(g.n)), day: String(g.day || ""), base: Number(g.base) || 0 }; } catch (e) { /* defaults */ }
   const goalSave = () => { try { storage.setItem(GKEY, JSON.stringify(goal)); } catch (e) { /* ignore */ } };
-  // ayat marked as read today = total read now - total read when today started
+  // Ayat you read today are also counted when you bookmark (☆) or tick (✓) an ayah: everything from where you opened the surah up to that ayah.
+  const GCOV = "qaza-salah-goal-cov-v1";
+  let gcov = { day: "", cov: {} };
+  try { const g = JSON.parse(storage.getItem(GCOV) || "null"); if (g && g.cov) gcov = { day: String(g.day || ""), cov: g.cov }; } catch (e) { /* defaults */ }
+  let qStart = { s: 0, a: 1 };
+  function gcovAdd(s, from, to) {
+    const k = todayKey(); if (gcov.day !== k) gcov = { day: k, cov: {} };
+    if (!(to >= from)) return;
+    const list = (gcov.cov[s] || []).concat([[from, to]]).sort((x, y) => x[0] - y[0]), out = [];
+    list.forEach(r => { const l = out[out.length - 1]; if (l && r[0] <= l[1] + 1) l[1] = Math.max(l[1], r[1]); else out.push([r[0], r[1]]); });
+    gcov.cov[s] = out;
+    try { storage.setItem(GCOV, JSON.stringify(gcov)); } catch (e) { /* ignore */ }
+  }
+  function gcovCount() { if (gcov.day !== todayKey()) return 0; let n = 0; Object.keys(gcov.cov).forEach(s => gcov.cov[s].forEach(r => { n += r[1] - r[0] + 1; })); return n; }
+  function gcovMark(s, a) { if (qStart.s === s && a >= qStart.a) { gcovAdd(s, qStart.a, a); qStart.a = a + 1; } else gcovAdd(s, a, a); }
+  // ayat marked as read today = total read now - total read when today started (or the ayat you read and marked/bookmarked, whichever is more)
   async function goalState() {
     try { await qLoadMeta(); } catch (e) { return null; }
     const tot = SQ.progress(qs, qCounts()).done, k = todayKey();
     if (goal.day !== k) { goal.day = k; goal.base = tot; goalSave(); } else if (tot < goal.base) { goal.base = tot; goalSave(); }
-    const p = tot - goal.base, last = qs.last ? { s: qs.last.s, name: qSurahName(qs.last.s), ar: qMeta[qs.last.s - 1].ar, a: Math.min(SQ.readCount(qs, qCounts(), qs.last.s) || qs.last.a, qCounts()[qs.last.s - 1]) } : null;
+    const p = Math.max(tot - goal.base, gcovCount()), last = qs.last ? { s: qs.last.s, name: qSurahName(qs.last.s), ar: qMeta[qs.last.s - 1].ar, a: Math.min(SQ.readCount(qs, qCounts(), qs.last.s) || qs.last.a, qCounts()[qs.last.s - 1]) } : null;
     return { p, n: goal.n, last, total: tot };
   }
   async function renderGoalCard() {
@@ -1734,8 +1751,8 @@
   $("qAyahs").addEventListener("click", e => {
     const btn = e.target.closest("[data-act]"), box = e.target.closest(".q-ayah"); if (!btn || !box) return;
     const a = Number(box.dataset.a), t = nowMs();
-    if (btn.dataset.act === "bm") { const on = SQ.toggleBookmark(qs, qCur, a, t); toast(on ? "Bookmarked " + qCur + ":" + a : "Bookmark removed"); }
-    else { const cur = SQ.readCount(qs, qCounts(), qCur); SQ.setRead(qs, qCur, cur === a ? a - 1 : a, t); qs.last = { s: qCur, a, t }; toast(cur === a ? "Read mark removed" : "Marked as read up to " + qCur + ":" + a); }
+    if (btn.dataset.act === "bm") { const on = SQ.toggleBookmark(qs, qCur, a, t); if (on) gcovMark(qCur, a); toast(on ? "Bookmarked " + qCur + ":" + a : "Bookmark removed"); }
+    else { const cur = SQ.readCount(qs, qCounts(), qCur); SQ.setRead(qs, qCur, cur === a ? a - 1 : a, t); qs.last = { s: qCur, a, t }; if (cur !== a) gcovMark(qCur, a); toast(cur === a ? "Read mark removed" : "Marked as read up to " + qCur + ":" + a); }
     qChanged(); paintReadMarks();
   });
   $("qFinish").addEventListener("click", () => {
@@ -2327,7 +2344,8 @@
   function renderTd() {
     try { tasMerge(); } catch (e) { /* ignore */ }
     const t = pickTd(); tdNow = t; if (!$("tdCard")) return;
-    $("tdCard").hidden = !t; if (!t) return;
+    $("tdCard").hidden = !t; ttGroupShow(); if (!t) return;
+    try { tasRoll(); } catch (e) { /* ignore */ } const dn = (tcnt.counts[t.id] || 0) >= t.target; $("tdDone").hidden = !dn; $("tdCard").classList.toggle("done", dn);
     $("tdAr").textContent = t.ar; $("tdCard").classList.toggle("long", t.ar.length > 70);
     $("tdSrc").textContent = t.title + " · " + t.target + "x";
   }
@@ -2980,6 +2998,14 @@
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");
 
+  const APP_VERSION = "7.10.2";
+  if ($("appVer")) $("appVer").textContent = "Version " + APP_VERSION;
+  if ($("updNowBtn")) $("updNowBtn").addEventListener("click", async () => {
+    $("updNowBtn").disabled = true; toast("Updating...");
+    try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); } catch (e) { /* ignore */ }
+    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { /* ignore */ }
+    location.replace(location.pathname + "?u=" + Date.now());
+  });
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
