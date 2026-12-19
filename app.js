@@ -1290,6 +1290,7 @@
   function scSplash() {
     const g = $("scRip"); if (!g) return;
     [0, 1].forEach(i => { const e = scEl("ellipse", { cx: 180, cy: 379, rx: 16, ry: 4.6, fill: "none", stroke: "rgba(255,255,255,.85)", "stroke-width": 1.4, class: "sc-rip" }, g); e.style.animationDelay = (i * 0.22) + "s"; setTimeout(() => e.remove(), 1500); });
+    tasPlayDrop();
     for (let i = 0; i < 3; i++) { const d = scEl("circle", { cx: 172 + i * 8, cy: 372, r: 1.8, fill: "#9fd6ee", class: "sc-drop" }, g); d.style.setProperty("--dx", (i - 1) * 9 + "px"); setTimeout(() => d.remove(), 800); }
   }
   function scUpdate(t, c, animate) {
@@ -1368,6 +1369,7 @@
   }
   function tasTap() {
     const t = tasById(tOpen); if (!t) return;
+    if (tasSndOn) getAudio();
     tasBump(t.id, 1); tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1, t.id); tasSave();
     const nowC = tcnt.counts[t.id] % t.target;
     if (t.id === FATIMA && (nowC === 33 || nowC === 66)) { toast("Ab: " + fatimaPhase(nowC).tr + " (" + fatimaPhase(nowC).rng + ")"); try { navigator.vibrate && navigator.vibrate([40, 30, 40]); } catch (e) { /* ignore */ } }
@@ -2363,34 +2365,48 @@
   const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
   const SW = 1080, SHT = 1920;
   // the arch (mihrab) window shape; inset moves the outline inwards
-  function shArch(ctx, i) {
-    const L = 60 + i, R = 1020 - i, T = 50 + i * 1.4, B = 1870 - i, cx = 540;
-    ctx.beginPath(); ctx.moveTo(L, B - 34); ctx.quadraticCurveTo(L, B, L + 34, B); ctx.lineTo(R - 34, B); ctx.quadraticCurveTo(R, B, R, B - 34); ctx.lineTo(R, 720);
-    ctx.bezierCurveTo(R, 590, R - 22, 530, R - 100, 480); ctx.bezierCurveTo(R - 215, 410, cx + 205, 345, cx + 112, 235); ctx.bezierCurveTo(cx + 62, 170, cx + 14, 120, cx, T);
-    ctx.bezierCurveTo(cx - 14, 120, cx - 62, 170, cx - 112, 235); ctx.bezierCurveTo(cx - 205, 345, L + 215, 410, L + 100, 480); ctx.bezierCurveTo(L + 22, 530, L, 590, L, 720); ctx.closePath();
+  const ARCH_HALF = [0.0219,0,0.0308,0.0056,0.0428,0.0112,0.0605,0.0168,0.0814,0.0223,0.1054,0.0279,0.1356,0.0335,0.172,0.0391,0.2114,0.0447,0.2533,0.0503,0.2977,0.0559,0.342,0.0615,0.3821,0.067,0.4154,0.0726,0.4442,0.0782,0.4685,0.0838,0.4864,0.0894,0.5007,0.095,0.5373,0.1006,0.5855,0.1061,0.6411,0.1117,0.6828,0.1173,0.7078,0.1229,0.725,0.1285,0.7377,0.1341,0.7503,0.1397,0.7584,0.1453,0.7636,0.1508,0.7664,0.1564,0.7664,0.162,0.7681,0.1676,0.783,0.1732,0.8146,0.1788,0.8514,0.1844,0.8788,0.1899,0.891,0.1955,0.8965,0.2011,0.9074,0.2067,0.9283,0.2123,0.9579,0.2179,0.9822,0.2235,0.998,0.2291,1,0.2346,1,0.2402,1,0.2458,1,0.2514,1,0.257,1,0.2626,1,0.2682,1,0.2737,1,0.2793,1,0.2849,1,0.2905,1,0.2961,1,0.3017,1,0.3073,1,0.3128,1,0.3184,1,0.324,1,0.3296,1,0.3352,1,0.3408,1,0.3464,1,0.352,1,0.3575,1,0.3631,1,0.3687,1,0.3743,1,0.3799,1,0.3855,1,0.3911,1,0.3966,1,0.4022,1,0.4078,1,0.4134,1,0.419,1,0.4246,1,0.4302,1,0.4358,1,0.4413,1,0.4469,1,0.4525,1,0.4581,1,0.4637,1,0.4693,1,0.4749,1,0.4804,1,0.486,1,0.4916,1,0.4972,1,0.5];   // outline of the frame (half-width, height) as fractions
+  let ARCH_P = null;
+  function archPoints() {
+    if (ARCH_P) return ARCH_P;
+    const T = 40, Hh = 1840, HW = Hh * 0.505 / 2, cx = 540, q = [];
+    for (let k = 0; k < ARCH_HALF.length; k += 2) q.push([ARCH_HALF[k], ARCH_HALF[k + 1]]);
+    const left = q.map(p => [cx - p[0] * HW, T + p[1] * Hh]);                       // top -> middle, left side
+    const leftB = q.slice(0, -1).reverse().map(p => [cx - p[0] * HW, T + (1 - p[1]) * Hh]);   // middle -> bottom
+    const L = left.concat(leftB), Rr = L.slice().reverse().map(p => [2 * cx - p[0], p[1]]);
+    ARCH_P = L.concat(Rr); return ARCH_P;
+  }
+  function shArch(ctx, inset) {
+    const P = archPoints(), n = P.length; ctx.beginPath();
+    P.forEach((p, k) => {
+      let x = p[0], y = p[1];
+      if (inset) { const a = P[(k + n - 1) % n], b = P[(k + 1) % n]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; let nx = ty, ny = -tx; if (nx * (540 - x) + ny * (960 - y) < 0) { nx = -nx; ny = -ny; } x += nx * inset; y += ny * inset; }
+      if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    });
+    ctx.closePath();
   }
   // static picture: grey outside, gold arch frame, splash-screen green inside, Bismillah, handle + logo
-  async function shScene(ctx, logo, bgImg) {
+  async function shScene(ctx, logo, bgImg, vid) {
     const W = SW, H = SHT;
     const o = ctx.createLinearGradient(0, 0, 0, H); o.addColorStop(0, "#efede8"); o.addColorStop(1, "#dedbd3"); ctx.fillStyle = o; ctx.fillRect(0, 0, W, H);
     const gold = ctx.createLinearGradient(60, 0, 1020, H); gold.addColorStop(0, "#f3d98a"); gold.addColorStop(.3, "#c8922c"); gold.addColorStop(.6, "#f0d27a"); gold.addColorStop(1, "#8f5f17");
     ctx.save(); ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8; shArch(ctx, 0); ctx.fillStyle = "#06260a"; ctx.fill(); ctx.restore();
     ctx.save(); shArch(ctx, 14); ctx.clip();
     ctx.fillStyle = "#031c06"; ctx.fillRect(0, 0, W, H);
-    if (bgImg) { const bw = 980, bh = bw * bgImg.height / bgImg.width; ctx.drawImage(bgImg, 50, 310 - .525 * bh, bw, bh); }
+    if (bgImg) { const bw = 980, bh = bw * bgImg.height / bgImg.width; ctx.drawImage(bgImg, 50, 285 - .525 * bh, bw, bh); }
     ctx.strokeStyle = "rgba(240,210,122,.07)"; ctx.lineWidth = 2;
     for (let r = 0, y = 90; y < H; y += 44, r++) for (let x = (r % 2 ? 0 : 44) - 88; x < W + 90; x += 88) { ctx.beginPath(); ctx.arc(x, y, 44, 0, Math.PI); ctx.stroke(); }
     const shade = ctx.createLinearGradient(0, 0, 0, H); shade.addColorStop(0, "rgba(0,20,4,.35)"); shade.addColorStop(.55, "rgba(0,20,4,0)"); shade.addColorStop(1, "rgba(0,20,4,.45)"); ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
     ctx.restore();
     ctx.strokeStyle = gold; ctx.lineWidth = 16; shArch(ctx, 8); ctx.stroke();
-    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(240,210,122,.75)"; shArch(ctx, 34); ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 170, W, 1580); ctx.clip(); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(240,210,122,.75)"; shArch(ctx, 28); ctx.stroke(); ctx.restore();
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.direction = "rtl";
     ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8;
-    ctx.fillStyle = "#f0d27a"; ctx.font = '700 62px AmiriLocal, serif'; ctx.fillText("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", W / 2, 540); ctx.restore();
+    ctx.fillStyle = "#f0d27a"; ctx.font = '700 62px AmiriLocal, serif'; ctx.fillText("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", W / 2, 440); ctx.restore();
     // footer: logo + handle
     ctx.direction = "ltr"; ctx.font = '700 44px Georgia, serif';
-    const tw = ctx.measureText(SHARE_HANDLE).width, lg = 128, gap = 26, gx = W / 2 - (lg + gap + tw) / 2, gy = 1730;
-    ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2 - 170, 1648); ctx.lineTo(W / 2 + 170, 1648); ctx.stroke();
+    const tw = ctx.measureText(SHARE_HANDLE).width, lg = 120, gap = 26, gx = W / 2 - (lg + gap + tw) / 2, gy = vid ? 1625 : 1598;
+    if (!vid) { ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2 - 170, 1518); ctx.lineTo(W / 2 + 170, 1518); ctx.stroke(); }
     if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2, 0, 7); ctx.clip(); ctx.drawImage(logo, gx, gy - lg / 2, lg, lg); ctx.restore(); ctx.strokeStyle = gold; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2 + 1, 0, 7); ctx.stroke(); }
     ctx.textAlign = "left"; ctx.fillStyle = "#f6e3a1"; ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8; ctx.fillText(SHARE_HANDLE, gx + lg + gap, gy + 15); ctx.restore(); ctx.textAlign = "center";
   }
@@ -2402,7 +2418,7 @@
   async function renderShareImage(d) {
     const W = SW, H = SHT, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const ctx = cv.getContext("2d");
     const as = await shAssets(); await shScene(ctx, as.logo, as.bg);
-    const maxW = 700, top = 600, bottom = 1560, avail = bottom - top;
+    const maxW = 720, top = 510, bottom = 1390, avail = bottom - top;
     let a = 84, plan;
     for (; a >= 24; a -= 2) {
       const u = Math.round(a * .56), e = Math.round(a * .5);
@@ -2418,7 +2434,7 @@
     plan.la.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.a * 1.75 * (i + 1) - plan.a * .45)); y += plan.ha;
     if (plan.lu.length) { y += plan.gap; ctx.fillStyle = "#efe7cb"; ctx.font = '400 ' + plan.u + 'px NastaliqLocal, serif'; plan.lu.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.u * 2.05 * (i + 1) - plan.u * .6)); y += plan.hu; }
     if (plan.le.length) { y += plan.gap; ctx.direction = "ltr"; ctx.fillStyle = "#dfe9d6"; ctx.font = plan.e + 'px Georgia, serif'; plan.le.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.e * 1.4 * (i + 1) - plan.e * .3)); }
-    ctx.direction = "ltr"; ctx.fillStyle = "#f0d27a"; ctx.font = '700 46px Georgia, serif'; ctx.fillText(d.ref, W / 2, 1610);
+    ctx.direction = "ltr"; ctx.fillStyle = "#f0d27a"; ctx.font = '700 46px Georgia, serif'; ctx.fillText(d.ref, W / 2, 1470);
     ctx.restore();
     return new Promise(res => cv.toBlob(b => res(b), "image/png"));
   }
@@ -2442,36 +2458,137 @@
   $("tasImg").addEventListener("click", () => { const t = tasById(tOpen); if (t) openShare({ ar: t.ar, ur: t.ur || "", en: t.en || "", ref: t.title + " \u00B7 " + t.target + "x" }, "sirat-tasbeeh.png"); });
   // ---- Tasbeeh reel video: the counter goes up by one every second (100 counts = about 100 seconds) ----
   const VID = { rec: null, stop: false, blob: null, name: "sirat-tasbeeh.mp4", busy: false };
-  const vidMime = () => { const l = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]; return (window.MediaRecorder && l.find(m => MediaRecorder.isTypeSupported(m))) || ""; };
+  const vidMime = () => { const l = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]; return (window.MediaRecorder && l.find(m => MediaRecorder.isTypeSupported(m))) || ""; };
   const vidTimes = t => { const per = Math.max(1, Math.ceil(t.target / 100)), steps = Math.ceil(t.target / per); return { per, steps, dur: Math.max(steps, 8) }; };
-  function vidFrame(ctx, base, t, ph, el, T, logo) {
-    const W = SW, H = SHT, cx = W / 2, cy = 1000;
-    const sec = Math.min(Math.floor(el), T.dur - 1), count = Math.min(t.target, (sec + 1) * T.per), frac = el - Math.floor(el);
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.drawImage(base, 0, 0);
-    const pulse = 1 + .035 * Math.max(0, 1 - frac * 4), p = Math.min(1, el / T.dur);
-    ctx.save(); ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 10;
-    // title and (for normal tasbeeh) the Arabic text above the circle
-    ctx.direction = "ltr"; ctx.fillStyle = "#f0d27a"; ctx.font = '700 44px Georgia, serif'; ctx.fillText(ph ? "Tasbeeh-e-Fatima" : t.title.length > 34 ? t.title.slice(0, 33) + "\u2026" : t.title, cx, 640);
-    if (!ph) { let s = 70; ctx.direction = "rtl"; ctx.fillStyle = "#fff6d8"; let lines; for (; s >= 28; s -= 2) { ctx.font = '700 ' + s + 'px AmiriLocal, serif'; lines = shWrap(ctx, t.ar, 680); if (lines.length * s * 1.6 <= 240) break; } lines.forEach((l, i) => ctx.fillText(l, cx, 730 + i * s * 1.6)); }
-    // circle
-    ctx.translate(cx, cy); ctx.scale(pulse, pulse);
-    const R = 250; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fillStyle = "rgba(2,28,10,.72)"; ctx.fill();
-    ctx.lineWidth = 16; ctx.strokeStyle = "rgba(240,210,122,.25)"; ctx.stroke();
-    ctx.lineWidth = 16; ctx.lineCap = "round"; ctx.strokeStyle = "#f0d27a"; ctx.beginPath(); ctx.arc(0, 0, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.002, p)); ctx.stroke();
-    ctx.shadowBlur = 0; ctx.direction = "rtl";
-    if (ph) { ctx.fillStyle = "#f6e3a1"; ctx.font = '700 96px AmiriLocal, serif'; ctx.fillText(ph.ar, 0, -40); ctx.direction = "ltr"; ctx.fillStyle = "#fff6d8"; ctx.font = '700 104px Georgia, serif'; ctx.fillText(String(count), -48, 110); ctx.font = '600 52px Georgia, serif'; ctx.fillStyle = "#f0d27a"; ctx.textAlign = "left"; ctx.fillText("/" + t.target, 8 + (String(count).length - 1) * 4, 108); }
-    else { ctx.direction = "ltr"; ctx.fillStyle = "#fff6d8"; ctx.font = '700 150px Georgia, serif'; ctx.fillText(String(count), 0, 40); ctx.font = '600 56px Georgia, serif'; ctx.fillStyle = "#f0d27a"; ctx.fillText("/ " + t.target, 0, 128); }
+  // ---- sound: a little water-drop "bloop" when the drop lands in the pond ----
+  const TSND_KEY = "qaza-salah-tas-sound";
+  let tasSndOn = true, tasAudio = null; try { tasSndOn = storage.getItem(TSND_KEY) !== "0"; } catch (e) { /* ignore */ }
+  function getAudio() {
+    try { if (!tasAudio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) tasAudio = new AC(); } if (tasAudio && tasAudio.state === "suspended") tasAudio.resume(); } catch (e) { /* no audio */ }
+    return tasAudio;
+  }
+  function dropSound(ac, out, when, vol) {
+    const mk = (f0, f1, t0, len, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + len * .35);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + .012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + len + .02); };
+    mk(480, 1500, when, .3, vol); mk(850, 2300, when + .075, .22, vol * .35); mk(300, 700, when, .18, vol * .25);
+  }
+  function tasPlayDrop() { if (!tasSndOn) return; const ac = getAudio(); if (ac) dropSound(ac, ac.destination, ac.currentTime, .32); }
+  function renderSndBtn() { $("tasSnd").textContent = tasSndOn ? "\uD83D\uDD0A Pani ki awaaz: ON" : "\uD83D\uDD07 Pani ki awaaz: OFF"; }
+  $("tasSnd").addEventListener("click", () => { tasSndOn = !tasSndOn; try { storage.setItem(TSND_KEY, tasSndOn ? "1" : "0"); } catch (e) { /* ignore */ } renderSndBtn(); if (tasSndOn) tasPlayDrop(); });
+  renderSndBtn();
+
+  // ---- canvas copy of the tasbeeh garden scene (same drawing, used for the Reel video) ----
+  const svgImg = txt => loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(txt));
+  async function scSprites(noShadow) {
+    if (!$("tasSvg").firstChild) scBuildAll();
+    const defs = new XMLSerializer().serializeToString($("tasSvg").querySelector("defs"));
+    const bg = await svgImg('<svg xmlns="' + NS + '" viewBox="0 0 360 460" width="720" height="920">' + defs + '<rect width="360" height="300" fill="url(#scSky)"/><path d="M0 290 Q60 262 130 282 T260 276 T360 284 V300 H0Z" fill="#dcc08c"/><rect y="285" width="360" height="175" fill="url(#scSand)"/></svg>');
+    const trees = [];
+    for (let k = 0; k < 3; k++) {
+      const g = document.createElementNS(NS, "g"); scTree(g, k, noShadow);
+      const w = document.createElementNS(NS, "svg"); w.setAttribute("xmlns", NS); w.setAttribute("viewBox", "-50 -100 100 112"); w.setAttribute("width", "300"); w.setAttribute("height", "336"); w.appendChild(g);
+      trees.push(await svgImg(new XMLSerializer().serializeToString(w)));
+    }
+    const mkBall = (c0, c1) => { const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"), gr = x.createRadialGradient(17, 14, 1, 24, 24, 24); gr.addColorStop(0, c0); gr.addColorStop(1, c1); x.fillStyle = gr; x.beginPath(); x.arc(24, 24, 24, 0, 7); x.fill(); return c; };
+    return { bg, trees, bead: mkBall("#9fe0cf", "#3f8f86"), gold: mkBall("#fff0a8", "#d49a1c") };
+  }
+  const eIO = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, eBack = u => { const c1 = 1.1, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); };
+  const clamp01 = x => Math.max(0, Math.min(1, x));
+  function scModel(t) {
+    const T = t.target, win = T > 100, N = Math.min(T, 100), P = win ? Math.min(T, 10000) : N;
+    const pos = scPositions(P), order = pos.map((p, k) => k).sort((a, b) => pos[a][1] - pos[b][1]);
+    const rr = Math.max(1.9, Math.min(7.2, (2 * Math.PI * SCR * (360 - GAPD) / 360 / Math.max(N - 1, 1)) * 0.42));
+    const palms = T <= 100 ? 2 : Math.min(10, 2 + Math.round(8 * (Math.min(T, 1000) - 100) / 900));
+    const M = P >= 100 ? 30 : Math.max(3, Math.round(P * 0.3)), base = P > 100 ? 0.5 * Math.pow(100 / P, 0.4) : 0.5;
+    const st = c => { const cycle = c > 0 ? Math.floor((c - 1) / T) : 0, shown = c - cycle * T, units = (cycle * T + shown) * P / T, done = win ? shown : Math.floor(shown * N / T + 1e-9), total = Math.floor(units + 1e-9), prog = Math.min(1, total / P);
+      const frac = win ? (cycle * T + shown) / T : prog; return { c, cycle, shown, units, done, total, prog, frac, gx: T > 100 ? 1 + 0.45 * Math.min(1, (T - 100) / 900) : 1 }; };
+    return { T, win, N, P, pos, order, rr, palms, M, base, st };
+  }
+  function scDraw(ctx, S, m, c0, c1, f, el, ph) {
+    // scene coordinates 0..360 x 0..460, scaled by S; c0 -> c1 happens at the start of the second, f = seconds since then
+    const a = m.st(c0), b = m.st(c1), T = m.T, N = m.N, win = m.win;
+    ctx.drawImage(S.bg, 0, 0, 360, 460);
+    // grass
+    const gs = x => (0.5 + 0.5 * x.prog) * x.gx, gsc = gs(a) + (gs(b) - gs(a)) * eIO(clamp01(f / 1.2));
+    ctx.save(); ctx.translate(180, 378); ctx.scale(gsc, gsc); ctx.translate(-180, -378);
+    ctx.fillStyle = "#6faa45"; ctx.beginPath(); ctx.ellipse(180, 378, 200, 82, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#7dbb4e"; ctx.beginPath(); ctx.ellipse(180, 384, 170, 62, 0, 0, 7); ctx.fill(); ctx.restore();
+    // side palms
+    for (let i = 0; i < m.palms; i++) {
+      const p = SC_PALMS[i], th = i < 2 ? 0.2 : 0.2 + (i - 1) * 0.08, vis = x => (x.cycle > 0 || x.frac >= th) ? 1 : 0, o = vis(a) + (vis(b) - vis(a)) * clamp01(f / 1.5); if (o <= 0) continue;
+      const sc = p[2] * 0.9, sx = p[0] > 180 ? -sc : sc; ctx.save(); ctx.globalAlpha = o; ctx.translate(p[0], p[1]); ctx.scale(sx, sc); ctx.drawImage(S.trees[1], -50, -100, 100, 112); ctx.restore();
+    }
+    // birds
+    const bo = (b.frac >= 0.5 || b.cycle > 0) ? 1 : 0, bo0 = (a.frac >= 0.5 || a.cycle > 0) ? 1 : 0, bi = bo0 + (bo - bo0) * clamp01(f / 1.5);
+    if (bi > 0) { ctx.save(); ctx.globalAlpha = bi; ctx.strokeStyle = "#4d5560"; ctx.lineWidth = 1.6; ctx.stroke(new Path2D("M60 70 q6 -7 12 0 q6 -7 12 0")); ctx.stroke(new Path2D("M290 48 q5 -6 10 0 q5 -6 10 0")); ctx.restore(); }
+    // pond
+    ctx.fillStyle = "#a07a4a"; ctx.beginPath(); ctx.ellipse(180, 380, 76, 22, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#58a9d3"; ctx.beginPath(); ctx.ellipse(180, 379, 70, 18, 0, 0, 7); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.28)"; ctx.beginPath(); ctx.ellipse(170, 376, 30, 6, 0, 0, 7); ctx.fill();
+    // ripples + splashes of this and the last drop
+    for (let d = 0; d < 2; d++) {
+      const age = f + d - 0.8; if (age < 0 || age > 1.6) continue;
+      if (d === 1 && !(m.dropAt(el - f - 1))) continue; if (d === 0 && !m.dropNow) continue;
+      for (let i = 0; i < 2; i++) { const u = clamp01((age - i * .22) / 1.2); if (u <= 0 || u >= 1) continue; ctx.save(); ctx.globalAlpha = .85 * (1 - u); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(180, 379, 16 * (.3 + 3.1 * u), 4.6 * (.3 + 3.1 * u), 0, 0, 7); ctx.stroke(); ctx.restore(); }
+      if (age < .7) { const u = age / .7; for (let i = 0; i < 3; i++) { const dx = (i - 1) * 9, yy = u < .6 ? -16 * (u / .6) : -16 + 18 * ((u - .6) / .4); ctx.save(); ctx.globalAlpha = 1 - u * u; ctx.fillStyle = "#9fd6ee"; ctx.beginPath(); ctx.arc(172 + i * 8 + dx * u, 372 + yy, 1.8, 0, 7); ctx.fill(); ctx.restore(); } }
+    }
+    // plants
+    const sca = (x, k) => { const age = x.units - k; if (age <= 0) return 0; return (0.1 + 0.9 * Math.min(1, age / m.M)) * m.base; };
+    m.order.forEach(k => {
+      const p = m.pos[k], s0 = sca(a, k), s1 = sca(b, k), isNew = !win && k === b.total - 1 && b.total > a.total || (win && k === b.total - 1 && b.total > a.total), delay = isNew ? .8 : 0;
+      const s = s0 + (s1 - s0) * eBack(clamp01((f - delay) / 1)); if (s < .004) return;
+      ctx.drawImage(S.trees[k % 3], p[0] - 50 * s, p[1] - 100 * s, 100 * s, 112 * s);
+    });
+    // bead ring, falling drop
+    ctx.strokeStyle = "rgba(60,70,80,.18)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(180, 120, 94, 0, 7); ctx.stroke();
+    const rr = m.rr, ease = eIO(clamp01(f / .55)), ofd = clamp01(f / .3);
+    for (let e = 0; e < N; e++) {
+      let ang, op;
+      if (win) {
+        const sl = x => ((e - x.shown) % N + N) % N, s0 = sl(a), s1 = sl(b), v0 = a.shown + s0 < T ? 1 : 0, v1 = b.shown + s1 < T ? 1 : 0, jump = Math.abs(s1 - s0) > 1;
+        ang = scAngle(jump ? s1 : s0 + (s1 - s0) * ease, N); op = jump ? v1 : v0 + (v1 - v0) * ofd;
+      } else {
+        const h0 = e < a.done, h1 = e < b.done; op = h0 ? 0 : h1 ? 1 - ofd : 1; ang = scAngle((e - (h1 ? b.done : b.done)) , N); const s0 = e - a.done, s1 = e - b.done; ang = scAngle(Math.max(0, s0 + (s1 - s0) * ease), N); if (h1) ang = scAngle(Math.max(0, s0), N);
+      }
+      if (op <= 0.01) continue; const r = ang * Math.PI / 180; ctx.globalAlpha = op; ctx.drawImage(S.bead, 180 + 100 * Math.cos(r) - rr, 120 + 100 * Math.sin(r) - rr, rr * 2, rr * 2); ctx.globalAlpha = 1;
+    }
+    if (m.dropNow && f < .8) {
+      const a0 = scAngle(0, N) * Math.PI / 180, x0 = 180 + 100 * Math.cos(a0), y0 = 120 + 100 * Math.sin(a0), tm = f * 1000; let x, y;
+      if (tm < 260) { const u = tm / 260; x = x0 + (180 - x0) * u; y = y0 + (228 - y0) * u; } else { const u = (tm - 260) / 540; x = 180; y = 228 + (372 - 228) * u * u; }
+      ctx.drawImage(S.gold, x - rr - .9, y - rr - .9, (rr + .9) * 2, (rr + .9) * 2);
+    }
+    ctx.fillStyle = "#c9a24a"; ctx.fill(new Path2D("M180 218 q-6 8 0 16 q6 -8 0 -16z"));
+    // the round counter button
+    const cnt = b.c > 0 && b.c % T === 0 ? T : b.c % T, pu = 1 + .04 * Math.max(0, 1 - f * 5);
+    ctx.save(); ctx.translate(180, 120); ctx.scale(pu, pu);
+    const g = ctx.createRadialGradient(-28, -33, 4, 0, 0, 80); g.addColorStop(0, "rgba(70,104,108,.95)"); g.addColorStop(1, "rgba(30,52,56,.96)");
+    ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 79, 0, 7); ctx.fill(); ctx.shadowColor = "transparent";
+    ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 78, 0, 7); ctx.stroke();
+    ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+    if (ph) { ctx.direction = "rtl"; ctx.fillStyle = "#f6e3a1"; ctx.font = '25px AmiriLocal, serif'; ctx.fillText(ph.ar, 0, -22); ctx.direction = "ltr"; ctx.fillStyle = "#fff"; ctx.font = '700 34px Georgia, serif'; ctx.fillText(String(cnt), 0, 20); ctx.font = '12px Georgia, serif'; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillText("of " + T, 0, 40); }
+    else { ctx.direction = "ltr"; ctx.font = '700 38px Georgia, serif'; ctx.fillText(String(cnt), 0, 6); ctx.font = '12px Georgia, serif'; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillText("of " + T, 0, 28); }
     ctx.restore();
-    // timer under the circle
-    ctx.save(); ctx.textAlign = "center"; ctx.direction = "ltr"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 8; ctx.fillStyle = "#fff6d8"; ctx.font = '700 64px Georgia, serif';
-    const m = Math.floor(sec / 60), s2 = sec % 60; ctx.fillText(String(m).padStart(2, "0") + ":" + String(s2).padStart(2, "0"), cx, 1380);
-    if (ph) { ctx.fillStyle = "#f0d27a"; ctx.font = '700 40px Georgia, serif'; ctx.fillText(ph.tr + "  (" + ph.rng + ")", cx, 1456); }
-    const mean = ph ? ph.en : (t.en || ""); ctx.fillStyle = "#dfe9d6"; ctx.font = '36px Georgia, serif'; shWrap(ctx, mean, 640).slice(0, 3).forEach((l, i) => ctx.fillText(l, cx, (ph ? 1520 : 1470) + i * 48));
+  }
+  function vidFrame(ctx, V, t, el, T, isF) {
+    const W = SW, H = SHT, sec = Math.min(Math.floor(el), T.dur - 1), f = el - sec;
+    const c0 = Math.min(t.target, sec * T.per), c1 = Math.min(t.target, (sec + 1) * T.per);
+    V.m.dropNow = V.m.win ? c1 > c0 : Math.floor(c1 * V.m.N / t.target + 1e-9) === Math.floor(c0 * V.m.N / t.target + 1e-9) + 1;
+    V.m.dropAt = s => { const q = Math.floor(s); if (q < 0) return false; const a0 = Math.min(t.target, q * T.per), a1 = Math.min(t.target, (q + 1) * T.per); return V.m.win ? a1 > a0 : Math.floor(a1 * V.m.N / t.target + 1e-9) === Math.floor(a0 * V.m.N / t.target + 1e-9) + 1; };
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.drawImage(V.base, 0, 0);
+    const ph = isF ? fatimaPhase(c1 - 1 < 0 ? 0 : c1 - 1) : null;
+    ctx.save(); ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 8; ctx.fillStyle = "#fff6d8"; ctx.direction = "rtl";
+    let s = 56, lines; for (; s >= 26; s -= 2) { ctx.font = '700 ' + s + 'px AmiriLocal, serif'; lines = shWrap(ctx, t.ar, 700); if (lines.length * s * 1.45 <= 120) break; } lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, 530 + i * s * 1.45));
+    ctx.restore();
+    const SS = 1.75, cw = 360 * SS, ch = 460 * SS, cx0 = (W - cw) / 2, cy0 = 625;
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8; ctx.fillStyle = "#86a9d1"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx0, cy0, cw, ch, 22 * SS) : ctx.rect(cx0, cy0, cw, ch); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx0, cy0, cw, ch, 22 * SS) : ctx.rect(cx0, cy0, cw, ch); ctx.clip(); ctx.translate(cx0, cy0); ctx.scale(SS, SS);
+    scDraw(ctx, V.S, V.m, c0, c1, f, el, ph); ctx.restore();
+    ctx.save(); ctx.textAlign = "center"; ctx.direction = "ltr"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 8; ctx.fillStyle = "#fff6d8"; ctx.font = '700 58px Georgia, serif';
+    ctx.fillText(String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"), W / 2, 1488);
+    ctx.fillStyle = "#f0d27a"; ctx.font = '700 34px Georgia, serif'; ctx.fillText(ph ? ph.tr + " (" + ph.rng + ")" : (t.title.length > 40 ? t.title.slice(0, 39) + "\u2026" : t.title), W / 2, 1536);
     ctx.restore();
   }
   async function makeTasVideo() {
     const t = tasById(tOpen); if (!t || VID.busy) return;
     const mime = vidMime(); if (!mime) { toast("Is phone ka browser video record nahi kar sakta"); return; }
+    const ac = getAudio();   // created inside the tap so the phone allows sound
     VID.busy = true; VID.stop = false; VID.blob = null;
     const T = vidTimes(t);
     $("vidTitle").textContent = t.title; $("vidStatus").textContent = "Video ban rahi hai (" + T.dur + " second). Screen on rakho aur app mat chhodo…"; $("vidBar").style.width = "0"; $("vidBarWrap").hidden = false; $("vidPrev").hidden = true; $("vidSave").disabled = true;
@@ -2479,29 +2596,32 @@
     $("vidModal").hidden = false;
     let wl = null; try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen"); } catch (e) { wl = null; }
     try {
-      const as = await shAssets(), base = document.createElement("canvas"); base.width = SW; base.height = SHT; await shScene(base.getContext("2d"), as.logo, as.bg);
-      const cv = document.createElement("canvas"); cv.width = SW; cv.height = SHT; const ctx = cv.getContext("2d");
-      const isF = t.id === FATIMA && t.target === 100, chunks = [];
-      const rec = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 5000000 }); VID.rec = rec;
+      const as = await shAssets(), base = document.createElement("canvas"); base.width = SW; base.height = SHT; await shScene(base.getContext("2d"), as.logo, as.bg, true);
+      const isF = t.id === FATIMA && t.target === 100, V = { base, S: await scSprites(t.target > 100), m: scModel(t) };
+      const cv = document.createElement("canvas"); cv.width = SW; cv.height = SHT; const ctx = cv.getContext("2d"), chunks = [];
+      let stream = cv.captureStream(30), dest = null;
+      if (ac && ac.createMediaStreamDestination) { try { dest = ac.createMediaStreamDestination(); stream = new MediaStream([...stream.getVideoTracks(), ...dest.stream.getAudioTracks()]); } catch (e) { dest = null; } }
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 }); VID.rec = rec;
       rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
       const done = new Promise(res => { rec.onstop = res; });
-      const t0 = performance.now(); vidFrame(ctx, base, t, isF ? FPH[0] : null, 0, T, as.logo); rec.start(500);
+      vidFrame(ctx, V, t, 0, T, isF); rec.start(500); const t0 = performance.now(); let lastSnd = -1;
       await new Promise(res => {
         const iv = setInterval(() => {
           const el = (performance.now() - t0) / 1000;
           if (VID.stop || el >= T.dur) { clearInterval(iv); res(); return; }
-          const sec = Math.floor(el), cnt = Math.min(t.target, (sec + 1) * T.per);
-          vidFrame(ctx, base, t, isF ? fatimaPhase(cnt - 1) : null, el, T, as.logo);
-          $("vidBar").style.width = (100 * el / T.dur).toFixed(1) + "%"; $("vidStatus").textContent = "Video ban rahi hai… " + sec + " / " + T.dur + " second. Screen on rakho."; 
-        }, 1000 / 30);
+          const sec = Math.floor(el);
+          if (dest && sec > lastSnd && el - sec >= .8 && V.m.dropAt(sec) && sec < T.steps) { lastSnd = sec; dropSound(ac, dest, ac.currentTime, .45); }
+          vidFrame(ctx, V, t, el, T, isF);
+          $("vidBar").style.width = (100 * el / T.dur).toFixed(1) + "%"; $("vidStatus").textContent = "Video ban rahi hai… " + sec + " / " + T.dur + " second. Screen on rakho.";
+        }, 1000 / 24);
       });
-      if (!VID.stop) vidFrame(ctx, base, t, isF ? FPH[2] : null, T.dur - .001, T, as.logo);
-      await new Promise(r => setTimeout(r, 300)); rec.stop(); await done;
+      if (!VID.stop) vidFrame(ctx, V, t, T.dur - .001, T, isF);
+      await new Promise(r => setTimeout(r, 400)); rec.stop(); await done;
       if (VID.stop) { $("vidModal").hidden = true; return; }
       const blob = new Blob(chunks, { type: mime.split(";")[0] }); VID.blob = blob; VID.name = "sirat-tasbeeh" + (blob.type.indexOf("mp4") >= 0 ? ".mp4" : ".webm");
       if ($("vidPrev").src.indexOf("blob:") === 0) URL.revokeObjectURL($("vidPrev").src);
       $("vidPrev").src = URL.createObjectURL(blob); $("vidPrev").hidden = false; $("vidBarWrap").hidden = true; $("vidSave").disabled = false;
-      $("vidStatus").textContent = "Video tayyar hai (" + T.dur + " second, 1080\u00D71920). Save karo aur Instagram par Reel banao.";
+      $("vidStatus").textContent = "Video tayyar hai (" + T.dur + " second, 1080\u00D71920, awaaz ke sath). Save karo aur Instagram par Reel banao.";
     } catch (e) { $("vidStatus").textContent = "Video nahi ban saki: " + (e && e.message || e); }
     finally { VID.busy = false; VID.rec = null; try { wl && wl.release(); } catch (e) { /* ignore */ } }
   }

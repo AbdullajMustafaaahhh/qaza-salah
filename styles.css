@@ -927,3 +927,5 @@ h1,h2,h3,.greet-name[lang="en"],.hero-title{font-family:var(--serif)}
 .insta-wide{flex:1;display:inline-flex;gap:8px;align-items:center;justify-content:center;height:46px;border:0;border-radius:14px;color:#fff;font:700 14px var(--font-sans,inherit);background:linear-gradient(45deg,#f9a03c,#e4405f 50%,#8a3ab9)}
 .vid-bar{height:8px;border-radius:6px;background:#e8dfc6;overflow:hidden;margin:6px 0 10px}.vid-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e3bd62,#0f5a45)}
 .vid-prev{display:block;width:62%;max-width:240px;margin:6px auto 10px;border-radius:12px;background:#000}
+
+.tas-snd{display:block;margin:0 auto 6px;padding:7px 14px;border:1px solid #d9c48a;border-radius:999px;background:#fffaf0;color:#0f5a45;font:650 12.5px var(--font-sans,inherit)}
