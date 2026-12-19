@@ -2344,7 +2344,19 @@
   $("tdOpen").addEventListener("click", () => { if (!tdNow) return; closeTd(); showView("tasbeeh"); openTasbih(tdNow.id); });
 
   const SH = { blob: null, name: "sirat.png", busy: false };
-  const SHARE_HANDLE = "@Sirat-e-Mustaqeem";
+  const SHARE_HANDLE = "@app.siratemustaqeem", SHARE_NAME = "Sirat-e-Mustaqeem App";
+  // logo, then the account name, with the username under it
+  function shBrand(ctx, logo, cx, cy, lg, nameCol, userCol, ring, shadow) {
+    ctx.save(); ctx.direction = "ltr"; ctx.textBaseline = "alphabetic";
+    const n1 = Math.round(lg * .33), n2 = Math.round(lg * .26);
+    ctx.font = '700 ' + n1 + 'px Georgia, serif'; const w1 = ctx.measureText(SHARE_NAME).width; ctx.font = n2 + 'px Georgia, serif'; const w2 = ctx.measureText(SHARE_HANDLE).width;
+    const gap = Math.round(lg * .2), gx = cx - (lg + gap + Math.max(w1, w2)) / 2;
+    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(gx + lg / 2, cy, lg / 2, 0, 7); ctx.clip(); ctx.drawImage(logo, gx, cy - lg / 2, lg, lg); ctx.restore(); ctx.strokeStyle = ring; ctx.lineWidth = Math.max(3, lg / 26); ctx.beginPath(); ctx.arc(gx + lg / 2, cy, lg / 2 + 1, 0, 7); ctx.stroke(); }
+    ctx.textAlign = "left"; if (shadow) { ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8; }
+    ctx.fillStyle = nameCol; ctx.font = '700 ' + n1 + 'px Georgia, serif'; ctx.fillText(SHARE_NAME, gx + lg + gap, cy - 2);
+    ctx.fillStyle = userCol; ctx.font = n2 + 'px Georgia, serif'; ctx.fillText(SHARE_HANDLE, gx + lg + gap, cy + n2 + 8);
+    ctx.restore();
+  }
   function isAdm() { return cAdmin || tAdmin; }
   function updateShareBtns() {
     const on = isAdm();
@@ -2403,22 +2415,9 @@
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.direction = "rtl";
     ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8;
     ctx.fillStyle = "#f0d27a"; ctx.font = '700 62px AmiriLocal, serif'; ctx.fillText("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", W / 2, 440); ctx.restore();
-    // footer: logo + handle
-    ctx.direction = "ltr"; ctx.font = '700 44px Georgia, serif';
-    const tw = ctx.measureText(SHARE_HANDLE).width, lg = 120, gap = 26, gx = W / 2 - (lg + gap + tw) / 2, gy = vid ? 1625 : 1598;
+    // footer: logo, account name, username
     if (!vid) { ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2 - 170, 1518); ctx.lineTo(W / 2 + 170, 1518); ctx.stroke(); }
-    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2, 0, 7); ctx.clip(); ctx.drawImage(logo, gx, gy - lg / 2, lg, lg); ctx.restore(); ctx.strokeStyle = gold; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2 + 1, 0, 7); ctx.stroke(); }
-    ctx.textAlign = "left"; ctx.fillStyle = "#f6e3a1"; ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8; ctx.fillText(SHARE_HANDLE, gx + lg + gap, gy + 15); ctx.restore(); ctx.textAlign = "center";
-  }
-  // Reel background: the splash-screen green over the whole picture, no frame; handle + logo at the bottom
-  function vidBg(ctx, logo, bgImg) {
-    const W = SW, H = SHT; ctx.fillStyle = "#031c06"; ctx.fillRect(0, 0, W, H);
-    if (bgImg) { const k = Math.max(W / bgImg.width, H / bgImg.height), w = bgImg.width * k, h = bgImg.height * k; ctx.drawImage(bgImg, (W - w) / 2, H - h, w, h); }
-    const sh = ctx.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, "rgba(0,20,4,.35)"); sh.addColorStop(.5, "rgba(0,20,4,0)"); sh.addColorStop(1, "rgba(0,20,4,.5)"); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
-    ctx.textBaseline = "alphabetic"; ctx.direction = "ltr"; ctx.font = '700 40px Georgia, serif';
-    const tw = ctx.measureText(SHARE_HANDLE).width, lg = 104, gap = 22, gx = W / 2 - (lg + gap + tw) / 2, gy = 1808;
-    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2, 0, 7); ctx.clip(); ctx.drawImage(logo, gx, gy - lg / 2, lg, lg); ctx.restore(); ctx.strokeStyle = "#e3bd62"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2 + 1, 0, 7); ctx.stroke(); }
-    ctx.textAlign = "left"; ctx.fillStyle = "#f6e3a1"; ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8; ctx.fillText(SHARE_HANDLE, gx + lg + gap, gy + 14); ctx.restore(); ctx.textAlign = "center";
+    shBrand(ctx, logo, W / 2, 1604, 136, "#f6e3a1", "#d9cf9f", gold, true);
   }
   async function shAssets() {
     try { await Promise.all([document.fonts.load('700 60px AmiriLocal'), document.fonts.load('400 40px AmiriLocal'), document.fonts.load('400 40px NastaliqLocal')]); } catch (e) { /* use fallbacks */ }
@@ -2448,7 +2447,7 @@
     ctx.restore();
     return new Promise(res => cv.toBlob(b => res(b), "image/png"));
   }
-  function shCaption(d) { return ["Assalamualaikum \uD83C\uDF19", "", d.ar, "", d.ur || "", "", d.en || "", "", "\u2014 " + d.ref, "", SHARE_HANDLE + "  #Quran #Islam #SiratEMustaqeem"].filter((x, i, a) => !(x === "" && (i === 0 || a[i - 1] === ""))).join("\n").replace(/\n{3,}/g, "\n\n"); }
+  function shCaption(d) { return [d.tag ? d.tag + " \uD83C\uDF19" : "Assalamualaikum \uD83C\uDF19", "", d.ar, "", d.ur || "", "", d.en || "", "", "\u2014 " + d.ref, "", SHARE_NAME + " " + SHARE_HANDLE + "  #Quran #Islam #SiratEMustaqeem"].filter((x, i, a) => !(x === "" && (i === 0 || a[i - 1] === ""))).join("\n").replace(/\n{3,}/g, "\n\n"); }
   async function openShare(d, fname) {
     if (SH.busy) return; SH.busy = true;
     try {
@@ -2459,13 +2458,13 @@
   }
   const shAyah = () => aodNow ? { ar: aodNow.ar, ur: aodNow.ur, en: aodNow.en, ref: aodNow.n + " (" + aodNow.r + ")" } : null;
   const shHadith = () => hadNow ? { ar: hadNow.ar || "", ur: hadNow.ur, en: hadNow.en, ref: hadNow.src + " \u00B7 Hadith " + hadNow.num } : null;
-  const shTas = () => tdNow ? { ar: tdNow.ar, ur: tdNow.ur || "", en: tdNow.en || "", ref: tdNow.title + " \u00B7 " + tdNow.target + "x" } : null;
+  const shTas = () => tdNow ? { tag: "Tasbeeh of the day", ar: tdNow.ar, ur: tdNow.ur || "", en: tdNow.en || "", ref: tdNow.title + " \u00B7 " + tdNow.target + "x" } : null;
   $("aodShare").addEventListener("click", () => { const d = shAyah(); if (d) openShare(d, "sirat-ayat-" + aodNow.r.replace(":", "-") + ".png"); });
   $("hadShare").addEventListener("click", () => { const d = shHadith(); if (d) openShare(d, "sirat-hadees-" + hadNow.num + ".png"); });
   $("tdShare").addEventListener("click", () => { const d = shTas(); if (d) openShare(d, "sirat-tasbeeh.png"); });
   let hkNow = null;
   $("hkShare").addEventListener("click", () => { if (hkNow) openShare(hkNow, "sirat-hadees.png"); });
-  $("tasImg").addEventListener("click", () => { const t = tasById(tOpen); if (t) openShare({ ar: t.ar, ur: t.ur || "", en: t.en || "", ref: t.title + " \u00B7 " + t.target + "x" }, "sirat-tasbeeh.png"); });
+  $("tasImg").addEventListener("click", () => { const t = tasById(tOpen); if (t) openShare({ tag: "Tasbeeh of the day", ar: t.ar, ur: t.ur || "", en: t.en || "", ref: t.title + " \u00B7 " + t.target + "x" }, "sirat-tasbeeh.png"); });
   // ---- Tasbeeh reel video: the counter goes up by one every second (100 counts = about 100 seconds) ----
   const VID = { rec: null, stop: false, blob: null, name: "sirat-tasbeeh.mp4", busy: false };
   const vidMime = () => { const l = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]; return (window.MediaRecorder && l.find(m => MediaRecorder.isTypeSupported(m))) || ""; };
@@ -2595,56 +2594,49 @@
     const c0 = Math.min(t.target, sec * T.per), c1 = Math.min(t.target, (sec + 1) * T.per);
     V.m.dropNow = V.m.win ? c1 > c0 : Math.floor(c1 * V.m.N / t.target + 1e-9) === Math.floor(c0 * V.m.N / t.target + 1e-9) + 1;
     V.m.dropAt = s => { const q = Math.floor(s); if (q < 0) return false; const a0 = Math.min(t.target, q * T.per), a1 = Math.min(t.target, (q + 1) * T.per); return V.m.win ? a1 > a0 : Math.floor(a1 * V.m.N / t.target + 1e-9) === Math.floor(a0 * V.m.N / t.target + 1e-9) + 1; };
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.drawImage(V.base, 0, 0);
     const ph = isF ? fatimaPhase(c1 - 1 < 0 ? 0 : c1 - 1) : null;
-    ctx.save(); ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 8; ctx.fillStyle = "#fff6d8"; ctx.direction = "rtl";
-    let s = 58, lines; for (; s >= 26; s -= 2) { ctx.font = '700 ' + s + 'px AmiriLocal, serif'; lines = shWrap(ctx, t.ar, 960); if (lines.length * s * 1.45 <= 150) break; } lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, 140 + i * s * 1.45));
-    ctx.restore();
-    const SS = 2.72, cw = 360 * SS, ch = 460 * SS, cx0 = (W - cw) / 2, cy0 = 270;
-    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8; ctx.fillStyle = "#86a9d1"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx0, cy0, cw, ch, 22 * SS) : ctx.rect(cx0, cy0, cw, ch); ctx.fill(); ctx.restore();
-    ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx0, cy0, cw, ch, 22 * SS) : ctx.rect(cx0, cy0, cw, ch); ctx.clip(); ctx.translate(cx0, cy0); ctx.scale(SS, SS);
-    scDraw(ctx, V.S, V.m, c0, c1, f, el, ph); ctx.restore();
-    ctx.save(); ctx.textAlign = "center"; ctx.direction = "ltr"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 8; ctx.fillStyle = "#fff6d8"; ctx.font = '700 58px Georgia, serif';
-    ctx.fillText(String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"), W / 2, 1612);
-    ctx.fillStyle = "#f0d27a"; ctx.font = '700 34px Georgia, serif'; ctx.fillText(ph ? ph.tr + " (" + ph.rng + ")" : (t.title.length > 40 ? t.title.slice(0, 39) + "\u2026" : t.title), W / 2, 1664);
+    // the tasbeeh scene fills the whole picture (3x), counter circle at y=900; sky continues above it
+    const SS = 3, cy0 = 540;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#86a9d1"; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, cy0, W, H - cy0); ctx.clip(); ctx.translate(0, cy0); ctx.scale(SS, SS); scDraw(ctx, V.S, V.m, c0, c1, f, el, ph); ctx.restore();
+    // top: logo + account name + username, "Tasbeeh of the day", the Arabic tasbeeh
+    shBrand(ctx, V.logo, W / 2, 292, 100, "#10412f", "#3b5566", "#c0922e", false);
+    ctx.save(); ctx.textAlign = "center"; ctx.direction = "ltr"; ctx.fillStyle = "#8a5f12"; ctx.font = '700 46px Georgia, serif'; ctx.fillText("Tasbeeh of the day", W / 2, 428);
+    ctx.direction = "rtl"; ctx.fillStyle = "#0f3d2e"; let s = 60, lines; for (; s >= 26; s -= 2) { ctx.font = '700 ' + s + 'px AmiriLocal, serif'; lines = shWrap(ctx, t.ar, 900); if (lines.length * s * 1.4 <= 120) break; }
+    lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, 500 + i * s * 1.4)); ctx.restore();
+    // timer + phrase name between the counter and the garden
+    ctx.save(); ctx.textAlign = "center"; ctx.direction = "ltr"; ctx.fillStyle = "#0f3d2e"; ctx.font = '700 64px Georgia, serif';
+    ctx.fillText(String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"), W / 2, 1316);
+    ctx.fillStyle = "#7a5410"; ctx.font = '700 36px Georgia, serif'; ctx.fillText(ph ? ph.tr + " (" + ph.rng + ")" : (t.title.length > 40 ? t.title.slice(0, 39) + "\u2026" : t.title), W / 2, 1366);
     ctx.restore();
   }
-  const canFastVideo = () => !!(window.VideoEncoder && window.AudioEncoder && window.VideoFrame && window.AudioData && window.OfflineAudioContext);
-  const loadScript = src => new Promise((res, rej) => { if (window.Mp4Muxer) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("mp4-muxer.js")); document.head.appendChild(s); });
+  const canFastVideo = () => !!(window.OfflineAudioContext && (window.VideoEncoder || true) && window.VideoFrame);
+  const loadScript = (src, glob) => new Promise((res, rej) => { if (window[glob]) return res(); const s = document.createElement("script"); s.src = src; s.onload = () => (window[glob] ? res() : rej(new Error(src))); s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
   // Exact video: every frame is drawn at its own time (frame i = i/30 s) and the drop sounds are mixed at exact times
   // (a bead hits the water 0.8 s after the timer ticks), so picture and sound can never drift apart.
+  // Mediabunny writes the .mp4; if the phone has no AAC encoder a small AAC encoder is downloaded, so the sound always works.
   async function encodeTasVideo(t, V, T, isF, ac, setP) {
-    await loadScript("mp4-muxer.js");
+    await loadScript("mediabunny.min.js", "Mediabunny"); const MB = window.Mediabunny;
+    let aacNative = false; try { aacNative = await MB.canEncodeAudio("aac"); } catch (e) { aacNative = false; }
+    if (!aacNative) { await loadScript("mediabunny-aac-encoder.min.js", "MediabunnyAacEncoder"); window.MediabunnyAacEncoder.registerAacEncoder(); }
+    if (!(await MB.canEncodeAudio("aac"))) throw new Error("no AAC");
     const FPS = 30, N = Math.round(T.dur * FPS), cv = document.createElement("canvas"); cv.width = SW; cv.height = SHT; const ctx = cv.getContext("2d");
-    let vcfg = null;
-    for (const codec of ["avc1.64002A", "avc1.4D002A", "avc1.42002A"]) { const cfg = { codec, width: SW, height: SHT, bitrate: 6e6, framerate: FPS, avc: { format: "avc" } }; try { const s = await VideoEncoder.isConfigSupported(cfg); if (s && s.supported) { vcfg = cfg; break; } } catch (e) { /* try next */ } }
-    if (!vcfg) throw new Error("no video encoder");
-    let acfg = { codec: "mp4a.40.2", sampleRate: 44100, numberOfChannels: 2, bitrate: 128000 }, acodec = "aac", asup = await AudioEncoder.isConfigSupported(acfg);
-    if (!asup || !asup.supported) { acfg = { codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 }; acodec = "opus"; asup = await AudioEncoder.isConfigSupported(acfg); if (!asup || !asup.supported) throw new Error("no audio encoder"); }
-    const SR = acfg.sampleRate;
-    // 1) the sound track
     vidFrame(ctx, V, t, 0, T, isF);
-    const bufs = await loadDrops(ac), off = new OfflineAudioContext(2, Math.ceil(SR * T.dur), SR); let ev = 0;
+    const bufs = await loadDrops(ac), SR = 44100, off = new OfflineAudioContext(2, Math.ceil(SR * T.dur), SR); let ev = 0;
     if (bufs) DROPS.bufs = bufs;
     for (let sec = 0; sec < T.steps; sec++) { if (!V.m.dropAt(sec)) continue; playDropSample(off, off.destination, sec + .8, .95, ev++); }
     const mixed = await off.startRendering();
-    const target = new Mp4Muxer.ArrayBufferTarget(), muxer = new Mp4Muxer.Muxer({ target, video: { codec: "avc", width: SW, height: SHT }, audio: { codec: acodec, sampleRate: SR, numberOfChannels: 2 }, fastStart: "in-memory" });
-    let err = null; const onErr = e => { err = e; };
-    const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: onErr }); aenc.configure(acfg);
-    const L = mixed.getChannelData(0), R = mixed.numberOfChannels > 1 ? mixed.getChannelData(1) : L;
-    for (let i = 0; i < L.length; i += 4096) { const n = Math.min(4096, L.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n); const ad = new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data: d }); aenc.encode(ad); ad.close(); }
-    await aenc.flush();
-    // 2) the pictures
-    const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: onErr }); venc.configure(vcfg);
+    const target = new MB.BufferTarget(), out = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+    const vs = new MB.CanvasSource(cv, { codec: "avc", bitrate: 6e6, keyFrameInterval: 1 }); out.addVideoTrack(vs, { frameRate: FPS });
+    const as = new MB.AudioBufferSource({ codec: "aac", bitrate: 128e3 }); out.addAudioTrack(as);
+    await out.start(); await as.add(mixed); as.close();
     for (let i = 0; i < N; i++) {
-      if (VID.stop || err) break;
+      if (VID.stop) { try { await out.cancel(); } catch (e) { /* ignore */ } return null; }
       vidFrame(ctx, V, t, Math.min(T.dur - .001, i / FPS), T, isF);
-      const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); venc.encode(vf, { keyFrame: i % FPS === 0 }); vf.close();
+      await vs.add(i / FPS, 1 / FPS);
       if (i % 5 === 0) { setP(i / N); await new Promise(r => setTimeout(r, 0)); }
-      while (venc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 3));
     }
-    if (VID.stop) return null;
-    await venc.flush(); if (err) throw err; muxer.finalize();
+    vs.close(); await out.finalize();
     return new Blob([target.buffer], { type: "video/mp4" });
   }
   async function makeTasVideo() {
@@ -2654,16 +2646,16 @@
     VID.busy = true; VID.stop = false; VID.blob = null;
     const T = vidTimes(t);
     $("vidTitle").textContent = t.title; $("vidStatus").textContent = "Video ban rahi hai… Screen on rakho aur app mat chhodo."; $("vidBar").style.width = "0"; $("vidBarWrap").hidden = false; $("vidPrev").hidden = true; $("vidSave").disabled = true;
-    $("vidCap").value = ["\uD83C\uDF19 " + t.title + " \u00B7 " + t.target + "x", "", t.ar, "", t.ur || "", "", t.en || "", "", SHARE_HANDLE + "  #Tasbeeh #Zikr #Islam #SiratEMustaqeem"].join("\n").replace(/\n{3,}/g, "\n\n");
+    $("vidCap").value = ["Tasbeeh of the day \uD83C\uDF19", "", t.title + " \u00B7 " + t.target + "x", "", t.ar, "", t.ur || "", "", t.en || "", "", SHARE_NAME + " " + SHARE_HANDLE + "  #Tasbeeh #Zikr #Islam #SiratEMustaqeem"].join("\n").replace(/\n{3,}/g, "\n\n");
     $("vidModal").hidden = false;
     let wl = null; try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen"); } catch (e) { wl = null; }
     try {
-      const as = await shAssets(), base = document.createElement("canvas"); base.width = SW; base.height = SHT; vidBg(base.getContext("2d"), as.logo, as.bg);
-      const isF = t.id === FATIMA && t.target === 100, V = { base, S: await scSprites(t.target > 100), m: scModel(t) };
+      const as = await shAssets();
+      const isF = t.id === FATIMA && t.target === 100, V = { logo: as.logo, S: await scSprites(t.target > 100), m: scModel(t) };
       if (fast) {
         try {
           if (ac) await loadDrops(ac);
-          const blob = await encodeTasVideo(t, V, T, isF, ac, p => { $("vidBar").style.width = (p * 100).toFixed(1) + "%"; $("vidStatus").textContent = "Video ban rahi hai… " + Math.round(p * 100) + "% (awaaz aur timer bilkul sync mein)"; });
+          const blob = await encodeTasVideo(t, V, T, isF, ac, p => { $("vidBar").style.width = (p * 100).toFixed(1) + "%"; $("vidStatus").textContent = "Video ban rahi hai… " + Math.round(p * 100) + "% (AAC awaaz, timer ke sath sync)"; });
           if (VID.stop || !blob) { $("vidModal").hidden = true; return; }
           VID.blob = blob; VID.name = "sirat-tasbeeh.mp4";
           if ($("vidPrev").src.indexOf("blob:") === 0) URL.revokeObjectURL($("vidPrev").src);
