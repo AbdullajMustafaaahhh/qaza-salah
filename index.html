@@ -46,6 +46,9 @@
       <p class="ov-cap"><span>AAJ KI HADEES</span><span lang="ur">آج کی حدیث</span></p>
       <button class="aod-head had-head" id="hadCard" aria-label="Hadith of the day - tap to open" hidden><span class="aod-head-ur" id="hadUr" lang="ur" dir="rtl"></span><small id="hadSrc"></small></button>
 
+      <p class="ov-cap"><span>AAJ KI TASBEEH</span><span lang="ur">آج کی تسبیح</span></p>
+      <button class="aod-head had-head" id="tdCard" aria-label="Tasbeeh of the day - tap to open" hidden><span class="aod-head-ur" id="tdAr" lang="ar" dir="rtl"></span><small id="tdSrc"></small></button>
+
       <p class="ov-cap"><span>TODAY GOAL</span><span lang="ur">آج کا ہدف</span></p>
       <button class="goal-card" id="goalCard" type="button" aria-label="Today's Quran goal - tap to read"><span class="goal-t" id="goalT">Read 10 ayat</span><span class="goal-n" id="goalN">0 / 10</span><span class="goal-bar"><i id="goalBar"></i></span><small id="goalSub">--</small></button>
       <p class="ov-cap" id="tasTodayCap" hidden><span>AAJ KI TASBEEH</span><span lang="ur">آج کی تسبیح</span></p>
@@ -217,6 +220,7 @@
         <button class="today-btn" id="todayBtn">Latest</button>
       </div>
       <div class="nz-next" id="nzNext"><small>AGLI NAMAZ · اگلی نماز</small><b id="nzName">--</b><span id="nzLeft">--</span></div>
+      <button class="nz-prev" id="prevBtn" type="button" hidden>＋ Track previous namaz · پچھلی نمازیں شامل کریں</button>
       <button class="nz-switch" id="nzSwitch" type="button"><span id="nzSwitchTxt">Qaza Tracker</span><i>›</i></button>
 
       <div class="calendar-card">
@@ -623,6 +627,8 @@
         <p class="qz-en"><b>Step 3.</b> Your Qaza starts from this date. Choose the date where your heart is satisfied. This is only an estimate, change it if you feel it was different.</p>
         <p class="qz-ur" lang="ur" dir="rtl"><b>تیسرا مرحلہ:</b> آپ کی قضا اس تاریخ سے شروع ہو گی۔ وہ تاریخ منتخب کریں جہاں آپ کا دل مطمئن ہو۔ یہ صرف اندازہ ہے، اگر آپ کو کچھ اور لگے تو بدل دیں۔</p>
         <input class="text-input" type="date" id="qzStart" min="1950-01-01">
+        <p class="qz-en qz-small"><b>Qaza end date (optional).</b> Agar aap pichle kuch mahine se namazein regular parh rahe hain to yahan wo aakhri din likhein jab tak qaza gini jaye. Is ke baad ke din "Current" mein ginay jayenge. Khali chorein to Qaza kal tak aur Current aaj se.</p>
+        <input class="text-input" type="date" id="qzEnd" min="1950-01-01">
         <p class="qz-calc" id="qzSummary"></p>
         <p class="qz-en qz-small">How it works: open any date in the Qaza calendar and tick the prayers you have made up. The Overview shows how many are left. The Current tracker is for your daily prayers from today onward.</p>
         <p class="qz-ur qz-small" lang="ur" dir="rtl">طریقہ: قضا کیلنڈر میں کوئی بھی تاریخ کھولیں اور جو نمازیں آپ نے قضا ادا کر لی ہوں ان پر نشان لگائیں۔ اوورویو میں بقیہ نمازوں کی تعداد نظر آتی ہے۔ کرنٹ ٹریکر آج سے آپ کی روزانہ نمازوں کے لیے ہے۔</p>
@@ -655,7 +661,7 @@
       <p class="aod-full-ar" id="aodFullAr" lang="ar" dir="rtl"></p>
       <p class="aod-full-ur" id="aodUr" lang="ur" dir="rtl"></p>
       <p class="aod-full-en" id="aodEn"></p>
-      <div class="sheet-actions"><button class="secondary-btn" id="aodClose2">Close</button><button class="primary-btn" id="aodOpen">Open in Quran</button></div>
+      <div class="sheet-actions"><button class="insta-btn" id="aodShare" hidden aria-label="Make Instagram image" title="Instagram image"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg></button><button class="secondary-btn" id="aodClose2">Close</button><button class="primary-btn" id="aodOpen">Open in Quran</button></div>
     </section>
   </div>
 
@@ -668,7 +674,52 @@
       <p class="aod-full-ur" id="hadUrFull" lang="ur" dir="rtl"></p>
       <p class="aod-full-en" id="hadEn"></p>
       <div class="had-ref" id="hadRef"></div>
-      <div class="sheet-actions"><button class="secondary-btn" id="hadClose2">Close</button><button class="primary-btn" id="hadOpen">All hadith</button></div>
+      <div class="sheet-actions"><button class="insta-btn" id="hadShare" hidden aria-label="Make Instagram image" title="Instagram image"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg></button><button class="secondary-btn" id="hadClose2">Close</button><button class="primary-btn" id="hadOpen">All hadith</button></div>
+    </section>
+  </div>
+
+
+  <!-- Tasbeeh of the day -->
+  <div class="modal-backdrop" id="tdModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="tdLabel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><div><p class="eyebrow" id="tdLabel">TASBEEH OF THE DAY</p></div><button class="close-btn" id="tdClose" aria-label="Close">×</button></div>
+      <p class="aod-full-ar" id="tdFullAr" lang="ar" dir="rtl"></p>
+      <p class="aod-full-ur" id="tdUr" lang="ur" dir="rtl"></p>
+      <p class="aod-full-en" id="tdEn"></p>
+      <div class="sheet-actions"><button class="insta-btn" id="tdShare" hidden aria-label="Make Instagram image" title="Instagram image"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg></button><button class="secondary-btn" id="tdClose2">Close</button><button class="primary-btn" id="tdOpen">Start tasbeeh</button></div>
+    </section>
+  </div>
+
+  <!-- Instagram image maker (admin) -->
+  <div class="modal-backdrop" id="shareModal" hidden>
+    <section class="day-sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="shareLabel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><div><p class="eyebrow" id="shareLabel">INSTAGRAM · REELS IMAGE</p></div><button class="close-btn" id="shareClose" aria-label="Close">×</button></div>
+      <img id="shareImg" class="share-img" alt="Preview of the Instagram image">
+      <label class="share-cap-l" for="shareCap">Caption</label>
+      <textarea id="shareCap" class="text-input share-cap" rows="7"></textarea>
+      <div class="sheet-actions"><button class="secondary-btn" id="shareCopy">Copy caption</button><button class="primary-btn" id="shareSave">Save image</button></div>
+    </section>
+  </div>
+
+  <!-- Track previous namaz -->
+  <div class="modal-backdrop" id="prevModal" hidden>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div><p class="eyebrow">CURRENT</p><h2 id="pvTitle">Track previous namaz</h2></div>
+        <button class="close-btn" id="pvClose" aria-label="Close">×</button>
+      </div>
+      <p class="settings-info" id="pvInfo"></p>
+      <label class="pv-l">From date · شروع کی تاریخ<input class="text-input" type="date" id="pvFrom"></label>
+      <label class="pv-l">To date · آخری تاریخ<input class="text-input" type="date" id="pvTo"></label>
+      <p class="pv-l">Kaun si namazein add karni hain?</p>
+      <div class="pv-prayers" id="pvPrayers">
+        <label><input type="checkbox"> Fajr · فجر</label><label><input type="checkbox"> Zuhr · ظہر</label><label><input type="checkbox"> Asr · عصر</label><label><input type="checkbox"> Maghrib · مغرب</label><label><input type="checkbox"> Isha · عشاء</label>
+      </div>
+      <p class="settings-info pv-msg" id="pvMsg" hidden></p>
+      <div class="sheet-actions"><button class="secondary-btn" id="pvCancel">Close</button><button class="primary-btn" id="pvSave">Add</button></div>
     </section>
   </div>
 
@@ -716,6 +767,7 @@
       <div class="tas-scene" id="tasScene"><svg id="tasSvg" viewBox="0 0 360 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button></div>
       <p class="settings-info tas-center" id="tasbihInfo"></p>
       <p class="tas-mini-stats" id="tasbihStats"></p>
+      <button class="tasbih-next" id="tasbihNext" type="button">Next tasbeeh ›</button>
       <div class="sheet-actions"><button class="secondary-btn" id="tasbihUndo">Undo one</button><button class="primary-btn" id="tasbihReset">Reset</button></div>
       <div class="tas-manual"><p class="eyebrow">ADD MANUALLY</p><div class="tas-manual-row"><input class="text-input" id="tasManualN" type="number" inputmode="numeric" min="1" max="100000" placeholder="How many did you recite?"><button class="primary-btn" id="tasManualAdd">Add</button></div></div>
       <div class="tas-block" id="tasUrBlock"><p class="eyebrow">اردو ترجمہ</p><p class="tas-ur" id="tasbihUr" lang="ur" dir="rtl"></p></div>

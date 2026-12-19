@@ -309,6 +309,7 @@
   function tabFor(v) { if (v === "overview" || v === "quran" || v === "namaz" || v === "explore") return v; if (v === "qaza" || v === "current") return "namaz"; if (v === "chats" || v === "chat" || v === "circles") return !$("chatNav").hidden ? "chats" : "explore"; return "explore"; }
   function showView(next, opts) {
     opts = opts || {};
+    if (next === "overview") renderTd();
     if (next === "namaz") next = "current";             // the Namaz tab opens Current Namaz (with the Qaza button)
     if (typeof wizardGate === "function" && wzReady && wizardGate(next)) next = "overview";
     const prevView = view;
@@ -364,7 +365,7 @@
       $("todayBtn").textContent = "Today";
       $("trackerHint").textContent = "Select a date to update its five prayer records. Future days stay locked.";
     }
-    $("qazaDatesBtn").hidden = !(next === "qaza" && store.dayCounts().qaza === 0);
+    $("qazaDatesBtn").hidden = !(next === "qaza");
     $("qazaHowBtn").hidden = next !== "qaza"; $("qazaBulkBtn").hidden = next !== "qaza";
     refreshAll();
     lockY = 0; window.scrollTo(0, 0);
@@ -571,7 +572,7 @@
   }
   function openAccount() { if (!cloudOn) return; setAccMode("in"); $("accError").hidden = true; $("accountModal").hidden = false; }
   function closeAccount(skip) { $("accountModal").hidden = true; if (skip) { try { storage.setItem(SKIP_KEY, "1"); } catch (e) { /* ignore */ } } }
-  function afterAccountChange() { applyName(); updateNav(); refreshAll(); if (!$("settingsModal").hidden) renderSettings(); if (view === "circles") renderCircles(false); }
+  function afterAccountChange() { applyName(); updateNav(); renderTd(); refreshAll(); if (!$("settingsModal").hidden) renderSettings(); if (view === "circles") renderCircles(false); }
   async function accountGo() {
     const btn = $("accGo"); btn.disabled = true; $("accError").hidden = true;
     const r = accMode === "up" ? await cloud.signUp($("accName").value, $("accEmail").value, $("accPass").value) : await cloud.signIn($("accEmail").value, $("accPass").value);
@@ -931,9 +932,39 @@
     const n = ST.next(), m = Math.max(0, Math.round(n.left / 60));
     $("nzName").textContent = TNAMES[n.name] + " · " + ST.fmt(n.at).replace(/ (AM|PM)/, " $1");
     $("nzLeft").textContent = (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + "m baqi";
-    const cur = view === "current"; $("nzNext").hidden = !cur;
+    const cur = view === "current"; $("nzNext").hidden = !cur; $("prevBtn").hidden = !cur;
     $("nzSwitchTxt").textContent = cur ? "Qaza Tracker · قضا نمازیں" : "Current Namaz · آج کی نماز";
   }
+  // ---- Track previous namaz (Current): add old regular prayers for a date range ----
+  const pvChecks = () => [...document.querySelectorAll("#pvPrayers input")].map(x => x.checked);
+  function pvMsg(en, ur, ok) { const m = $("pvMsg"); m.innerHTML = esc(en) + (ur ? '<br><span lang="ur" dir="rtl">' + esc(ur) + '</span>' : ""); m.classList.toggle("ok", !!ok); m.hidden = false; }
+  function openPrev() {
+    const r = C.getRanges(), t = todayKey();
+    $("pvFrom").min = r.currentStart; $("pvFrom").max = t; $("pvTo").min = r.currentStart; $("pvTo").max = t;
+    $("pvFrom").value = ""; $("pvTo").value = t; document.querySelectorAll("#pvPrayers input").forEach(x => { x.checked = false; });
+    $("pvInfo").textContent = "Current tracker starts on " + longDate(r.currentStart) + ". Us se pehle ki namazein add karni hon to \"Qaza\" mein \"Change my Qaza dates\" se Qaza ki end date pehle ki karo.";
+    $("pvMsg").hidden = true; $("prevModal").hidden = false;
+  }
+  function applyPrev() {
+    const f = $("pvFrom").value, to = $("pvTo").value, r = C.getRanges(), t = todayKey(), on = pvChecks();
+    if (!wzDate(f) || !wzDate(to)) return pvMsg("Please choose both dates.", "براہ کرم دونوں تاریخیں منتخب کریں۔");
+    if (f > to) return pvMsg("The 'from' date must be before the 'to' date.", "شروع کی تاریخ آخری تاریخ سے پہلے ہونی چاہیے۔");
+    if (f < r.currentStart) return pvMsg("Current tracker starts on " + longDate(r.currentStart) + ". Choose a date from then, or move your Qaza end date earlier.", "کرنٹ ٹریکر " + longDate(r.currentStart) + " سے شروع ہوتا ہے۔");
+    if (to > t) return pvMsg("The 'to' date cannot be in the future.", "آخری تاریخ آنے والے دن کی نہیں ہو سکتی۔");
+    if (!on.some(Boolean)) return pvMsg("Tick at least one prayer.", "کم از کم ایک نماز پر نشان لگائیں۔");
+    let days = 0, bad = 0;
+    for (let k = f; k <= to; k = wzNextDay(k)) {
+      const rec = store.getRecord("current", k).slice(); on.forEach((v, i) => { if (v) rec[i] = true; });
+      const res = store.setRecord("current", k, rec); if (res.ok) days++; else bad++;
+    }
+    cal.current = { year: Number(f.slice(0, 4)), month: Number(f.slice(5, 7)) - 1 };
+    refreshAll();
+    if (bad) return pvMsg("Some days could not be saved (" + bad + ").", "");
+    pvMsg(days + " days updated ✓", "ہو گیا ✓", true); toast(days + " din ki namazein add ho gayin");
+  }
+  $("prevBtn").addEventListener("click", openPrev);
+  $("pvClose").addEventListener("click", () => { $("prevModal").hidden = true; }); $("pvCancel").addEventListener("click", () => { $("prevModal").hidden = true; });
+  $("pvSave").addEventListener("click", applyPrev);
   $("nzSwitch").addEventListener("click", () => showView(view === "current" ? "qaza" : "current"));
   function renderTimes() {
     renderArc(); renderNzNext();
@@ -1058,7 +1089,7 @@
     if (r && r.by && typeof r.by === "object") Object.keys(r.by).forEach(id => { const o = r.by[id]; if (o && typeof o === "object") { tcnt.by[id] = {}; Object.keys(o).forEach(k => { const v = Math.floor(Number(o[k])); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) tcnt.by[id][k] = v; }); } }); } catch (e) { /* start fresh */ }
   try { const r = JSON.parse(storage.getItem(TCNT_KEY) || "null"); if (r && r.cday && typeof r.cday === "object") Object.keys(r.cday).forEach(id => { if (/^\d{4}-\d{2}-\d{2}$/.test(r.cday[id])) tcnt.cday[id] = r.cday[id]; }); } catch (e) { /* ignore */ }
   // ---- built-in daily / weekly / after-prayer tasbeeh (always present, added to the online list) ----
-  const BUNDLED = ([["b1000000-0000-4000-8000-000000000001", "La ilaha illa anta subhanaka inni kuntu minaz-zalimin", "لَا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ", "تیرے سوا کوئی معبود نہیں، تو پاک ہے، بے شک میں ظالموں میں سے ہو گیا۔", "There is no god but You, glory be to You; indeed I was among the wrongdoers.", "حضرت یونس علیہ السلام کی دعا (قرآن ۲۱:۸۷)۔ حدیث: جو مسلمان اس سے دعا کرے اللہ اس کی دعا قبول فرماتا ہے (ترمذی ۳۵۰۵)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000002", "Rabbi inni lima anzalta ilayya min khayrin faqir", "رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ", "اے میرے رب! جو بھی بھلائی تو میری طرف اتارے، میں اس کا محتاج ہوں۔", "My Lord, I am in need of whatever good You send down to me.", "رزق اور بھلائی کے لیے حضرت موسیٰ علیہ السلام کی دعا (قرآن ۲۸:۲۴)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000003", "Ya Fattahu Ya Wahhabu Ya Razzaq", "يَا فَتَّاحُ يَا وَهَّابُ يَا رَزَّاقُ", "اے کھولنے والے! اے بہت عطا کرنے والے! اے رزق دینے والے!", "O Opener, O Bestower, O Provider.", "رزق کی کشادگی کے لیے اللہ کے ناموں سے پکارنا۔ یہ روزانہ کا معمول ہے، کسی حدیث میں 100 کا عدد مقرر نہیں۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000004", "Ya Hayyu Ya Qayyumu bi-rahmatika astaghith", "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ", "اے زندہ! اے سب کو قائم رکھنے والے! میں تیری رحمت کے وسیلے سے مدد مانگتا ہوں۔", "O Ever-Living, O Sustainer, I seek help through Your mercy.", "نبی ﷺ کی دعا (مستدرک حاکم ۲۰۰۰)۔ 100 کا عدد روزانہ کے معمول کے لیے رکھا گیا ہے۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000005", "Hasbunallahu wa ni'mal wakeel", "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ", "ہمیں اللہ کافی ہے اور وہ بہترین کارساز ہے۔", "Allah is enough for us, and He is the best disposer of affairs.", "قرآن ۳:۱۷۳۔ حضرت ابراہیم علیہ السلام نے آگ میں ڈالے جانے کے وقت یہی کہا (بخاری ۴۵۶۳)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000006", "Astaghfirullahal Azim", "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ", "میں عظمت والے اللہ سے بخشش مانگتا ہوں۔", "I seek forgiveness from Allah, the Magnificent.", "نبی ﷺ دن میں سو بار توبہ کیا کرتے تھے (مسلم ۲۷۰۲)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000007", "La ilaha illallahu wahdahu la sharika lah", "لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ", "اللہ کے سوا کوئی معبود نہیں، وہ اکیلا ہے، اس کا کوئی شریک نہیں، بادشاہی اور تعریف اسی کی ہے اور وہ ہر چیز پر قادر ہے۔", "There is no god but Allah alone, without partner; His is the dominion and the praise, and He has power over all things.", "حدیث: جو دن میں سو بار پڑھے اس کے لیے دس غلام آزاد کرنے کا ثواب ہے اور سو نیکیاں لکھی جاتی ہیں (بخاری ۳۲۹۳، مسلم ۲۶۹۱)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000008", "La hawla wa la quwwata illa billah", "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "گناہ سے بچنے کی طاقت اور نیکی کی قوت صرف اللہ کی توفیق سے ہے۔", "There is no might or power except with Allah.", "حدیث: یہ جنت کے خزانوں میں سے ایک خزانہ ہے (بخاری ۶۳۸۴، مسلم ۲۷۰۴)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000009", "Rabbi hab li hukman wa alhiqni bis-salihin", "رَبِّ هَبْ لِي حُكْمًا وَأَلْحِقْنِي بِالصَّالِحِينَ", "اے میرے رب! مجھے صحیح فیصلہ عطا فرما اور مجھے نیک لوگوں کے ساتھ ملا دے۔", "My Lord, grant me wisdom and join me with the righteous.", "حضرت ابراہیم علیہ السلام کی دعا (قرآن ۲۶:۸۳)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000010", "Allahumma faqqihna fid-din", "اللَّهُمَّ فَقِّهْنَا فِي الدِّينِ", "اے اللہ! ہمیں دین کی سمجھ عطا فرما۔", "O Allah, grant us understanding of the religion.", "روزانہ کی دعا (فہرست کی تصویر سے)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000011", "Allahummaghfir li", "اللَّهُمَّ اغْفِرْ لِي", "اے اللہ! مجھے بخش دے۔", "O Allah, forgive me.", "مختصر استغفار کی دعا (فہرست کی تصویر سے)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000012", "Durood-e-Pak", "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ وَبَارِكْ وَسَلِّمْ", "اے اللہ! محمد ﷺ اور آلِ محمد پر رحمت، برکت اور سلامتی نازل فرما۔", "O Allah, send blessings, favour and peace upon Muhammad and his family.", "حدیث: جو مجھ پر ایک بار درود بھیجے اللہ اس پر دس رحمتیں بھیجتا ہے (مسلم ۴۰۸)۔", "daily", null, 1000], ["b1000000-0000-4000-8000-000000000013", "Allahumma inni as'aluka husnal khatimah", "اللَّهُمَّ إِنِّي أَسْأَلُكَ حُسْنَ الْخَاتِمَةِ", "اے اللہ! میں تجھ سے اچھے انجام کا سوال کرتا ہوں۔", "O Allah, I ask You for a good ending.", "اچھے خاتمے کی دعا۔ تصویروں میں حوالہ نہیں، 33 کا عدد روزانہ کے لیے رکھا گیا ہے۔", "daily", null, 33], ["b1000000-0000-4000-8000-000000000014", "Allahumma urzuqni tawbatan nasuha qablal maut", "اللَّهُمَّ ارْزُقْنِي تَوْبَةً نَصُوحًا قَبْلَ الْمَوْتِ", "اے اللہ! مجھے موت سے پہلے سچی توبہ نصیب فرما۔", "O Allah, grant me sincere repentance before death.", "سچی توبہ کی دعا۔ تصویروں میں حوالہ نہیں، 33 کا عدد روزانہ کے لیے رکھا گیا ہے۔", "daily", null, 33], ["b1000000-0000-4000-8000-000000000015", "Ya Muqallibal quloob thabbit qalbi ala deenik", "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَىٰ دِينِكَ", "اے دلوں کو پھیرنے والے! میرے دل کو اپنے دین پر ثابت قدم رکھ۔", "O Turner of hearts, keep my heart firm upon Your religion.", "نبی ﷺ اکثر یہ دعا کرتے تھے (ترمذی ۲۱۴۰)۔", "daily", null, 33], ["b1000000-0000-4000-8000-000000000016", "Rabbana atina fid-dunya hasanatan", "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", "اے ہمارے رب! ہمیں دنیا میں بھلائی دے اور آخرت میں بھی بھلائی دے اور ہمیں آگ کے عذاب سے بچا۔", "Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.", "قرآن ۲:۲۰۱۔ نبی ﷺ کی سب سے زیادہ پڑھی جانے والی دعا (بخاری ۴۵۲۲)۔", "daily", null, 33], ["b1000000-0000-4000-8000-000000000017", "SubhanAllah (after every prayer)", "سُبْحَانَ اللَّهِ", "اللہ پاک ہے۔", "Glory be to Allah.", "ہر نماز کے بعد 33 بار (مسلم ۵۹۵)۔ سبحان اللہ، الحمد للہ، اللہ اکبر مل کر 100 ہوتے ہیں۔", "after_prayer", null, 33], ["b1000000-0000-4000-8000-000000000018", "Alhamdulillah (after every prayer)", "الْحَمْدُ لِلَّهِ", "سب تعریف اللہ کے لیے ہے۔", "All praise is for Allah.", "ہر نماز کے بعد 33 بار (مسلم ۵۹۵)۔", "after_prayer", null, 33], ["b1000000-0000-4000-8000-000000000019", "Allahu Akbar (after every prayer)", "اللَّهُ أَكْبَرُ", "اللہ سب سے بڑا ہے۔", "Allah is the Greatest.", "ہر نماز کے بعد 34 بار (مسلم ۵۹۵)۔ 33 + 33 + 34 = 100۔", "after_prayer", null, 34], ["b1000000-0000-4000-8000-000000000020", "Subhanallahi wa bihamdihi", "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ", "اللہ پاک ہے اور اسی کی تعریف ہے۔", "Glory be to Allah and praise be to Him.", "اتوار کی تسبیح۔ حدیث: جو دن میں سو بار کہے اس کے گناہ سمندر کی جھاگ کے برابر ہوں تو بھی معاف ہوں گے (بخاری ۶۴۰۵)۔", "weekday", 0, 100], ["b1000000-0000-4000-8000-000000000021", "Ya Dhal Jalali wal Ikram", "يَا ذَا الْجَلَالِ وَالْإِكْرَامِ", "اے بزرگی اور عزت والے!", "O Possessor of Majesty and Honour.", "اتوار کا ذکر۔ اللہ کی صفت (قرآن ۵۵:۲۷)۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 0, 100], ["b1000000-0000-4000-8000-000000000022", "Astaghfirullaha rabbi min kulli dhanbin wa atubu ilayh", "أَسْتَغْفِرُ اللَّهَ رَبِّي مِنْ كُلِّ ذَنْبٍ وَأَتُوبُ إِلَيْهِ", "میں اپنے رب اللہ سے تمام گناہوں کی بخشش مانگتا ہوں اور اسی کی طرف رجوع کرتا ہوں۔", "I seek forgiveness from Allah, my Lord, for every sin, and I turn to Him in repentance.", "پیر کی تسبیح۔ حدیث: مبارک ہو اس کو جسے اپنے نامۂ اعمال میں زیادہ استغفار ملا (ابن ماجہ ۳۸۱۸)۔", "weekday", 1, 100], ["b1000000-0000-4000-8000-000000000023", "Subhanallahi walhamdulillahi wa la ilaha illallahu wallahu akbar", "سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَٰهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ", "اللہ پاک ہے، تمام تعریف اللہ کے لیے ہے، اللہ کے سوا کوئی معبود نہیں اور اللہ سب سے بڑا ہے۔", "Glory be to Allah, praise be to Allah, there is no god but Allah, and Allah is the Greatest.", "منگل کی تسبیح۔ یہ پسندیدہ کلمات میں سے ہے (مسلم ۲۱۳۷)۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 2, 100], ["b1000000-0000-4000-8000-000000000024", "Ya Arhamar Rahimeen", "يَا أَرْحَمَ الرَّاحِمِينَ", "اے سب رحم کرنے والوں سے زیادہ رحم کرنے والے!", "O Most Merciful of the merciful.", "منگل کا ذکر۔ اللہ کی صفت (قرآن ۷:۱۵۱)۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 2, 100], ["b1000000-0000-4000-8000-000000000025", "Allahumma inni as'alukal jannatal firdaws bighayri hisab", "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْجَنَّةَ الْفِرْدَوْسَ بِغَيْرِ حِسَابٍ", "اے اللہ! میں تجھ سے جنت الفردوس بغیر حساب کے مانگتا ہوں۔", "O Allah, I ask You for Paradise al-Firdaws without reckoning.", "بدھ کی دعا۔ حدیث: جنت مانگو تو فردوس مانگو (ترمذی ۲۵۳۱)۔", "weekday", 3, 100], ["b1000000-0000-4000-8000-000000000027", "Subhanallahi wa bihamdihi, Subhanallahil Azim", "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ", "اللہ پاک ہے اور اسی کی تعریف ہے، اللہ پاک ہے جو عظمت والا ہے۔", "Glory and praise be to Allah; glory be to Allah, the Magnificent.", "جمعرات کی تسبیح۔ حدیث: دو کلمے زبان پر ہلکے اور ترازو میں بھاری ہیں (بخاری ۶۶۸۲)۔", "weekday", 4, 100], ["b1000000-0000-4000-8000-000000000029", "Ya Rabbal Alameen", "يَا رَبَّ الْعَالَمِينَ", "اے تمام جہانوں کے رب!", "O Lord of all the worlds.", "ہفتے کا ذکر۔ اللہ کی صفت (قرآن ۱:۲)۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 6, 100], ["b1000000-0000-4000-8000-000000000031", "Rabbighfir warham wa anta khayrur rahimin", "رَبِّ اغْفِرْ وَارْحَمْ وَأَنتَ خَيْرُ الرَّاحِمِينَ", "اے میرے رب! بخش دے اور رحم فرما، اور تو سب سے بہتر رحم کرنے والا ہے۔", "My Lord, forgive and have mercy, for You are the best of the merciful.", "جمعہ کی تسبیح۔ قرآن ۲۳:۱۱۸۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 5, 100]]).map(r => cleanTas({ id: r[0], title: r[1], ar: r[2], ur: r[3], en: r[4], ctx: r[5], slot: r[6], weekday: r[7], target: r[8] })).filter(Boolean);
+  const BUNDLED = ([["b1000000-0000-4000-8000-000000000001", "La ilaha illa anta subhanaka inni kuntu minaz-zalimin", "لَا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ", "تیرے سوا کوئی معبود نہیں، تو پاک ہے، بے شک میں ظالموں میں سے ہو گیا۔", "There is no god but You, glory be to You; indeed I was among the wrongdoers.", "حضرت یونس علیہ السلام کی دعا (قرآن ۲۱:۸۷)۔ حدیث: جو مسلمان اس سے دعا کرے اللہ اس کی دعا قبول فرماتا ہے (ترمذی ۳۵۰۵)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000002", "Rabbi inni lima anzalta ilayya min khayrin faqir", "رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ", "اے میرے رب! جو بھی بھلائی تو میری طرف اتارے، میں اس کا محتاج ہوں۔", "My Lord, I am in need of whatever good You send down to me.", "رزق اور بھلائی کے لیے حضرت موسیٰ علیہ السلام کی دعا (قرآن ۲۸:۲۴)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000003", "Ya Fattahu Ya Wahhabu Ya Razzaq", "يَا فَتَّاحُ يَا وَهَّابُ يَا رَزَّاقُ", "اے کھولنے والے! اے بہت عطا کرنے والے! اے رزق دینے والے!", "O Opener, O Bestower, O Provider.", "رزق کی کشادگی کے لیے اللہ کے ناموں سے پکارنا۔ یہ روزانہ کا معمول ہے، کسی حدیث میں 100 کا عدد مقرر نہیں۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000004", "Ya Hayyu Ya Qayyumu bi-rahmatika astaghith", "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ", "اے زندہ! اے سب کو قائم رکھنے والے! میں تیری رحمت کے وسیلے سے مدد مانگتا ہوں۔", "O Ever-Living, O Sustainer, I seek help through Your mercy.", "نبی ﷺ کی دعا (مستدرک حاکم ۲۰۰۰)۔ 100 کا عدد روزانہ کے معمول کے لیے رکھا گیا ہے۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000005", "Hasbunallahu wa ni'mal wakeel", "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ", "ہمیں اللہ کافی ہے اور وہ بہترین کارساز ہے۔", "Allah is enough for us, and He is the best disposer of affairs.", "قرآن ۳:۱۷۳۔ حضرت ابراہیم علیہ السلام نے آگ میں ڈالے جانے کے وقت یہی کہا (بخاری ۴۵۶۳)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000006", "Astaghfirullahal Azim", "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ", "میں عظمت والے اللہ سے بخشش مانگتا ہوں۔", "I seek forgiveness from Allah, the Magnificent.", "نبی ﷺ دن میں سو بار توبہ کیا کرتے تھے (مسلم ۲۷۰۲)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000007", "La ilaha illallahu wahdahu la sharika lah", "لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ", "اللہ کے سوا کوئی معبود نہیں، وہ اکیلا ہے، اس کا کوئی شریک نہیں، بادشاہی اور تعریف اسی کی ہے اور وہ ہر چیز پر قادر ہے۔", "There is no god but Allah alone, without partner; His is the dominion and the praise, and He has power over all things.", "حدیث: جو دن میں سو بار پڑھے اس کے لیے دس غلام آزاد کرنے کا ثواب ہے اور سو نیکیاں لکھی جاتی ہیں (بخاری ۳۲۹۳، مسلم ۲۶۹۱)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000008", "La hawla wa la quwwata illa billah", "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "گناہ سے بچنے کی طاقت اور نیکی کی قوت صرف اللہ کی توفیق سے ہے۔", "There is no might or power except with Allah.", "حدیث: یہ جنت کے خزانوں میں سے ایک خزانہ ہے (بخاری ۶۳۸۴، مسلم ۲۷۰۴)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000009", "Rabbi hab li hukman wa alhiqni bis-salihin", "رَبِّ هَبْ لِي حُكْمًا وَأَلْحِقْنِي بِالصَّالِحِينَ", "اے میرے رب! مجھے صحیح فیصلہ عطا فرما اور مجھے نیک لوگوں کے ساتھ ملا دے۔", "My Lord, grant me wisdom and join me with the righteous.", "حضرت ابراہیم علیہ السلام کی دعا (قرآن ۲۶:۸۳)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000010", "Allahumma faqqihna fid-din", "اللَّهُمَّ فَقِّهْنَا فِي الدِّينِ", "اے اللہ! ہمیں دین کی سمجھ عطا فرما۔", "O Allah, grant us understanding of the religion.", "روزانہ کی دعا (فہرست کی تصویر سے)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000011", "Allahummaghfir li", "اللَّهُمَّ اغْفِرْ لِي", "اے اللہ! مجھے بخش دے۔", "O Allah, forgive me.", "مختصر استغفار کی دعا (فہرست کی تصویر سے)۔", "daily", null, 100], ["b1000000-0000-4000-8000-000000000012", "Durood-e-Pak", "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ وَبَارِكْ وَسَلِّمْ", "اے اللہ! محمد ﷺ اور آلِ محمد پر رحمت، برکت اور سلامتی نازل فرما۔", "O Allah, send blessings, favour and peace upon Muhammad and his family.", "حدیث: جو مجھ پر ایک بار درود بھیجے اللہ اس پر دس رحمتیں بھیجتا ہے (مسلم ۴۰۸)۔", "daily", null, 1000], ["b1000000-0000-4000-8000-000000000013", "Allahumma inni as'aluka husnal khatimah", "اللَّهُمَّ إِنِّي أَسْأَلُكَ حُسْنَ الْخَاتِمَةِ", "اے اللہ! میں تجھ سے اچھے انجام کا سوال کرتا ہوں۔", "O Allah, I ask You for a good ending.", "اچھے خاتمے کی دعا۔ تصویروں میں حوالہ نہیں، 33 کا عدد روزانہ کے لیے رکھا گیا ہے۔", "daily", null, 33], ["b1000000-0000-4000-8000-000000000014", "Allahumma urzuqni tawbatan nasuha qablal maut", "اللَّهُمَّ ارْزُقْنِي تَوْبَةً نَصُوحًا قَبْلَ الْمَوْتِ", "اے اللہ! مجھے موت سے پہلے سچی توبہ نصیب فرما۔", "O Allah, grant me sincere repentance before death.", "سچی توبہ کی دعا۔ تصویروں میں حوالہ نہیں، 33 کا عدد روزانہ کے لیے رکھا گیا ہے۔", "daily", null, 33], ["b1000000-0000-4000-8000-000000000015", "Ya Muqallibal quloob thabbit qalbi ala deenik", "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَىٰ دِينِكَ", "اے دلوں کو پھیرنے والے! میرے دل کو اپنے دین پر ثابت قدم رکھ۔", "O Turner of hearts, keep my heart firm upon Your religion.", "نبی ﷺ اکثر یہ دعا کرتے تھے (ترمذی ۲۱۴۰)۔", "daily", null, 33], ["b1000000-0000-4000-8000-000000000016", "Rabbana atina fid-dunya hasanatan", "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", "اے ہمارے رب! ہمیں دنیا میں بھلائی دے اور آخرت میں بھی بھلائی دے اور ہمیں آگ کے عذاب سے بچا۔", "Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.", "قرآن ۲:۲۰۱۔ نبی ﷺ کی سب سے زیادہ پڑھی جانے والی دعا (بخاری ۴۵۲۲)۔", "daily", null, 33], ["b1000000-0000-4000-8000-000000000020", "Subhanallahi wa bihamdihi", "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ", "اللہ پاک ہے اور اسی کی تعریف ہے۔", "Glory be to Allah and praise be to Him.", "اتوار کی تسبیح۔ حدیث: جو دن میں سو بار کہے اس کے گناہ سمندر کی جھاگ کے برابر ہوں تو بھی معاف ہوں گے (بخاری ۶۴۰۵)۔", "weekday", 0, 100], ["b1000000-0000-4000-8000-000000000021", "Ya Dhal Jalali wal Ikram", "يَا ذَا الْجَلَالِ وَالْإِكْرَامِ", "اے بزرگی اور عزت والے!", "O Possessor of Majesty and Honour.", "اتوار کا ذکر۔ اللہ کی صفت (قرآن ۵۵:۲۷)۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 0, 100], ["b1000000-0000-4000-8000-000000000022", "Astaghfirullaha rabbi min kulli dhanbin wa atubu ilayh", "أَسْتَغْفِرُ اللَّهَ رَبِّي مِنْ كُلِّ ذَنْبٍ وَأَتُوبُ إِلَيْهِ", "میں اپنے رب اللہ سے تمام گناہوں کی بخشش مانگتا ہوں اور اسی کی طرف رجوع کرتا ہوں۔", "I seek forgiveness from Allah, my Lord, for every sin, and I turn to Him in repentance.", "پیر کی تسبیح۔ حدیث: مبارک ہو اس کو جسے اپنے نامۂ اعمال میں زیادہ استغفار ملا (ابن ماجہ ۳۸۱۸)۔", "weekday", 1, 100], ["b1000000-0000-4000-8000-000000000023", "Subhanallahi walhamdulillahi wa la ilaha illallahu wallahu akbar", "سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَٰهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ", "اللہ پاک ہے، تمام تعریف اللہ کے لیے ہے، اللہ کے سوا کوئی معبود نہیں اور اللہ سب سے بڑا ہے۔", "Glory be to Allah, praise be to Allah, there is no god but Allah, and Allah is the Greatest.", "منگل کی تسبیح۔ یہ پسندیدہ کلمات میں سے ہے (مسلم ۲۱۳۷)۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 2, 100], ["b1000000-0000-4000-8000-000000000024", "Ya Arhamar Rahimeen", "يَا أَرْحَمَ الرَّاحِمِينَ", "اے سب رحم کرنے والوں سے زیادہ رحم کرنے والے!", "O Most Merciful of the merciful.", "منگل کا ذکر۔ اللہ کی صفت (قرآن ۷:۱۵۱)۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 2, 100], ["b1000000-0000-4000-8000-000000000025", "Allahumma inni as'alukal jannatal firdaws bighayri hisab", "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْجَنَّةَ الْفِرْدَوْسَ بِغَيْرِ حِسَابٍ", "اے اللہ! میں تجھ سے جنت الفردوس بغیر حساب کے مانگتا ہوں۔", "O Allah, I ask You for Paradise al-Firdaws without reckoning.", "بدھ کی دعا۔ حدیث: جنت مانگو تو فردوس مانگو (ترمذی ۲۵۳۱)۔", "weekday", 3, 100], ["b1000000-0000-4000-8000-000000000027", "Subhanallahi wa bihamdihi, Subhanallahil Azim", "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ", "اللہ پاک ہے اور اسی کی تعریف ہے، اللہ پاک ہے جو عظمت والا ہے۔", "Glory and praise be to Allah; glory be to Allah, the Magnificent.", "جمعرات کی تسبیح۔ حدیث: دو کلمے زبان پر ہلکے اور ترازو میں بھاری ہیں (بخاری ۶۶۸۲)۔", "weekday", 4, 100], ["b1000000-0000-4000-8000-000000000029", "Ya Rabbal Alameen", "يَا رَبَّ الْعَالَمِينَ", "اے تمام جہانوں کے رب!", "O Lord of all the worlds.", "ہفتے کا ذکر۔ اللہ کی صفت (قرآن ۱:۲)۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 6, 100], ["b1000000-0000-4000-8000-000000000031", "Rabbighfir warham wa anta khayrur rahimin", "رَبِّ اغْفِرْ وَارْحَمْ وَأَنتَ خَيْرُ الرَّاحِمِينَ", "اے میرے رب! بخش دے اور رحم فرما، اور تو سب سے بہتر رحم کرنے والا ہے۔", "My Lord, forgive and have mercy, for You are the best of the merciful.", "جمعہ کی تسبیح۔ قرآن ۲۳:۱۱۸۔ دن کے لحاظ سے 100 بار کا معمول۔", "weekday", 5, 100], ["b1000000-0000-4000-8000-000000000017", "Tasbeeh-e-Fatima (after every prayer)", "سُبْحَانَ اللّٰهِ ×٣٣ · الْحَمْدُ لِلّٰهِ ×٣٣ · اللّٰهُ أَكْبَرُ ×٣٤", "ہر نماز کے بعد: 33 بار سبحان اللہ، 33 بار الحمد للہ اور 34 بار اللہ اکبر۔", "After every prayer: SubhanAllah 33 times, Alhamdulillah 33 times and Allahu Akbar 34 times.", "ایک ہی تسبیح ہے: 33 پر الحمد للہ اور 66 پر اللہ اکبر خود بدل جائے گا۔", "after_prayer", null, 100]]).map(r => cleanTas({ id: r[0], title: r[1], ar: r[2], ur: r[3], en: r[4], ctx: r[5], slot: r[6], weekday: r[7], target: r[8] })).filter(Boolean);
   // ---- Allah's 99 names: every name 100 times, 3-4 names a day, all 99 names finished within the month ----
   let ASMLIB = null, tmergeKey = "", tmergeBase = null;
   const asmaDay = key => { const d = Number(key.slice(8, 10)); if (d > 30) return null; return [Math.floor((d - 1) * 99 / 30), Math.floor(d * 99 / 30)]; };
@@ -1146,8 +1177,7 @@
       $("tasDays").innerHTML = WD3.map((d, i) => '<button class="tas-dchip' + (i === selWd ? " active" : "") + (i === wd ? " today" : "") + '" data-wd="' + i + '"><b>' + d + '</b><small lang="ur">' + WD_UR[i] + '</small></button>').join("") +
         '<p class="tas-dtitle"><b>' + WEEKDAYS[selWd] + '</b> · <span lang="ur" dir="rtl">' + WD_UR[selWd] + '</span>' + (selWd === wd ? " · " + longDate(ST.nowPlace().key) : "") + '</p>';
     }
-    const isDone = t => (tcnt.counts[t.id] || 0) >= t.target;
-    const items = tlib.filter(tasVisible).sort((a, b) => (isDone(a) - isDone(b)) || ((b.slot === "weekday" && b.weekday === wd) - (a.slot === "weekday" && a.weekday === wd)));
+    const items = tasOrdered();
     $("tasList").innerHTML = items.length ? items.map(t => {
       const c = tcnt.counts[t.id] || 0, isToday = t.slot === "weekday" && t.weekday === wd;
       return '<button class="tas-item' + (isToday ? " today" : "") + (isDone(t) ? " done" : "") + '" data-id="' + esc(t.id) + '"><span class="tas-item-top"><span class="tas-cat">' + esc(isToday ? "Today · " + WEEKDAYS[wd] + " · " + WD_UR[wd] : slotLabel(t)) + '</span><span class="tas-badge">' + (c % t.target) + ' / ' + t.target + '</span></span><span class="tas-goal"><i style="width:' + Math.round((c > 0 && c % t.target === 0 ? t.target : c % t.target) / t.target * 100) + '%"></i></span>' + (tAdmin ? '<span class="edit-pen" role="button" data-tedit="' + esc(t.id) + '">✎ Edit</span>' : '') +
@@ -1298,28 +1328,56 @@
     SC.done = done; SC.cycle = cycle; SC.total0 = total;
   }
 
+  const isDone = t => (tcnt.counts[t.id] || 0) >= t.target;
+  function tasOrdered() {
+    const wd = todayWd();
+    return tlib.filter(tasVisible).sort((a, b) => (isDone(a) - isDone(b)) || ((b.slot === "weekday" && b.weekday === wd) - (a.slot === "weekday" && a.weekday === wd)));
+  }
+  function nextTasbihId() {
+    const ord = tasOrdered(), i = ord.findIndex(x => x.id === tOpen), cur = ord[i];
+    if (cur && !isDone(cur)) { const n = ord.slice(i + 1).find(x => !isDone(x)); if (n) return n.id; }
+    const n2 = ord.find(x => !isDone(x) && x.id !== tOpen); return n2 ? n2.id : null;
+  }
+  // Tasbeeh-e-Fatima is ONE tasbeeh of 100: the words change at 33 and at 66
+  const FATIMA = "b1000000-0000-4000-8000-000000000017";
+  const FPH = [
+    { ar: "سُبْحَانَ اللّٰهِ", tr: "SubhanAllah", ur: "اللہ پاک ہے۔", en: "Glory be to Allah.", rng: "1–33" },
+    { ar: "الْحَمْدُ لِلّٰهِ", tr: "Alhamdulillah", ur: "سب تعریف اللہ کے لیے ہے۔", en: "All praise is for Allah.", rng: "34–66" },
+    { ar: "اللّٰهُ أَكْبَرُ", tr: "Allahu Akbar", ur: "اللہ سب سے بڑا ہے۔", en: "Allah is the Greatest.", rng: "67–100" }
+  ];
+  const fatimaPhase = shown => FPH[shown < 33 ? 0 : shown < 66 ? 1 : 2];
   function renderTasbih(animate) {
     tasRoll();
     const t = tasById(tOpen); if (!t) { $("tasbihModal").hidden = true; return; }
     const c = tcnt.counts[t.id] || 0, shown = c > 0 && c % t.target === 0 ? t.target : c % t.target;
     $("tasbihSlot").textContent = slotLabel(t).toUpperCase();
-    $("tasbihTitle").textContent = t.title;
-    $("tasbihAr").textContent = t.ar;
+    const ph = t.id === FATIMA && t.target === 100 ? fatimaPhase(shown) : null;
+    $("tasbihTitle").textContent = ph ? ph.tr + " (" + ph.rng + ")" : t.title;
+    $("tasbihAr").textContent = ph ? ph.ar : t.ar;
     $("tasbihCount").textContent = shown; $("tasbihTarget").textContent = "of " + t.target;
     scUpdate(t, c, animate === true);
     $("tasbihStats").textContent = tasStatLine(t.id);
     $("tasbihInfo").textContent = "Rounds completed: " + Math.floor(c / t.target) + " · Total counted: " + fmtN(tcnt.total[t.id] || 0);
-    [["tasbihUr", "tasUrBlock", t.ur], ["tasbihEn", "tasEnBlock", t.en], ["tasbihCtx", "tasCtxBlock", t.ctx]].forEach(x => { $(x[0]).textContent = x[2]; $(x[1]).hidden = !x[2]; });
+    [["tasbihUr", "tasUrBlock", ph ? ph.ur : t.ur], ["tasbihEn", "tasEnBlock", ph ? ph.en : t.en], ["tasbihCtx", "tasCtxBlock", t.ctx]].forEach(x => { $(x[0]).textContent = x[2]; $(x[1]).hidden = !x[2]; });
     $("tasbihCtx").dir = /[؀-ۿ]/.test(t.ctx) ? "rtl" : "ltr";
     $("tasEditBtn").hidden = !tAdmin;
+    const nx = nextTasbihId(), done = isDone(t); $("tasbihNext").hidden = false; $("tasbihNext").classList.toggle("ready", done);
+    $("tasbihNext").textContent = nx ? (done ? "Mukammal \u2713  Next tasbeeh \u203A" : "Next tasbeeh \u203A") : (done ? "Mukammal \u2713  Sab ho gayin" : "Baqi koi tasbeeh nahi");
   }
   function tasTap() {
     const t = tasById(tOpen); if (!t) return;
     tasBump(t.id, 1); tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1, t.id); tasSave();
-    if (tcnt.counts[t.id] % t.target === 0) { toast("Round of " + t.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
+    const nowC = tcnt.counts[t.id] % t.target;
+    if (t.id === FATIMA && (nowC === 33 || nowC === 66)) { toast("Ab: " + fatimaPhase(nowC).tr + " (" + fatimaPhase(nowC).rng + ")"); try { navigator.vibrate && navigator.vibrate([40, 30, 40]); } catch (e) { /* ignore */ } }
+    else if (tcnt.counts[t.id] % t.target === 0) { toast("Round of " + t.target + " complete"); try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ } }
     else { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ } }
     renderTasbih(true);
   }
+  $("tasbihNext").addEventListener("click", () => {
+    const nx = nextTasbihId();
+    if (!nx) { toast("Aaj ki saari tasbeeh mukammal"); closeTasbih(); return; }
+    tOpen = nx; renderTasbih(); $("tasbihModal").scrollTop = 0;
+  });
   function openTasbih(id) { tOpen = id; renderTasbih(); $("tasbihModal").hidden = false; }
   function closeTasbih() { $("tasbihModal").hidden = true; tOpen = null; renderTasbeeh(); renderTasToday(); }
   // admin: add / edit
@@ -1950,7 +2008,9 @@
   const wzYears = (a, b) => (C.dayNumber(b) - C.dayNumber(a)) / 365.25;
   const wzDate = k => typeof k === "string" && C.isValidKey(k);
   const wzErr = (en, ur) => { $("qzError").innerHTML = esc(en) + '<br><span lang="ur" dir="rtl">' + esc(ur) + '</span>'; $("qzError").hidden = false; };
-  const wzCurrent = () => wz.edit ? C.getRanges().currentStart : todayKey();
+  const wzNextDay = k => { const [y, m, d] = k.split("-").map(Number), t = new Date(Date.UTC(y, m - 1, d + 1)); return t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(t.getUTCDate()).padStart(2, "0"); };
+  // Qaza end date (optional): Current then starts the day after it. Empty = Qaza ends yesterday, Current starts today.
+  const wzCurrent = () => { const e = $("qzEnd") && $("qzEnd").value; return wzDate(e) && e < todayKey() ? wzNextDay(e) : (wz.edit ? C.getRanges().currentStart : todayKey()); };
   const wzTitles = ["Welcome", "Puberty (bulugh)", "Regular years", "Qaza start date"];
   function wzShow() {
     document.querySelectorAll("#qzWizard .qz-step").forEach(s => { s.hidden = Number(s.dataset.qz) !== wz.step; });
@@ -1969,13 +2029,14 @@
     const s = $("qzStart").value, cur = wzCurrent();
     if (!wzDate(s) || s >= cur) { $("qzSummary").textContent = ""; return; }
     const days = C.dayNumber(cur) - C.dayNumber(s), pr = days * 5, endK = C.getRanges && (function (k) { const [y, m, d] = k.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d - 1)); return t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(t.getUTCDate()).padStart(2, "0"); })(cur);
-    $("qzSummary").innerHTML = "Qaza: <b>" + longDate(s) + "</b> to <b>" + longDate(endK) + "</b> = " + fmtN(days) + " days = <b>" + fmtN(pr) + " prayers</b>." + (wz.edit ? "" : "<br>Your Current tracker starts today (" + longDate(cur) + ").") +
-      '<br><span lang="ur" dir="rtl">قضا: <b>' + urNum(days) + "</b> دن = <b>" + urNum(pr) + "</b> نمازیں۔" + (wz.edit ? "" : " آپ کا کرنٹ ٹریکر آج سے شروع ہو گا۔") + "</span>";
+    $("qzSummary").innerHTML = "Qaza: <b>" + longDate(s) + "</b> to <b>" + longDate(endK) + "</b> = " + fmtN(days) + " days = <b>" + fmtN(pr) + " prayers</b>." + (wz.edit ? "" : "<br>Your Current tracker starts on (" + longDate(cur) + ").") +
+      '<br><span lang="ur" dir="rtl">قضا: <b>' + urNum(days) + "</b> دن = <b>" + urNum(pr) + "</b> نمازیں۔" + (wz.edit ? "" : " آپ کا کرنٹ ٹریکر اوپر کی تاریخ سے شروع ہو گا۔") + "</span>";
   }
   function openWizard(edit) {
     wz.edit = !!edit; wz.step = edit ? 3 : 0; const r = C.getRanges();
     $("qzBulugh").max = todayKey(); $("qzStart").max = todayKey();
-    if (edit) { $("qzStart").value = r.qazaStart; $("qzBulugh").value = r.qazaStart; }
+    $("qzEnd").max = todayKey(); $("qzEnd").value = "";
+    if (edit) { $("qzStart").value = r.qazaStart; $("qzBulugh").value = r.qazaStart; $("qzEnd").value = r.qazaEnd < r.qazaStart ? "" : r.qazaEnd; }
     wzShow(); wzSummary(); $("qzWizard").hidden = false;
   }
   function wzNext() {
@@ -1996,6 +2057,7 @@
       const s = $("qzStart").value, b = $("qzBulugh").value;
       if (!wzDate(s) || s >= cur) return wzErr("Please choose a start date before " + longDate(cur) + ".", longDate(cur) + " سے پہلے کی شروع کی تاریخ منتخب کریں۔");
       if (!wz.edit && wzDate(b) && s < b) return wzErr("The Qaza start cannot be before puberty.", "قضا کی شروعات بلوغت سے پہلے نہیں ہو سکتی۔");
+      if ($("qzEnd").value && wzDate($("qzEnd").value) && $("qzEnd").value < s) return wzErr("The Qaza end date cannot be before the start date.", "قضا کی آخری تاریخ شروع کی تاریخ سے پہلے نہیں ہو سکتی۔");
       if (!C.setRanges(s, cur)) return wzErr("These dates are not valid.", "یہ تاریخیں درست نہیں ہیں۔");
       try { storage.setItem(RKEY, JSON.stringify({ q: s, c: cur })); storage.removeItem("qaza-salah-ranges-pushed"); } catch (e) { /* ignore */ }
       SI.setStart(cur); pushRanges();
@@ -2008,7 +2070,7 @@
   $("qzNext").addEventListener("click", wzNext);
   $("qzBack").addEventListener("click", () => { if (wz.step > 0 && !(wz.edit && wz.step === 3)) { wz.step--; wzShow(); } });
   $("qzLater").addEventListener("click", () => { $("qzWizard").hidden = true; showView("overview"); });
-  $("qzBulugh").addEventListener("input", wzSince); $("qzStart").addEventListener("input", wzSummary);
+  $("qzBulugh").addEventListener("input", wzSince); $("qzStart").addEventListener("input", wzSummary); $("qzEnd").addEventListener("input", wzSummary);
   $("qazaDatesBtn").addEventListener("click", () => { wz.pending = "qaza"; openWizard(true); });
   const pushRanges = async () => {
     const r = readRanges(); if (!r || r.blank || !cloudOn || !cloud.isSignedIn()) return;
@@ -2250,6 +2312,119 @@
   function refreshContentViews(force) {
     loadContent().then(ch => { if (ch || force) { if (!$("kidsSection").hidden) renderKids(); if (!$("learnSection").hidden) renderLearn(learnOpen); if (!$("tasbeehSection").hidden) renderTasbeeh(); } });
   }
+
+  // ---------- Tasbeeh of the day + Instagram image maker (admin only) ----------
+  let tdNow = null;
+  function pickTd() {
+    const pool = tlib.filter(t => t.ar && t.id.indexOf("asma-") !== 0 && (t.slot === "daily" || t.slot === "weekday" || t.slot.indexOf("after_") === 0));
+    if (!pool.length) return null;
+    return pool[Math.floor(Date.now() / 864e5 + 1) % pool.length];
+  }
+  function renderTd() {
+    try { tasMerge(); } catch (e) { /* ignore */ }
+    const t = pickTd(); tdNow = t; if (!$("tdCard")) return;
+    $("tdCard").hidden = !t; if (!t) return;
+    $("tdAr").textContent = t.ar; $("tdCard").classList.toggle("long", t.ar.length > 70);
+    $("tdSrc").textContent = t.title + " · " + t.target + "x";
+  }
+  function openTd() {
+    const t = tdNow; if (!t) return;
+    $("tdLabel").textContent = "TASBEEH OF THE DAY · " + t.target + "x";
+    $("tdFullAr").textContent = t.ar; $("tdUr").textContent = t.ur || ""; $("tdUr").hidden = !t.ur; $("tdEn").textContent = t.en || ""; $("tdEn").hidden = !t.en;
+    $("tdModal").hidden = false;
+  }
+  onCard($("tdCard"), openTd);
+  const closeTd = () => { $("tdModal").hidden = true; };
+  $("tdClose").addEventListener("click", closeTd); $("tdClose2").addEventListener("click", closeTd);
+  $("tdModal").addEventListener("click", e => { if (e.target === $("tdModal")) closeTd(); });
+  $("tdOpen").addEventListener("click", () => { if (!tdNow) return; closeTd(); showView("tasbeeh"); openTasbih(tdNow.id); });
+
+  const SH = { blob: null, name: "sirat.png", busy: false };
+  const SHARE_HANDLE = "@Sirat-e-Mustaqeem";
+  function updateShareBtns() { ["aodShare", "hadShare", "tdShare"].forEach(i => { if ($(i)) $(i).hidden = !cAdmin; }); }
+  ["aodModal", "hadModal", "tdModal"].forEach(i => new MutationObserver(updateShareBtns).observe($(i), { attributes: true, attributeFilter: ["hidden"] }));
+  function shWrap(ctx, text, maxW) {
+    const words = String(text || "").replace(/\s+/g, " ").trim().split(" "), lines = []; let cur = "";
+    words.forEach(w => { const t = cur ? cur + " " + w : w; if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t; });
+    if (cur) lines.push(cur); return lines;
+  }
+  function shCorner(ctx, x, y, sx, sy, k) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(sx * k, sy * k); ctx.lineWidth = 1.2 / k * 3; ctx.lineCap = "round"; ctx.strokeStyle = "#b9812a"; ctx.fillStyle = "#b9812a";
+    const P = d => ctx.stroke(new Path2D(d));
+    P("M0 0 C6 0 9 3 9 9 M0 0 C0 6 3 9 9 9"); P("M2 12 C6 12 10 9 12 5 C13 9 11 13 6 15 C9 16 9 20 6 21"); P("M12 2 C12 6 9 10 5 12 C9 13 13 11 15 6 C16 9 20 9 21 6");
+    ctx.beginPath(); ctx.arc(3, 3, 1.6, 0, 7); ctx.fill(); ctx.restore();
+  }
+  function shFinial(ctx, cx, cy, flip) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, flip ? -1 : 1); ctx.fillStyle = "#b9812a";
+    ctx.fill(new Path2D("M0 -34 C12 -22 24 -11 24 0 C24 11 12 19 0 34 C-12 19 -24 11 -24 0 C-24 -11 -12 -22 0 -34Z"));
+    ctx.fillStyle = "#fbf6e6"; ctx.fill(new Path2D("M0 -22 C6 -15 9 -8 9 0 C9 8 6 15 0 22 C-6 15 -9 8 -9 0 C-9 -8 -6 -15 0 -22Z"));
+    ctx.strokeStyle = "#b9812a"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-30, 30); ctx.quadraticCurveTo(0, 8, 30, 30); ctx.stroke(); ctx.restore();
+  }
+  async function renderShareImage(d) {
+    const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const ctx = cv.getContext("2d");
+    try { await Promise.all([document.fonts.load('700 60px AmiriLocal'), document.fonts.load('400 40px AmiriLocal'), document.fonts.load('400 40px NastaliqLocal')]); } catch (e) { /* use fallbacks */ }
+    let logo = null; try { logo = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = "icon-192.png"; }); } catch (e) { logo = null; }
+    const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#fffdf7"); bg.addColorStop(1, "#efe6cb"); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(185,129,42,.10)"; ctx.lineWidth = 2;
+    for (let k = -4; k < 14; k++) { ctx.beginPath(); ctx.moveTo(k * 100, 0); ctx.lineTo(k * 100 + 700, H); ctx.moveTo(k * 100 + 700, 0); ctx.lineTo(k * 100, H); ctx.stroke(); }
+    const gold = ctx.createLinearGradient(0, 0, W, H); gold.addColorStop(0, "#e3bd62"); gold.addColorStop(.5, "#b9812a"); gold.addColorStop(1, "#8f5f17");
+    ctx.strokeStyle = gold; ctx.lineWidth = 9; ctx.strokeRect(40, 40, W - 80, H - 80); ctx.lineWidth = 3; ctx.strokeRect(66, 66, W - 132, H - 132); ctx.lineWidth = 2; ctx.strokeRect(80, 80, W - 160, H - 160);
+    shCorner(ctx, 92, 92, 1, 1, 7); shCorner(ctx, W - 92, 92, -1, 1, 7); shCorner(ctx, 92, H - 92, 1, -1, 7); shCorner(ctx, W - 92, H - 92, -1, -1, 7);
+    shFinial(ctx, W / 2, 96, false); shFinial(ctx, W / 2, H - 96, true);
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.direction = "rtl"; ctx.fillStyle = "#0f5a45"; ctx.font = '700 64px AmiriLocal, serif'; ctx.fillText("السلام عليكم ورحمة الله", W / 2, 270);
+    ctx.direction = "ltr"; ctx.fillStyle = "#b9812a"; ctx.font = 'italic 700 46px Georgia, serif'; ctx.fillText("Assalamualaikum", W / 2, 340);
+    // fit the three texts between y=430 and y=1560
+    const maxW = 760, top = 430, bottom = 1560, avail = bottom - top;
+    let a = 92, plan;
+    for (; a >= 24; a -= 2) {
+      const u = Math.round(a * .56), e = Math.round(a * .5);
+      ctx.direction = "rtl"; ctx.font = '700 ' + a + 'px AmiriLocal, serif'; const la = shWrap(ctx, d.ar, maxW);
+      ctx.font = '400 ' + u + 'px NastaliqLocal, serif'; const lu = d.ur ? shWrap(ctx, d.ur, maxW) : [];
+      ctx.direction = "ltr"; ctx.font = e + 'px Georgia, serif'; const le = d.en ? shWrap(ctx, d.en, maxW) : [];
+      const ha = la.length * a * 1.75, hu = lu.length * u * 2.05, he = le.length * e * 1.4, gap = a * .8, tot = ha + (lu.length ? gap + hu : 0) + (le.length ? gap + he : 0);
+      plan = { a, u, e, la, lu, le, ha, hu, he, gap, tot }; if (tot <= avail) break;
+    }
+    let y = top + (avail - plan.tot) / 2;
+    ctx.fillStyle = "#14231d"; ctx.direction = "rtl"; ctx.font = '700 ' + plan.a + 'px AmiriLocal, serif';
+    plan.la.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.a * 1.75 * (i + 1) - plan.a * .45)); y += plan.ha;
+    if (plan.lu.length) { y += plan.gap; ctx.fillStyle = "#33433b"; ctx.font = '400 ' + plan.u + 'px NastaliqLocal, serif'; plan.lu.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.u * 2.05 * (i + 1) - plan.u * .75)); y += plan.hu; }
+    if (plan.le.length) { y += plan.gap; ctx.direction = "ltr"; ctx.fillStyle = "#33433b"; ctx.font = plan.e + 'px Georgia, serif'; plan.le.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.e * 1.4 * (i + 1) - plan.e * .35)); }
+    ctx.direction = "ltr"; ctx.fillStyle = "#b9812a"; ctx.font = '700 50px Georgia, serif'; ctx.fillText(d.ref, W / 2, 1640);
+    ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2 - 160, 1668); ctx.lineTo(W / 2 + 160, 1668); ctx.stroke();
+    // handle + logo on the right side, written upwards
+    ctx.save(); ctx.translate(982, 1010); ctx.rotate(-Math.PI / 2); ctx.fillStyle = "#0f5a45"; ctx.font = '700 36px Georgia, serif'; ctx.textAlign = "center"; ctx.fillText(SHARE_HANDLE, 0, 0); ctx.restore();
+    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(968, 1230, 30, 0, 7); ctx.clip(); ctx.drawImage(logo, 938, 1200, 60, 60); ctx.restore(); ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(968, 1230, 31, 0, 7); ctx.stroke(); }
+    return new Promise(res => cv.toBlob(b => res(b), "image/png"));
+  }
+  function shCaption(d) { return ["Assalamualaikum \uD83C\uDF19", "", d.ar, "", d.ur || "", "", d.en || "", "", "\u2014 " + d.ref, "", SHARE_HANDLE + "  #Quran #Islam #SiratEMustaqeem"].filter((x, i, a) => !(x === "" && (i === 0 || a[i - 1] === ""))).join("\n").replace(/\n{3,}/g, "\n\n"); }
+  async function openShare(d, fname) {
+    if (SH.busy) return; SH.busy = true;
+    try {
+      const blob = await renderShareImage(d); SH.blob = blob; SH.name = fname;
+      if ($("shareImg").src.indexOf("blob:") === 0) URL.revokeObjectURL($("shareImg").src);
+      $("shareImg").src = URL.createObjectURL(blob); $("shareCap").value = shCaption(d); $("shareModal").hidden = false;
+    } finally { SH.busy = false; }
+  }
+  const shAyah = () => aodNow ? { ar: aodNow.ar, ur: aodNow.ur, en: aodNow.en, ref: aodNow.n + " (" + aodNow.r + ")" } : null;
+  const shHadith = () => hadNow ? { ar: hadNow.ar || "", ur: hadNow.ur, en: hadNow.en, ref: hadNow.src + " \u00B7 Hadith " + hadNow.num } : null;
+  const shTas = () => tdNow ? { ar: tdNow.ar, ur: tdNow.ur || "", en: tdNow.en || "", ref: tdNow.title + " \u00B7 " + tdNow.target + "x" } : null;
+  $("aodShare").addEventListener("click", () => { const d = shAyah(); if (d) openShare(d, "sirat-ayat-" + aodNow.r.replace(":", "-") + ".png"); });
+  $("hadShare").addEventListener("click", () => { const d = shHadith(); if (d) openShare(d, "sirat-hadees-" + hadNow.num + ".png"); });
+  $("tdShare").addEventListener("click", () => { const d = shTas(); if (d) openShare(d, "sirat-tasbeeh.png"); });
+  $("shareClose").addEventListener("click", () => { $("shareModal").hidden = true; });
+  $("shareModal").addEventListener("click", e => { if (e.target === $("shareModal")) $("shareModal").hidden = true; });
+  $("shareCopy").addEventListener("click", async () => {
+    const t = $("shareCap").value;
+    try { await navigator.clipboard.writeText(t); } catch (e) { $("shareCap").select(); try { document.execCommand("copy"); } catch (e2) { /* ignore */ } }
+    $("shareCopy").textContent = "Copied \u2713"; setTimeout(() => { $("shareCopy").textContent = "Copy caption"; }, 1600);
+  });
+  $("shareSave").addEventListener("click", async () => {
+    if (!SH.blob) return;
+    const file = new File([SH.blob], SH.name, { type: "image/png" });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Sirat-e-Mustaqeem" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = $("shareImg").src; a.download = SH.name; document.body.appendChild(a); a.click(); a.remove();
+  });
   // block text <-> blocks (so the guides can be edited as plain text)
   function blocksToText(blocks) {
     return (blocks || []).map(b => {
@@ -2500,7 +2675,7 @@
   renderTodoSummary(); checkUnread();
   loadAyahOfDay(); loadHadithOfDay(); renderTasToday(); renderTasOverview();
   renderTimes(); renderHijri(); renderInsights();
-  applyName(); updateNav(); loadAsmaLib();
+  applyName(); updateNav(); loadAsmaLib(); renderTd();
   renderOverview();
   if (cloudOn && cloud.isSignedIn()) setTimeout(streakPushRecent, 1500);
   renderSyncStatus(syncer.getStatus());
@@ -2520,5 +2695,5 @@
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
-  window.__salah = { store, habits, showView, syncer, cloud, getSyncer: () => syncer, scene: (target, count) => scUpdate({ id: "t" + target, target }, count, false) };   // used by the automatic tests
+  window.__salah = { setAdmin: v => { cAdmin = !!v; updateShareBtns(); }, shareImage: renderShareImage, applyPrev, openPrev, store, habits, showView, syncer, cloud, getSyncer: () => syncer, scene: (target, count) => scUpdate({ id: "t" + target, target }, count, false) };   // used by the automatic tests
 })();
