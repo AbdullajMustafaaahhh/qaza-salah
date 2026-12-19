@@ -1369,7 +1369,7 @@
   }
   function tasTap() {
     const t = tasById(tOpen); if (!t) return;
-    if (tasSndOn) getAudio();
+    if (tasSndOn) loadDrops(getAudio());
     tasBump(t.id, 1); tcnt.total[t.id] = (tcnt.total[t.id] || 0) + 1; tasDayAdd(1, t.id); tasSave();
     const nowC = tcnt.counts[t.id] % t.target;
     if (t.id === FATIMA && (nowC === 33 || nowC === 66)) { toast("Ab: " + fatimaPhase(nowC).tr + " (" + fatimaPhase(nowC).rng + ")"); try { navigator.vibrate && navigator.vibrate([40, 30, 40]); } catch (e) { /* ignore */ } }
@@ -2482,7 +2482,21 @@
       g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + .012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + len + .02); };
     mk(480, 1500, when, .3, vol); mk(850, 2300, when + .075, .22, vol * .35); mk(300, 700, when, .18, vol * .25);
   }
-  function tasPlayDrop() { if (!tasSndOn) return; const ac = getAudio(); if (ac) dropSound(ac, ac.destination, ac.currentTime, .32); }
+  // real water-drop recordings (drop1-3.mp3); `on` = seconds from the start of the file to the moment the drop hits the water
+  const DROPS = { bufs: null, loading: null, on: [0.036, 0.013, 0.035] };
+  function loadDrops(ac) {
+    if (DROPS.bufs) return Promise.resolve(DROPS.bufs);
+    if (!ac) return Promise.resolve(null);
+    if (!DROPS.loading) DROPS.loading = Promise.all(["drop1.mp3", "drop2.mp3", "drop3.mp3"].map(async f => { const r = await fetch(f); if (!r.ok) throw new Error(f); const ab = await r.arrayBuffer(); return await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }); })).then(b => (DROPS.bufs = b)).catch(() => { DROPS.loading = null; return null; });
+    return DROPS.loading;
+  }
+  function playDropSample(ac, out, when, vol, k) {
+    const b = DROPS.bufs; if (!b) { dropSound(ac, out, when, vol); return; }
+    const i = k === undefined ? Math.floor(Math.random() * b.length) : k % b.length, s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = b[i]; if (k === undefined) s.playbackRate.value = .96 + Math.random() * .08; g.gain.value = vol; s.connect(g); g.connect(out); s.start(Math.max(0, when - (k === undefined ? 0 : DROPS.on[i])));
+  }
+  // called at the exact moment a bead hits the pond (so fast tapping = one drop sound per bead)
+  function tasPlayDrop() { if (!tasSndOn) return; const ac = getAudio(); if (!ac) return; if (!DROPS.bufs) { loadDrops(ac); dropSound(ac, ac.destination, ac.currentTime, .32); return; } playDropSample(ac, ac.destination, ac.currentTime, .95); }
   function renderSndBtn() { $("tasSnd").textContent = tasSndOn ? "\uD83D\uDD0A Pani ki awaaz: ON" : "\uD83D\uDD07 Pani ki awaaz: OFF"; }
   $("tasSnd").addEventListener("click", () => { tasSndOn = !tasSndOn; try { storage.setItem(TSND_KEY, tasSndOn ? "1" : "0"); } catch (e) { /* ignore */ } renderSndBtn(); if (tasSndOn) tasPlayDrop(); });
   renderSndBtn();
@@ -2595,19 +2609,68 @@
     ctx.fillStyle = "#f0d27a"; ctx.font = '700 34px Georgia, serif'; ctx.fillText(ph ? ph.tr + " (" + ph.rng + ")" : (t.title.length > 40 ? t.title.slice(0, 39) + "\u2026" : t.title), W / 2, 1664);
     ctx.restore();
   }
+  const canFastVideo = () => !!(window.VideoEncoder && window.AudioEncoder && window.VideoFrame && window.AudioData && window.OfflineAudioContext);
+  const loadScript = src => new Promise((res, rej) => { if (window.Mp4Muxer) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("mp4-muxer.js")); document.head.appendChild(s); });
+  // Exact video: every frame is drawn at its own time (frame i = i/30 s) and the drop sounds are mixed at exact times
+  // (a bead hits the water 0.8 s after the timer ticks), so picture and sound can never drift apart.
+  async function encodeTasVideo(t, V, T, isF, ac, setP) {
+    await loadScript("mp4-muxer.js");
+    const FPS = 30, N = Math.round(T.dur * FPS), cv = document.createElement("canvas"); cv.width = SW; cv.height = SHT; const ctx = cv.getContext("2d");
+    let vcfg = null;
+    for (const codec of ["avc1.64002A", "avc1.4D002A", "avc1.42002A"]) { const cfg = { codec, width: SW, height: SHT, bitrate: 6e6, framerate: FPS, avc: { format: "avc" } }; try { const s = await VideoEncoder.isConfigSupported(cfg); if (s && s.supported) { vcfg = cfg; break; } } catch (e) { /* try next */ } }
+    if (!vcfg) throw new Error("no video encoder");
+    let acfg = { codec: "mp4a.40.2", sampleRate: 44100, numberOfChannels: 2, bitrate: 128000 }, acodec = "aac", asup = await AudioEncoder.isConfigSupported(acfg);
+    if (!asup || !asup.supported) { acfg = { codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 }; acodec = "opus"; asup = await AudioEncoder.isConfigSupported(acfg); if (!asup || !asup.supported) throw new Error("no audio encoder"); }
+    const SR = acfg.sampleRate;
+    // 1) the sound track
+    vidFrame(ctx, V, t, 0, T, isF);
+    const bufs = await loadDrops(ac), off = new OfflineAudioContext(2, Math.ceil(SR * T.dur), SR); let ev = 0;
+    if (bufs) DROPS.bufs = bufs;
+    for (let sec = 0; sec < T.steps; sec++) { if (!V.m.dropAt(sec)) continue; playDropSample(off, off.destination, sec + .8, .95, ev++); }
+    const mixed = await off.startRendering();
+    const target = new Mp4Muxer.ArrayBufferTarget(), muxer = new Mp4Muxer.Muxer({ target, video: { codec: "avc", width: SW, height: SHT }, audio: { codec: acodec, sampleRate: SR, numberOfChannels: 2 }, fastStart: "in-memory" });
+    let err = null; const onErr = e => { err = e; };
+    const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: onErr }); aenc.configure(acfg);
+    const L = mixed.getChannelData(0), R = mixed.numberOfChannels > 1 ? mixed.getChannelData(1) : L;
+    for (let i = 0; i < L.length; i += 4096) { const n = Math.min(4096, L.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n); const ad = new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data: d }); aenc.encode(ad); ad.close(); }
+    await aenc.flush();
+    // 2) the pictures
+    const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: onErr }); venc.configure(vcfg);
+    for (let i = 0; i < N; i++) {
+      if (VID.stop || err) break;
+      vidFrame(ctx, V, t, Math.min(T.dur - .001, i / FPS), T, isF);
+      const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); venc.encode(vf, { keyFrame: i % FPS === 0 }); vf.close();
+      if (i % 5 === 0) { setP(i / N); await new Promise(r => setTimeout(r, 0)); }
+      while (venc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 3));
+    }
+    if (VID.stop) return null;
+    await venc.flush(); if (err) throw err; muxer.finalize();
+    return new Blob([target.buffer], { type: "video/mp4" });
+  }
   async function makeTasVideo() {
     const t = tasById(tOpen); if (!t || VID.busy) return;
-    const mime = vidMime(); if (!mime) { toast("Is phone ka browser video record nahi kar sakta"); return; }
+    const mime = vidMime(), fast = canFastVideo(); if (!mime && !fast) { toast("Is phone ka browser video record nahi kar sakta"); return; }
     const ac = getAudio();   // created inside the tap so the phone allows sound
     VID.busy = true; VID.stop = false; VID.blob = null;
     const T = vidTimes(t);
-    $("vidTitle").textContent = t.title; $("vidStatus").textContent = "Video ban rahi hai (" + T.dur + " second). Screen on rakho aur app mat chhodo…"; $("vidBar").style.width = "0"; $("vidBarWrap").hidden = false; $("vidPrev").hidden = true; $("vidSave").disabled = true;
+    $("vidTitle").textContent = t.title; $("vidStatus").textContent = "Video ban rahi hai… Screen on rakho aur app mat chhodo."; $("vidBar").style.width = "0"; $("vidBarWrap").hidden = false; $("vidPrev").hidden = true; $("vidSave").disabled = true;
     $("vidCap").value = ["\uD83C\uDF19 " + t.title + " \u00B7 " + t.target + "x", "", t.ar, "", t.ur || "", "", t.en || "", "", SHARE_HANDLE + "  #Tasbeeh #Zikr #Islam #SiratEMustaqeem"].join("\n").replace(/\n{3,}/g, "\n\n");
     $("vidModal").hidden = false;
     let wl = null; try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen"); } catch (e) { wl = null; }
     try {
       const as = await shAssets(), base = document.createElement("canvas"); base.width = SW; base.height = SHT; vidBg(base.getContext("2d"), as.logo, as.bg);
       const isF = t.id === FATIMA && t.target === 100, V = { base, S: await scSprites(t.target > 100), m: scModel(t) };
+      if (fast) {
+        try {
+          if (ac) await loadDrops(ac);
+          const blob = await encodeTasVideo(t, V, T, isF, ac, p => { $("vidBar").style.width = (p * 100).toFixed(1) + "%"; $("vidStatus").textContent = "Video ban rahi hai… " + Math.round(p * 100) + "% (awaaz aur timer bilkul sync mein)"; });
+          if (VID.stop || !blob) { $("vidModal").hidden = true; return; }
+          VID.blob = blob; VID.name = "sirat-tasbeeh.mp4";
+          if ($("vidPrev").src.indexOf("blob:") === 0) URL.revokeObjectURL($("vidPrev").src);
+          $("vidPrev").src = URL.createObjectURL(blob); $("vidPrev").hidden = false; $("vidBarWrap").hidden = true; $("vidSave").disabled = false;
+          $("vidStatus").textContent = "Video tayyar hai (" + T.dur + " second, 1080\u00D71920, awaaz ke sath). Save karo aur Instagram par Reel banao."; return;
+        } catch (e) { if (!mime) throw e; $("vidStatus").textContent = "Dusra tareeqa try ho raha hai…"; }
+      }
       const cv = document.createElement("canvas"); cv.width = SW; cv.height = SHT; const ctx = cv.getContext("2d"), chunks = [];
       let stream = cv.captureStream(30), dest = null;
       if (ac && ac.createMediaStreamDestination) { try { dest = ac.createMediaStreamDestination(); stream = new MediaStream([...stream.getVideoTracks(), ...dest.stream.getAudioTracks()]); } catch (e) { dest = null; } }
@@ -2620,7 +2683,7 @@
           const el = (performance.now() - t0) / 1000;
           if (VID.stop || el >= T.dur) { clearInterval(iv); res(); return; }
           const sec = Math.floor(el);
-          if (dest && sec > lastSnd && el - sec >= .8 && V.m.dropAt(sec) && sec < T.steps) { lastSnd = sec; dropSound(ac, dest, ac.currentTime, .45); }
+          if (dest && sec > lastSnd && el - sec >= .8 && V.m.dropAt(sec) && sec < T.steps) { lastSnd = sec; playDropSample(ac, dest, ac.currentTime, .95); }
           vidFrame(ctx, V, t, el, T, isF);
           $("vidBar").style.width = (100 * el / T.dur).toFixed(1) + "%"; $("vidStatus").textContent = "Video ban rahi hai… " + sec + " / " + T.dur + " second. Screen on rakho.";
         }, 1000 / 24);
