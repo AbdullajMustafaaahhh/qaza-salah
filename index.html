@@ -220,7 +220,6 @@
         <button class="today-btn" id="todayBtn">Latest</button>
       </div>
       <div class="nz-next" id="nzNext"><small>AGLI NAMAZ · اگلی نماز</small><b id="nzName">--</b><span id="nzLeft">--</span></div>
-      <button class="nz-prev" id="prevBtn" type="button" hidden>＋ Track previous namaz · پچھلی نمازیں شامل کریں</button>
       <button class="nz-switch" id="nzSwitch" type="button"><span id="nzSwitchTxt">Qaza Tracker</span><i>›</i></button>
 
       <div class="calendar-card">
@@ -241,6 +240,7 @@
           <span><i style="--dot:#244A7C"></i>Isha</span>
         </div>
       </div>
+      <button class="nz-prev" id="prevBtn" type="button" hidden>＋ Track previous namaz</button>
       <p class="tracker-hint" id="trackerHint">Select a date to update its five prayer records.</p>
       <button class="secondary-btn qz-change" id="qazaDatesBtn" hidden>Change my Qaza start date</button>
       <button class="secondary-btn qz-change" id="qazaBulkBtn" hidden>＋ Add many Qaza at once</button>
@@ -650,6 +650,7 @@
       <div class="sheet-handle"></div>
       <div class="sheet-head"><div><p class="eyebrow" id="hkBook">HADITH</p><h2 id="hkTitle" lang="ur" dir="rtl"></h2></div><button class="close-btn" id="hkClose" aria-label="Close">×</button></div>
       <div id="hkRead"></div>
+      <div class="sheet-actions"><button class="insta-btn" id="hkShare" hidden aria-label="Instagram image" title="Instagram image"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor"/></svg></button></div>
     </section>
   </div>
 
@@ -723,6 +724,20 @@
     </section>
   </div>
 
+  <!-- Tasbeeh reel video (admin) -->
+  <div class="modal-backdrop" id="vidModal" hidden>
+    <section class="day-sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="vidTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><div><p class="eyebrow">INSTAGRAM REEL</p><h2 id="vidTitle">Tasbeeh video</h2></div><button class="close-btn" id="vidClose" aria-label="Close">×</button></div>
+      <p class="settings-info" id="vidStatus"></p>
+      <div class="vid-bar" id="vidBarWrap"><i id="vidBar"></i></div>
+      <video class="vid-prev" id="vidPrev" controls playsinline hidden></video>
+      <label class="share-cap-l" for="vidCap">Caption</label>
+      <textarea class="text-input share-cap" id="vidCap" rows="5" readonly></textarea>
+      <div class="sheet-actions"><button class="secondary-btn" id="vidCopy">Copy caption</button><button class="primary-btn" id="vidSave" disabled>Save video</button></div>
+    </section>
+  </div>
+
   <!-- Bulk Qaza -->
   <div class="modal-backdrop" id="bulkModal" hidden>
     <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
@@ -764,9 +779,10 @@
         <button class="close-btn" id="tasbihClose" aria-label="Close">×</button>
       </div>
       <p class="tas-ar" id="tasbihAr" lang="ar" dir="rtl"></p>
-      <div class="tas-scene" id="tasScene"><svg id="tasSvg" viewBox="0 0 360 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button></div>
+      <div class="tas-scene" id="tasScene"><svg id="tasSvg" viewBox="0 0 360 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><span class="tp" id="tasbihPhrase" lang="ar" dir="rtl" hidden></span><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button></div>
       <p class="settings-info tas-center" id="tasbihInfo"></p>
       <p class="tas-mini-stats" id="tasbihStats"></p>
+      <div class="tas-share" id="tasShareRow" hidden><button class="insta-btn" id="tasImg" aria-label="Instagram image" title="Instagram image"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor"/></svg></button><button class="insta-wide" id="tasVid" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor"/></svg> Reel video</button></div>
       <button class="tasbih-next" id="tasbihNext" type="button">Next tasbeeh ›</button>
       <div class="sheet-actions"><button class="secondary-btn" id="tasbihUndo">Undo one</button><button class="primary-btn" id="tasbihReset">Reset</button></div>
       <div class="tas-manual"><p class="eyebrow">ADD MANUALLY</p><div class="tas-manual-row"><input class="text-input" id="tasManualN" type="number" inputmode="numeric" min="1" max="100000" placeholder="How many did you recite?"><button class="primary-btn" id="tasManualAdd">Add</button></div></div>

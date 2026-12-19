@@ -572,7 +572,7 @@
   }
   function openAccount() { if (!cloudOn) return; setAccMode("in"); $("accError").hidden = true; $("accountModal").hidden = false; }
   function closeAccount(skip) { $("accountModal").hidden = true; if (skip) { try { storage.setItem(SKIP_KEY, "1"); } catch (e) { /* ignore */ } } }
-  function afterAccountChange() { applyName(); updateNav(); renderTd(); refreshAll(); if (!$("settingsModal").hidden) renderSettings(); if (view === "circles") renderCircles(false); }
+  function afterAccountChange() { applyName(); updateNav(); renderTd(); if (!(cloudOn && cloud.isSignedIn())) { cAdmin = false; tAdmin = false; } admAt = 0; refreshAdmin(); updateShareBtns(); refreshAll(); if (!$("settingsModal").hidden) renderSettings(); if (view === "circles") renderCircles(false); }
   async function accountGo() {
     const btn = $("accGo"); btn.disabled = true; $("accError").hidden = true;
     const r = accMode === "up" ? await cloud.signUp($("accName").value, $("accEmail").value, $("accPass").value) : await cloud.signIn($("accEmail").value, $("accPass").value);
@@ -1197,6 +1197,7 @@
     } catch (e) { listOk = false; note = e && e.kind ? NOTE_DEFAULT + " (The online list is not available right now. Showing the saved list.)" : "No internet. Showing the saved list."; }
     tAdmin = false;
     try { tAdmin = await cloud.tasbeehIsAdmin(); } catch (e) { tAdmin = false;  }
+    updateShareBtns();
     $("tasNote").textContent = note;
     renderTasToday(); renderTasbeeh();
     if (!$("tasbihModal").hidden) renderTasbih();
@@ -1352,15 +1353,16 @@
     const c = tcnt.counts[t.id] || 0, shown = c > 0 && c % t.target === 0 ? t.target : c % t.target;
     $("tasbihSlot").textContent = slotLabel(t).toUpperCase();
     const ph = t.id === FATIMA && t.target === 100 ? fatimaPhase(shown) : null;
-    $("tasbihTitle").textContent = ph ? ph.tr + " (" + ph.rng + ")" : t.title;
-    $("tasbihAr").textContent = ph ? ph.ar : t.ar;
+    $("tasbihTitle").textContent = t.title;
+    $("tasbihAr").textContent = t.ar;
+    $("tasbihPhrase").hidden = !ph; $("tasbihPhrase").textContent = ph ? ph.ar : ""; $("tasbihTap").classList.toggle("fat", !!ph);
     $("tasbihCount").textContent = shown; $("tasbihTarget").textContent = "of " + t.target;
     scUpdate(t, c, animate === true);
     $("tasbihStats").textContent = tasStatLine(t.id);
     $("tasbihInfo").textContent = "Rounds completed: " + Math.floor(c / t.target) + " · Total counted: " + fmtN(tcnt.total[t.id] || 0);
-    [["tasbihUr", "tasUrBlock", ph ? ph.ur : t.ur], ["tasbihEn", "tasEnBlock", ph ? ph.en : t.en], ["tasbihCtx", "tasCtxBlock", t.ctx]].forEach(x => { $(x[0]).textContent = x[2]; $(x[1]).hidden = !x[2]; });
+    [["tasbihUr", "tasUrBlock", t.ur], ["tasbihEn", "tasEnBlock", t.en], ["tasbihCtx", "tasCtxBlock", t.ctx]].forEach(x => { $(x[0]).textContent = x[2]; $(x[1]).hidden = !x[2]; });
     $("tasbihCtx").dir = /[؀-ۿ]/.test(t.ctx) ? "rtl" : "ltr";
-    $("tasEditBtn").hidden = !tAdmin;
+    $("tasEditBtn").hidden = !tAdmin; updateShareBtns();
     const nx = nextTasbihId(), done = isDone(t); $("tasbihNext").hidden = false; $("tasbihNext").classList.toggle("ready", done);
     $("tasbihNext").textContent = nx ? (done ? "Mukammal \u2713  Next tasbeeh \u203A" : "Next tasbeeh \u203A") : (done ? "Mukammal \u2713  Sab ho gayin" : "Baqi koi tasbeeh nahi");
   }
@@ -2220,7 +2222,7 @@
     $("hkModal").hidden = false; $("hkBook").textContent = (b.te + " · " + b.tu).toUpperCase(); $("hkTitle").textContent = ch.t; $("hkRead").innerHTML = '<p class="times-note">Load ho raha hai…</p>';
     let data; try { data = await hkFile(ch.f); } catch (e) { $("hkRead").innerHTML = '<p class="times-note">Ye hadith load nahi hui. Internet check karke dobara koshish karo.</p>'; return; }
     const list = data[String(ch.id)] || [], h = list[p]; if (!h) return;
-    const sh = HK.show;
+    const sh = HK.show; hkNow = { ar: h.a || "", ur: h.u || "", en: h.e || "", ref: b.te + " \u00B7 Hadith " + h.no }; updateShareBtns();
     $("hkRead").innerHTML = '<div class="hk-opts"><button class="chip' + (sh.a ? " active" : "") + '" data-hko="a">عربی</button><button class="chip' + (sh.u ? " active" : "") + '" data-hko="u">اردو</button><button class="chip' + (sh.e ? " active" : "") + '" data-hko="e">English</button><span>' + (p + 1) + ' / ' + list.length + '</span></div>' +
       '<section class="hk-card"><div class="hk-top"><b>' + esc(h.no) + '</b>' + (h.g ? '<span lang="ur">' + esc(h.g) + '</span>' : "") + '</div>' + (h.h ? '<p class="hk-h" lang="ur" dir="rtl">' + esc(h.h) + '</p>' : "") +
       (sh.a && h.a ? '<p class="hk-ar" lang="ar" dir="rtl">' + esc(h.a) + '</p>' : "") + (sh.u && h.u ? '<p class="hk-ur" lang="ur" dir="rtl">' + esc(h.u) + '</p>' : "") + (sh.e && h.e ? '<p class="hk-en" dir="ltr">' + esc(h.e) + '</p>' : "") + '</section>' +
@@ -2341,60 +2343,83 @@
 
   const SH = { blob: null, name: "sirat.png", busy: false };
   const SHARE_HANDLE = "@Sirat-e-Mustaqeem";
-  function updateShareBtns() { ["aodShare", "hadShare", "tdShare"].forEach(i => { if ($(i)) $(i).hidden = !cAdmin; }); }
-  ["aodModal", "hadModal", "tdModal"].forEach(i => new MutationObserver(updateShareBtns).observe($(i), { attributes: true, attributeFilter: ["hidden"] }));
+  function isAdm() { return cAdmin || tAdmin; }
+  function updateShareBtns() {
+    const on = isAdm();
+    ["aodShare", "hadShare", "tdShare", "hkShare"].forEach(i => { if ($(i)) $(i).hidden = !on; });
+    if ($("tasShareRow")) $("tasShareRow").hidden = !(on && tOpen);
+  }
+  var admAt = 0;
+  async function refreshAdmin() {
+    if (isAdm() || Date.now() - admAt < 8000) return; admAt = Date.now();
+    try { if (cloudOn && cloud.isSignedIn() && (await cloud.tasbeehIsAdmin()) === true) { cAdmin = true; updateShareBtns(); } } catch (e) { /* not admin or offline */ }
+  }
+  ["aodModal", "hadModal", "tdModal", "hkModal", "tasbihModal"].forEach(i => new MutationObserver(() => { updateShareBtns(); if (!$(i).hidden) refreshAdmin(); }).observe($(i), { attributes: true, attributeFilter: ["hidden"] }));
   function shWrap(ctx, text, maxW) {
     const words = String(text || "").replace(/\s+/g, " ").trim().split(" "), lines = []; let cur = "";
     words.forEach(w => { const t = cur ? cur + " " + w : w; if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t; });
     if (cur) lines.push(cur); return lines;
   }
-  function shCorner(ctx, x, y, sx, sy, k) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(sx * k, sy * k); ctx.lineWidth = 1.2 / k * 3; ctx.lineCap = "round"; ctx.strokeStyle = "#b9812a"; ctx.fillStyle = "#b9812a";
-    const P = d => ctx.stroke(new Path2D(d));
-    P("M0 0 C6 0 9 3 9 9 M0 0 C0 6 3 9 9 9"); P("M2 12 C6 12 10 9 12 5 C13 9 11 13 6 15 C9 16 9 20 6 21"); P("M12 2 C12 6 9 10 5 12 C9 13 13 11 15 6 C16 9 20 9 21 6");
-    ctx.beginPath(); ctx.arc(3, 3, 1.6, 0, 7); ctx.fill(); ctx.restore();
+  const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  const SW = 1080, SHT = 1920;
+  // the arch (mihrab) window shape; inset moves the outline inwards
+  function shArch(ctx, i) {
+    const L = 60 + i, R = 1020 - i, T = 50 + i * 1.4, B = 1870 - i, cx = 540;
+    ctx.beginPath(); ctx.moveTo(L, B - 34); ctx.quadraticCurveTo(L, B, L + 34, B); ctx.lineTo(R - 34, B); ctx.quadraticCurveTo(R, B, R, B - 34); ctx.lineTo(R, 720);
+    ctx.bezierCurveTo(R, 590, R - 22, 530, R - 100, 480); ctx.bezierCurveTo(R - 215, 410, cx + 205, 345, cx + 112, 235); ctx.bezierCurveTo(cx + 62, 170, cx + 14, 120, cx, T);
+    ctx.bezierCurveTo(cx - 14, 120, cx - 62, 170, cx - 112, 235); ctx.bezierCurveTo(cx - 205, 345, L + 215, 410, L + 100, 480); ctx.bezierCurveTo(L + 22, 530, L, 590, L, 720); ctx.closePath();
   }
-  function shFinial(ctx, cx, cy, flip) {
-    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, flip ? -1 : 1); ctx.fillStyle = "#b9812a";
-    ctx.fill(new Path2D("M0 -34 C12 -22 24 -11 24 0 C24 11 12 19 0 34 C-12 19 -24 11 -24 0 C-24 -11 -12 -22 0 -34Z"));
-    ctx.fillStyle = "#fbf6e6"; ctx.fill(new Path2D("M0 -22 C6 -15 9 -8 9 0 C9 8 6 15 0 22 C-6 15 -9 8 -9 0 C-9 -8 -6 -15 0 -22Z"));
-    ctx.strokeStyle = "#b9812a"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-30, 30); ctx.quadraticCurveTo(0, 8, 30, 30); ctx.stroke(); ctx.restore();
+  // static picture: grey outside, gold arch frame, splash-screen green inside, Bismillah, handle + logo
+  async function shScene(ctx, logo, bgImg) {
+    const W = SW, H = SHT;
+    const o = ctx.createLinearGradient(0, 0, 0, H); o.addColorStop(0, "#efede8"); o.addColorStop(1, "#dedbd3"); ctx.fillStyle = o; ctx.fillRect(0, 0, W, H);
+    const gold = ctx.createLinearGradient(60, 0, 1020, H); gold.addColorStop(0, "#f3d98a"); gold.addColorStop(.3, "#c8922c"); gold.addColorStop(.6, "#f0d27a"); gold.addColorStop(1, "#8f5f17");
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8; shArch(ctx, 0); ctx.fillStyle = "#06260a"; ctx.fill(); ctx.restore();
+    ctx.save(); shArch(ctx, 14); ctx.clip();
+    ctx.fillStyle = "#031c06"; ctx.fillRect(0, 0, W, H);
+    if (bgImg) { const bw = 980, bh = bw * bgImg.height / bgImg.width; ctx.drawImage(bgImg, 50, 310 - .525 * bh, bw, bh); }
+    ctx.strokeStyle = "rgba(240,210,122,.07)"; ctx.lineWidth = 2;
+    for (let r = 0, y = 90; y < H; y += 44, r++) for (let x = (r % 2 ? 0 : 44) - 88; x < W + 90; x += 88) { ctx.beginPath(); ctx.arc(x, y, 44, 0, Math.PI); ctx.stroke(); }
+    const shade = ctx.createLinearGradient(0, 0, 0, H); shade.addColorStop(0, "rgba(0,20,4,.35)"); shade.addColorStop(.55, "rgba(0,20,4,0)"); shade.addColorStop(1, "rgba(0,20,4,.45)"); ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    ctx.strokeStyle = gold; ctx.lineWidth = 16; shArch(ctx, 8); ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(240,210,122,.75)"; shArch(ctx, 34); ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.direction = "rtl";
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8;
+    ctx.fillStyle = "#f0d27a"; ctx.font = '700 62px AmiriLocal, serif'; ctx.fillText("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", W / 2, 540); ctx.restore();
+    // footer: logo + handle
+    ctx.direction = "ltr"; ctx.font = '700 44px Georgia, serif';
+    const tw = ctx.measureText(SHARE_HANDLE).width, lg = 128, gap = 26, gx = W / 2 - (lg + gap + tw) / 2, gy = 1730;
+    ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2 - 170, 1648); ctx.lineTo(W / 2 + 170, 1648); ctx.stroke();
+    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2, 0, 7); ctx.clip(); ctx.drawImage(logo, gx, gy - lg / 2, lg, lg); ctx.restore(); ctx.strokeStyle = gold; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(gx + lg / 2, gy, lg / 2 + 1, 0, 7); ctx.stroke(); }
+    ctx.textAlign = "left"; ctx.fillStyle = "#f6e3a1"; ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8; ctx.fillText(SHARE_HANDLE, gx + lg + gap, gy + 15); ctx.restore(); ctx.textAlign = "center";
+  }
+  async function shAssets() {
+    try { await Promise.all([document.fonts.load('700 60px AmiriLocal'), document.fonts.load('400 40px AmiriLocal'), document.fonts.load('400 40px NastaliqLocal')]); } catch (e) { /* use fallbacks */ }
+    let logo = null, bg = null; try { logo = await loadImg("icon-192.png"); } catch (e) { /* none */ } try { bg = await loadImg("splash-bg.jpg"); } catch (e) { /* none */ }
+    return { logo, bg };
   }
   async function renderShareImage(d) {
-    const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const ctx = cv.getContext("2d");
-    try { await Promise.all([document.fonts.load('700 60px AmiriLocal'), document.fonts.load('400 40px AmiriLocal'), document.fonts.load('400 40px NastaliqLocal')]); } catch (e) { /* use fallbacks */ }
-    let logo = null; try { logo = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = "icon-192.png"; }); } catch (e) { logo = null; }
-    const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#fffdf7"); bg.addColorStop(1, "#efe6cb"); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "rgba(185,129,42,.10)"; ctx.lineWidth = 2;
-    for (let k = -4; k < 14; k++) { ctx.beginPath(); ctx.moveTo(k * 100, 0); ctx.lineTo(k * 100 + 700, H); ctx.moveTo(k * 100 + 700, 0); ctx.lineTo(k * 100, H); ctx.stroke(); }
-    const gold = ctx.createLinearGradient(0, 0, W, H); gold.addColorStop(0, "#e3bd62"); gold.addColorStop(.5, "#b9812a"); gold.addColorStop(1, "#8f5f17");
-    ctx.strokeStyle = gold; ctx.lineWidth = 9; ctx.strokeRect(40, 40, W - 80, H - 80); ctx.lineWidth = 3; ctx.strokeRect(66, 66, W - 132, H - 132); ctx.lineWidth = 2; ctx.strokeRect(80, 80, W - 160, H - 160);
-    shCorner(ctx, 92, 92, 1, 1, 7); shCorner(ctx, W - 92, 92, -1, 1, 7); shCorner(ctx, 92, H - 92, 1, -1, 7); shCorner(ctx, W - 92, H - 92, -1, -1, 7);
-    shFinial(ctx, W / 2, 96, false); shFinial(ctx, W / 2, H - 96, true);
-    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-    ctx.direction = "rtl"; ctx.fillStyle = "#0f5a45"; ctx.font = '700 64px AmiriLocal, serif'; ctx.fillText("السلام عليكم ورحمة الله", W / 2, 270);
-    ctx.direction = "ltr"; ctx.fillStyle = "#b9812a"; ctx.font = 'italic 700 46px Georgia, serif'; ctx.fillText("Assalamualaikum", W / 2, 340);
-    // fit the three texts between y=430 and y=1560
-    const maxW = 760, top = 430, bottom = 1560, avail = bottom - top;
-    let a = 92, plan;
+    const W = SW, H = SHT, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const ctx = cv.getContext("2d");
+    const as = await shAssets(); await shScene(ctx, as.logo, as.bg);
+    const maxW = 700, top = 600, bottom = 1560, avail = bottom - top;
+    let a = 84, plan;
     for (; a >= 24; a -= 2) {
       const u = Math.round(a * .56), e = Math.round(a * .5);
       ctx.direction = "rtl"; ctx.font = '700 ' + a + 'px AmiriLocal, serif'; const la = shWrap(ctx, d.ar, maxW);
       ctx.font = '400 ' + u + 'px NastaliqLocal, serif'; const lu = d.ur ? shWrap(ctx, d.ur, maxW) : [];
       ctx.direction = "ltr"; ctx.font = e + 'px Georgia, serif'; const le = d.en ? shWrap(ctx, d.en, maxW) : [];
-      const ha = la.length * a * 1.75, hu = lu.length * u * 2.05, he = le.length * e * 1.4, gap = a * .8, tot = ha + (lu.length ? gap + hu : 0) + (le.length ? gap + he : 0);
+      const ha = la.length * a * 1.75, hu = lu.length * u * 2.05, he = le.length * e * 1.4, gap = a * .7, tot = ha + (lu.length ? gap + hu : 0) + (le.length ? gap + he : 0);
       plan = { a, u, e, la, lu, le, ha, hu, he, gap, tot }; if (tot <= avail) break;
     }
     let y = top + (avail - plan.tot) / 2;
-    ctx.fillStyle = "#14231d"; ctx.direction = "rtl"; ctx.font = '700 ' + plan.a + 'px AmiriLocal, serif';
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 10; ctx.textAlign = "center";
+    ctx.fillStyle = "#fff6d8"; ctx.direction = "rtl"; ctx.font = '700 ' + plan.a + 'px AmiriLocal, serif';
     plan.la.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.a * 1.75 * (i + 1) - plan.a * .45)); y += plan.ha;
-    if (plan.lu.length) { y += plan.gap; ctx.fillStyle = "#33433b"; ctx.font = '400 ' + plan.u + 'px NastaliqLocal, serif'; plan.lu.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.u * 2.05 * (i + 1) - plan.u * .75)); y += plan.hu; }
-    if (plan.le.length) { y += plan.gap; ctx.direction = "ltr"; ctx.fillStyle = "#33433b"; ctx.font = plan.e + 'px Georgia, serif'; plan.le.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.e * 1.4 * (i + 1) - plan.e * .35)); }
-    ctx.direction = "ltr"; ctx.fillStyle = "#b9812a"; ctx.font = '700 50px Georgia, serif'; ctx.fillText(d.ref, W / 2, 1640);
-    ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2 - 160, 1668); ctx.lineTo(W / 2 + 160, 1668); ctx.stroke();
-    // handle + logo on the right side, written upwards
-    ctx.save(); ctx.translate(982, 1010); ctx.rotate(-Math.PI / 2); ctx.fillStyle = "#0f5a45"; ctx.font = '700 36px Georgia, serif'; ctx.textAlign = "center"; ctx.fillText(SHARE_HANDLE, 0, 0); ctx.restore();
-    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(968, 1230, 30, 0, 7); ctx.clip(); ctx.drawImage(logo, 938, 1200, 60, 60); ctx.restore(); ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(968, 1230, 31, 0, 7); ctx.stroke(); }
+    if (plan.lu.length) { y += plan.gap; ctx.fillStyle = "#efe7cb"; ctx.font = '400 ' + plan.u + 'px NastaliqLocal, serif'; plan.lu.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.u * 2.05 * (i + 1) - plan.u * .6)); y += plan.hu; }
+    if (plan.le.length) { y += plan.gap; ctx.direction = "ltr"; ctx.fillStyle = "#dfe9d6"; ctx.font = plan.e + 'px Georgia, serif'; plan.le.forEach((l, i) => ctx.fillText(l, W / 2, y + plan.e * 1.4 * (i + 1) - plan.e * .3)); }
+    ctx.direction = "ltr"; ctx.fillStyle = "#f0d27a"; ctx.font = '700 46px Georgia, serif'; ctx.fillText(d.ref, W / 2, 1610);
+    ctx.restore();
     return new Promise(res => cv.toBlob(b => res(b), "image/png"));
   }
   function shCaption(d) { return ["Assalamualaikum \uD83C\uDF19", "", d.ar, "", d.ur || "", "", d.en || "", "", "\u2014 " + d.ref, "", SHARE_HANDLE + "  #Quran #Islam #SiratEMustaqeem"].filter((x, i, a) => !(x === "" && (i === 0 || a[i - 1] === ""))).join("\n").replace(/\n{3,}/g, "\n\n"); }
@@ -2412,6 +2437,84 @@
   $("aodShare").addEventListener("click", () => { const d = shAyah(); if (d) openShare(d, "sirat-ayat-" + aodNow.r.replace(":", "-") + ".png"); });
   $("hadShare").addEventListener("click", () => { const d = shHadith(); if (d) openShare(d, "sirat-hadees-" + hadNow.num + ".png"); });
   $("tdShare").addEventListener("click", () => { const d = shTas(); if (d) openShare(d, "sirat-tasbeeh.png"); });
+  let hkNow = null;
+  $("hkShare").addEventListener("click", () => { if (hkNow) openShare(hkNow, "sirat-hadees.png"); });
+  $("tasImg").addEventListener("click", () => { const t = tasById(tOpen); if (t) openShare({ ar: t.ar, ur: t.ur || "", en: t.en || "", ref: t.title + " \u00B7 " + t.target + "x" }, "sirat-tasbeeh.png"); });
+  // ---- Tasbeeh reel video: the counter goes up by one every second (100 counts = about 100 seconds) ----
+  const VID = { rec: null, stop: false, blob: null, name: "sirat-tasbeeh.mp4", busy: false };
+  const vidMime = () => { const l = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]; return (window.MediaRecorder && l.find(m => MediaRecorder.isTypeSupported(m))) || ""; };
+  const vidTimes = t => { const per = Math.max(1, Math.ceil(t.target / 100)), steps = Math.ceil(t.target / per); return { per, steps, dur: Math.max(steps, 8) }; };
+  function vidFrame(ctx, base, t, ph, el, T, logo) {
+    const W = SW, H = SHT, cx = W / 2, cy = 1000;
+    const sec = Math.min(Math.floor(el), T.dur - 1), count = Math.min(t.target, (sec + 1) * T.per), frac = el - Math.floor(el);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.drawImage(base, 0, 0);
+    const pulse = 1 + .035 * Math.max(0, 1 - frac * 4), p = Math.min(1, el / T.dur);
+    ctx.save(); ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 10;
+    // title and (for normal tasbeeh) the Arabic text above the circle
+    ctx.direction = "ltr"; ctx.fillStyle = "#f0d27a"; ctx.font = '700 44px Georgia, serif'; ctx.fillText(ph ? "Tasbeeh-e-Fatima" : t.title.length > 34 ? t.title.slice(0, 33) + "\u2026" : t.title, cx, 640);
+    if (!ph) { let s = 70; ctx.direction = "rtl"; ctx.fillStyle = "#fff6d8"; let lines; for (; s >= 28; s -= 2) { ctx.font = '700 ' + s + 'px AmiriLocal, serif'; lines = shWrap(ctx, t.ar, 680); if (lines.length * s * 1.6 <= 240) break; } lines.forEach((l, i) => ctx.fillText(l, cx, 730 + i * s * 1.6)); }
+    // circle
+    ctx.translate(cx, cy); ctx.scale(pulse, pulse);
+    const R = 250; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fillStyle = "rgba(2,28,10,.72)"; ctx.fill();
+    ctx.lineWidth = 16; ctx.strokeStyle = "rgba(240,210,122,.25)"; ctx.stroke();
+    ctx.lineWidth = 16; ctx.lineCap = "round"; ctx.strokeStyle = "#f0d27a"; ctx.beginPath(); ctx.arc(0, 0, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.002, p)); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.direction = "rtl";
+    if (ph) { ctx.fillStyle = "#f6e3a1"; ctx.font = '700 96px AmiriLocal, serif'; ctx.fillText(ph.ar, 0, -40); ctx.direction = "ltr"; ctx.fillStyle = "#fff6d8"; ctx.font = '700 104px Georgia, serif'; ctx.fillText(String(count), -48, 110); ctx.font = '600 52px Georgia, serif'; ctx.fillStyle = "#f0d27a"; ctx.textAlign = "left"; ctx.fillText("/" + t.target, 8 + (String(count).length - 1) * 4, 108); }
+    else { ctx.direction = "ltr"; ctx.fillStyle = "#fff6d8"; ctx.font = '700 150px Georgia, serif'; ctx.fillText(String(count), 0, 40); ctx.font = '600 56px Georgia, serif'; ctx.fillStyle = "#f0d27a"; ctx.fillText("/ " + t.target, 0, 128); }
+    ctx.restore();
+    // timer under the circle
+    ctx.save(); ctx.textAlign = "center"; ctx.direction = "ltr"; ctx.shadowColor = "rgba(0,0,0,.65)"; ctx.shadowBlur = 8; ctx.fillStyle = "#fff6d8"; ctx.font = '700 64px Georgia, serif';
+    const m = Math.floor(sec / 60), s2 = sec % 60; ctx.fillText(String(m).padStart(2, "0") + ":" + String(s2).padStart(2, "0"), cx, 1380);
+    if (ph) { ctx.fillStyle = "#f0d27a"; ctx.font = '700 40px Georgia, serif'; ctx.fillText(ph.tr + "  (" + ph.rng + ")", cx, 1456); }
+    const mean = ph ? ph.en : (t.en || ""); ctx.fillStyle = "#dfe9d6"; ctx.font = '36px Georgia, serif'; shWrap(ctx, mean, 640).slice(0, 3).forEach((l, i) => ctx.fillText(l, cx, (ph ? 1520 : 1470) + i * 48));
+    ctx.restore();
+  }
+  async function makeTasVideo() {
+    const t = tasById(tOpen); if (!t || VID.busy) return;
+    const mime = vidMime(); if (!mime) { toast("Is phone ka browser video record nahi kar sakta"); return; }
+    VID.busy = true; VID.stop = false; VID.blob = null;
+    const T = vidTimes(t);
+    $("vidTitle").textContent = t.title; $("vidStatus").textContent = "Video ban rahi hai (" + T.dur + " second). Screen on rakho aur app mat chhodo…"; $("vidBar").style.width = "0"; $("vidBarWrap").hidden = false; $("vidPrev").hidden = true; $("vidSave").disabled = true;
+    $("vidCap").value = ["\uD83C\uDF19 " + t.title + " \u00B7 " + t.target + "x", "", t.ar, "", t.ur || "", "", t.en || "", "", SHARE_HANDLE + "  #Tasbeeh #Zikr #Islam #SiratEMustaqeem"].join("\n").replace(/\n{3,}/g, "\n\n");
+    $("vidModal").hidden = false;
+    let wl = null; try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen"); } catch (e) { wl = null; }
+    try {
+      const as = await shAssets(), base = document.createElement("canvas"); base.width = SW; base.height = SHT; await shScene(base.getContext("2d"), as.logo, as.bg);
+      const cv = document.createElement("canvas"); cv.width = SW; cv.height = SHT; const ctx = cv.getContext("2d");
+      const isF = t.id === FATIMA && t.target === 100, chunks = [];
+      const rec = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 5000000 }); VID.rec = rec;
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      const done = new Promise(res => { rec.onstop = res; });
+      const t0 = performance.now(); vidFrame(ctx, base, t, isF ? FPH[0] : null, 0, T, as.logo); rec.start(500);
+      await new Promise(res => {
+        const iv = setInterval(() => {
+          const el = (performance.now() - t0) / 1000;
+          if (VID.stop || el >= T.dur) { clearInterval(iv); res(); return; }
+          const sec = Math.floor(el), cnt = Math.min(t.target, (sec + 1) * T.per);
+          vidFrame(ctx, base, t, isF ? fatimaPhase(cnt - 1) : null, el, T, as.logo);
+          $("vidBar").style.width = (100 * el / T.dur).toFixed(1) + "%"; $("vidStatus").textContent = "Video ban rahi hai… " + sec + " / " + T.dur + " second. Screen on rakho."; 
+        }, 1000 / 30);
+      });
+      if (!VID.stop) vidFrame(ctx, base, t, isF ? FPH[2] : null, T.dur - .001, T, as.logo);
+      await new Promise(r => setTimeout(r, 300)); rec.stop(); await done;
+      if (VID.stop) { $("vidModal").hidden = true; return; }
+      const blob = new Blob(chunks, { type: mime.split(";")[0] }); VID.blob = blob; VID.name = "sirat-tasbeeh" + (blob.type.indexOf("mp4") >= 0 ? ".mp4" : ".webm");
+      if ($("vidPrev").src.indexOf("blob:") === 0) URL.revokeObjectURL($("vidPrev").src);
+      $("vidPrev").src = URL.createObjectURL(blob); $("vidPrev").hidden = false; $("vidBarWrap").hidden = true; $("vidSave").disabled = false;
+      $("vidStatus").textContent = "Video tayyar hai (" + T.dur + " second, 1080\u00D71920). Save karo aur Instagram par Reel banao.";
+    } catch (e) { $("vidStatus").textContent = "Video nahi ban saki: " + (e && e.message || e); }
+    finally { VID.busy = false; VID.rec = null; try { wl && wl.release(); } catch (e) { /* ignore */ } }
+  }
+  $("tasVid").addEventListener("click", makeTasVideo);
+  const vidClose = () => { VID.stop = true; if (VID.rec && VID.rec.state !== "inactive") { try { VID.rec.stop(); } catch (e) { /* ignore */ } } $("vidModal").hidden = true; try { $("vidPrev").pause(); } catch (e) { /* ignore */ } };
+  $("vidClose").addEventListener("click", vidClose);
+  $("vidCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("vidCap").value); } catch (e) { $("vidCap").select(); try { document.execCommand("copy"); } catch (e2) { /* ignore */ } } $("vidCopy").textContent = "Copied \u2713"; setTimeout(() => { $("vidCopy").textContent = "Copy caption"; }, 1600); });
+  $("vidSave").addEventListener("click", async () => {
+    if (!VID.blob) return;
+    const file = new File([VID.blob], VID.name, { type: VID.blob.type });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Sirat-e-Mustaqeem" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = $("vidPrev").src; a.download = VID.name; document.body.appendChild(a); a.click(); a.remove();
+  });
   $("shareClose").addEventListener("click", () => { $("shareModal").hidden = true; });
   $("shareModal").addEventListener("click", e => { if (e.target === $("shareModal")) $("shareModal").hidden = true; });
   $("shareCopy").addEventListener("click", async () => {
