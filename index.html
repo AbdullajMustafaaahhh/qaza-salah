@@ -709,6 +709,7 @@
       <label class="share-cap-l" for="shareCap">Caption</label>
       <textarea id="shareCap" class="text-input share-cap" rows="7"></textarea>
       <div class="sheet-actions"><button class="secondary-btn" id="shareCopy">Copy caption</button><button class="primary-btn" id="shareSave">Save image</button></div>
+      <div class="sheet-actions"><button class="secondary-btn" id="shareTheme">Background badlo</button><button class="primary-btn" id="shareReel">Reel video (12 sec)</button></div>
     </section>
   </div>
 
@@ -746,6 +747,15 @@
     </section>
   </div>
 
+  <!-- Theme picker (Reel / Instagram background) -->
+  <div class="modal-backdrop" id="themeModal" hidden>
+    <section class="day-sheet theme-sheet" role="dialog" aria-modal="true" aria-labelledby="themeTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><div><p class="eyebrow" id="themeEyebrow">THEME</p><h2 id="themeTitle">Konsa theme?</h2></div><button class="close-btn" id="themeClose" aria-label="Close">×</button></div>
+      <div class="theme-grid" id="themeGrid"></div>
+    </section>
+  </div>
+
   <!-- Bulk Qaza -->
   <div class="modal-backdrop" id="bulkModal" hidden>
     <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
@@ -779,16 +789,18 @@
   </div>
 
   <!-- Tasbeeh reader + counter -->
-  <div class="modal-backdrop" id="tasbihModal" hidden>
-    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="tasbihTitle">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head">
-        <div><p class="eyebrow" id="tasbihSlot">TASBEEH</p><h2 id="tasbihTitle">Tasbeeh</h2></div>
-        <button class="close-btn" id="tasbihClose" aria-label="Close">×</button>
+  <div class="modal-backdrop tas-full" id="tasbihModal" hidden>
+    <section class="tas-sheet" role="dialog" aria-modal="true" aria-labelledby="tasbihTitle">
+      <div class="tas-hero tas-scene" id="tasScene">
+        <canvas id="tasCv" width="540" height="960"></canvas><svg id="tasSvg" viewBox="0 0 360 460" aria-hidden="true"></svg>
+        <button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><span class="tp" id="tasbihPhrase" lang="ar" dir="rtl" hidden></span><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button>
+        <button class="tas-x" id="tasbihClose" type="button" aria-label="Close">×</button>
+        <button class="tas-snd" id="tasSnd" type="button"></button>
+        <div class="tas-more" aria-hidden="true">⌃<span>scroll</span></div>
       </div>
+      <div class="tas-rest">
+        <div class="sheet-head"><div><p class="eyebrow" id="tasbihSlot">TASBEEH</p><h2 id="tasbihTitle">Tasbeeh</h2></div></div>
       <p class="tas-ar" id="tasbihAr" lang="ar" dir="rtl"></p>
-      <div class="tas-scene" id="tasScene"><svg id="tasSvg" viewBox="0 0 360 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><span class="tp" id="tasbihPhrase" lang="ar" dir="rtl" hidden></span><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button></div>
-      <button class="tas-snd" id="tasSnd" type="button"></button>
       <p class="settings-info tas-center" id="tasbihInfo"></p>
       <p class="tas-mini-stats" id="tasbihStats"></p>
       <div class="tas-share" id="tasShareRow" hidden><button class="insta-btn" id="tasImg" aria-label="Instagram image" title="Instagram image"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor"/></svg></button><button class="insta-wide" id="tasVid" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor"/></svg> Reel video</button></div>
@@ -799,6 +811,7 @@
       <div class="tas-block" id="tasEnBlock"><p class="eyebrow">ENGLISH</p><p class="tas-en" id="tasbihEn"></p></div>
       <div class="tas-block" id="tasCtxBlock"><p class="eyebrow">CONTEXT · فضیلت</p><p class="tas-ur" id="tasbihCtx" lang="ur"></p></div>
       <button class="secondary-btn tas-edit" id="tasEditBtn" hidden>Edit this tasbeeh</button>
+      </div>
     </section>
   </div>
 
@@ -861,6 +874,13 @@
   <script src="sync.js"></script>
   <script src="config.js"></script>
   <script src="cloud.js"></script>
+  <script src="sunrise.js"></script>
+  <script src="th-base.js"></script>
+  <script src="th-oasis.js"></script>
+  <script src="th-masbaha.js"></script>
+  <script src="th-shore.js"></script>
+  <script src="th-flat.js"></script>
+  <script src="th-registry.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

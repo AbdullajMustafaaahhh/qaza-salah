@@ -942,3 +942,29 @@ h1,h2,h3,.greet-name[lang="en"],.hero-title{font-family:var(--serif)}
 .tt-group .tt-done em{display:none}
 
 a.setting-row{display:block;text-decoration:none;color:inherit}
+
+/* sunrise bead counter: the canvas is the scene, the round button is an invisible full-size tap area */
+.tas-scene{aspect-ratio:720/1030;background:#1a1c4a}
+.tas-scene #tasCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tas-scene #tasSvg{display:none}
+.tas-scene .tasbih-btn,.tas-scene .tasbih-btn.fat{position:absolute;inset:0;left:0;top:0;width:100%;height:100%;aspect-ratio:auto;margin:0;transform:none;border-radius:0;background:transparent;box-shadow:none;color:transparent}
+.tas-scene .tasbih-btn:active{transform:none}
+.tas-scene .tasbih-btn *{opacity:0;pointer-events:none}
+
+/* ---- v7.12: full-screen tasbeeh, theme picker ---- */
+#tasbihModal.tas-full{padding:0;align-items:stretch;justify-content:stretch;background:#0b0e1a;z-index:20}
+#themeModal,#vidModal,#shareModal{z-index:40}
+#tasbihModal .tas-sheet{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:linear-gradient(180deg,#fffaf0,#f7edd5)}
+#tasbihModal .tas-hero.tas-scene{position:relative;width:100%;max-width:none;height:100vh;height:100dvh;aspect-ratio:auto;margin:0;border-radius:0;box-shadow:none;background:#0b0e1a;overflow:hidden;touch-action:manipulation}
+#tasbihModal .tas-x{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;z-index:30;width:42px;height:42px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.42);color:#fff;font:400 26px/1 var(--font-sans,inherit);display:flex;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#tasbihModal .tas-hero .tas-snd{position:absolute;top:max(18px,calc(env(safe-area-inset-top) + 4px));left:14px;z-index:6;margin:0;background:rgba(0,0,0,.42);color:#fff;border-color:rgba(255,255,255,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#tasbihModal .tas-more{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;color:rgba(255,255,255,.78);font-size:11px;line-height:1.1;text-align:center;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.6);animation:tasBob 1.8s ease-in-out infinite}
+#tasbihModal .tas-more span{display:block;letter-spacing:.08em;text-transform:uppercase;font-size:9px}
+@keyframes tasBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-5px)}}
+#tasbihModal .tas-rest{width:min(100%,520px);margin:0 auto;padding:18px 19px calc(34px + env(safe-area-inset-bottom))}
+.theme-sheet{max-height:92dvh}
+.theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-bottom:10px}
+.theme-fam{grid-column:1/-1;margin:10px 0 0;font:700 11px var(--font-sans,inherit);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.theme-card{border:0;background:none;padding:0;text-align:center;font:600 10.5px/1.25 var(--font-sans,inherit);color:var(--text,#1b2a2f)}
+.theme-card img{display:block;width:100%;aspect-ratio:9/16;border-radius:12px;background:#1d2030;object-fit:cover;margin-bottom:4px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.theme-card:active img{transform:scale(.97)}
