@@ -977,3 +977,17 @@ a.setting-row{display:block;text-decoration:none;color:inherit}
 .azan-bar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0f6b57;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.28);font-weight:700;font-size:15px}
 .azan-bar[hidden]{display:none}
 .azan-bar button{border:0;background:#fff;color:#0f6b57;border-radius:12px;padding:9px 14px;font-weight:800;font-size:14px}
+
+/* v7.14 two sound switches (bead + background) */
+#tasbihModal .tas-hero .tas-snds{position:absolute;top:max(18px,calc(env(safe-area-inset-top) + 4px));left:14px;z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#tasbihModal .tas-hero .tas-snds .tas-snd{position:static;margin:0}
+
+/* v7.14 language bar (top of Overview and in Settings) */
+.lang-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:2px 0 10px;padding:4px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}
+.lang-bar button{border:0;background:transparent;color:var(--ink);border-radius:11px;padding:9px 4px;font-size:13px;font-weight:700}
+.lang-bar button[lang="ur"]{font-family:"NastaliqLocal","Noto Nastaliq Urdu",system-ui,sans-serif;font-size:15px;line-height:1.5;padding:5px 4px}
+.lang-bar button.on{background:var(--accent);color:var(--on-accent);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.lang-bar.in-settings{margin:0 0 6px}
+.ov-cap span[lang="ur"]{display:none}
+html[data-lang="ur"] *{letter-spacing:0!important;text-transform:none!important}
+html[data-lang="ur"] .ov-cap,html[data-lang="ur"] .eyebrow{font-size:14px}

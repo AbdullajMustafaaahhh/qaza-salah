@@ -40,7 +40,12 @@
 
     <!-- OVERVIEW -->
     <div id="overviewSection">
+      <div class="lang-bar" id="langBar" role="group" aria-label="Language" data-nt><button type="button" data-l="en">English</button><button type="button" data-l="ru">Roman Urdu</button><button type="button" data-l="ur" lang="ur">اردو</button></div>
       <p class="bismillah top-bism" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
+      <section class="greet">
+        <p class="greet-ar" lang="ar" dir="rtl">السَّلَامُ عَلَيْكُمْ</p>
+        <h1 class="greet-name" id="welcomeName" lang="ur" dir="rtl" hidden></h1>
+      </section>
       <p class="ov-cap"><span>AAJ KI AYAT</span><span lang="ur">آج کی آیت</span></p>
       <button class="aod-head" id="aodCard" aria-label="Ayah of the day - tap to open" hidden><span class="aod-head-ur" id="aodAr" lang="ur" dir="rtl"></span></button>
       <p class="ov-cap"><span>AAJ KI HADEES</span><span lang="ur">آج کی حدیث</span></p>
@@ -55,10 +60,6 @@
       <p class="ov-cap"><span>TODAY GOAL</span><span lang="ur">آج کا ہدف</span></p>
       <button class="goal-card" id="goalCard" type="button" aria-label="Today's Quran goal - tap to read"><span class="goal-t" id="goalT">Read 10 ayat</span><span class="goal-n" id="goalN">0 / 10</span><span class="goal-bar"><i id="goalBar"></i></span><small id="goalSub">--</small></button>
 
-      <section class="greet">
-        <p class="greet-ar" lang="ar" dir="rtl">السَّلَامُ عَلَيْكُمْ</p>
-        <h1 class="greet-name" id="welcomeName" lang="ur" dir="rtl" hidden></h1>
-      </section>
 
       <section class="date-card" id="dateCard">
         <div class="date-en"><small>TODAY</small><b id="dateEn">--</b><span class="date-en-ur" id="dateUr" lang="ur" dir="rtl"></span></div>
@@ -469,6 +470,8 @@
         <button class="close-btn" id="closeSettings" aria-label="Close">×</button>
       </div>
       <p class="settings-info" id="settingsInfo"></p>
+      <h3 class="settings-h">Language · زبان</h3>
+      <div class="lang-bar in-settings" data-nt><button type="button" data-l="en">English</button><button type="button" data-l="ru">Roman Urdu</button><button type="button" data-l="ur" lang="ur">اردو</button></div>
       <h3 class="settings-h">Fiqh · فقہ</h3>
       <p class="settings-info" id="fiqhInfo">Namaz ke auqaat, azaan ka waqt aur countdown is fiqh ke hisaab se hongay.</p>
       <div class="th-modes fq-modes" id="fiqhModes"><button class="th-mode" data-f="hanafi">Hanafi · حنفی</button><button class="th-mode" data-f="jafria">Jafria · جعفریہ</button></div>
@@ -798,7 +801,7 @@
         <canvas id="tasCv" width="540" height="960"></canvas><svg id="tasSvg" viewBox="0 0 360 460" aria-hidden="true"></svg>
         <button class="tasbih-btn" id="tasbihTap" aria-label="Count one"><span class="tp" id="tasbihPhrase" lang="ar" dir="rtl" hidden></span><b id="tasbihCount">0</b><small id="tasbihTarget"></small></button>
         <button class="tas-x" id="tasbihClose" type="button" aria-label="Close">×</button>
-        <button class="tas-snd" id="tasSnd" type="button"></button>
+        <div class="tas-snds"><button class="tas-snd" id="tasSnd" type="button"></button><button class="tas-snd" id="tasBg" type="button"></button></div>
         <div class="tas-more" aria-hidden="true">⌃<span>scroll</span></div>
       </div>
       <div class="tas-rest">
@@ -872,6 +875,8 @@
   <script src="core.js"></script>
   <script src="habits.js"></script>
   <script src="prayertimes.js"></script>
+  <script src="i18n.js"></script>
+  <script src="i18n-data.js"></script>
   <script src="insights.js"></script>
   <script src="quran.js"></script>
   <script src="sync.js"></script>
@@ -885,5 +890,6 @@
   <script src="th-flat.js"></script>
   <script src="th-registry.js"></script>
   <script src="app.js"></script>
+  <script>try{I18N.start()}catch(e){}</script>
 </body>
 </html>

@@ -41,7 +41,7 @@
   [["beach", "Beach amber", "sea"], ["dawn", "Dawn coral", "sea"], ["desert", "Desert lapis", "wind"], ["snow", "Snow moonstone", "wind"], ["forest", "Rainy path jade", "rain"]].forEach(function (x, i) { add("E" + (i + 1), "Washed clean", x[1], "sh", x[0], "tok", x[2]); });
   [["sakura", "Night sakura"], ["jasmine", "Moonlit jasmine"], ["almond", "Dawn almond"], ["autumn", "Autumn gold"], ["winter", "Winter ice"]].forEach(function (x, i) { add("F" + (i + 1), "Blossom tree", x[1], "f5", x[0], "tree"); });
   [["teal", "Teal gold"], ["navy", "Midnight silver"], ["wine", "Wine rose gold"], ["forest", "Forest bronze"], ["slate", "Charcoal turquoise"]].forEach(function (x, i) { add("G" + (i + 1), "Golden ring", x[1], "f6", x[0], "ring"); });
-  [["olive", "Olive sand"], ["navy", "Navy cream"], ["clay", "Clay sage"], ["plum", "Plum blush"], ["teal", "Teal coral"]].forEach(function (x, i) { add("H" + (i + 1), "Finger counter", x[1], "f7", x[0], "tally"); });
+  [["olive", "Olive sand", "wind"], ["navy", "Navy cream", "night"], ["clay", "Clay sage", "birds"], ["plum", "Plum blush", "sea"], ["teal", "Teal coral", "rain"]].forEach(function (x, i) { add("H" + (i + 1), "Finger counter", x[1], "f7", x[0], "tally", x[2]); });   // every theme has a background sound
   var PF = [1, 1.06, .94, 1.12, .88];
   T.forEach(function (th, idx) {
     th.inApp = !IN_APP || IN_APP.indexOf(th.id) >= 0;

@@ -26,6 +26,7 @@
   const storage = pickStorage();
   // ---------- sounds: Allahu Akbar at prayer time (same file for everybody) + message bell ----------
   const SND_KEY = "qaza-salah-sound-v1";
+  const L = k => (window.I18N ? window.I18N.t(k) : k);   // menu/label language (English / Roman Urdu / Urdu)
   let snd = { azan: true, bell: true };
   try { const s = JSON.parse(storage.getItem(SND_KEY) || "null"); if (s && typeof s === "object") snd = { azan: s.azan !== false, bell: s.bell !== false }; } catch (e) { /* defaults */ }
   let azanEl = null, audioCtx = null;
@@ -913,6 +914,11 @@
     toast((ST.getFiqh() === "jafria" ? "Jafria" : "Hanafi") + " fiqh ke auqaat lag gaye");
   }
   $("fiqhModes").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) setFiqhChoice(b.dataset.f); });
+  // ---- language of the menus and labels ----
+  function paintLang() { const g = I18N.getLang(); document.querySelectorAll(".lang-bar [data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === g)); }
+  document.addEventListener("click", e => { const b = e.target.closest(".lang-bar [data-l]"); if (b) { I18N.setLang(b.dataset.l); paintLang(); } });
+  I18N.onChange(() => { paintLang(); try { renderTimes(); renderSndBtn(); renderHijri(); } catch (e) { /* ignore */ } });
+  paintLang();
   paintFiqh();
   const TNAMES = { fajr: "Fajr", sunrise: "Sunrise", zuhr: "Zuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" };
   const TCOLOR = { fajr: COLORS[0], zuhr: COLORS[1], asr: COLORS[2], maghrib: COLORS[3], isha: COLORS[4] };
@@ -939,9 +945,11 @@
     $("arcDone").setAttribute("d", f > 0.002 ? arcPath(0, f) : ""); $("arcRest").setAttribute("d", f < 0.998 ? arcPath(f, 1) : "");
     $("arcSun").setAttribute("cx", p[0].toFixed(1)); $("arcSun").setAttribute("cy", p[1].toFixed(1)); $("arcGlow").setAttribute("cx", p[0].toFixed(1)); $("arcGlow").setAttribute("cy", p[1].toFixed(1));
     const nm = TNAMES[w.name];
-    $("arcName").innerHTML = (w.running ? nm.toUpperCase() : "NEXT · " + nm.toUpperCase()) + ' · <span lang="ur">' + UR_PN[w.name] + '</span>';
+    const lg = window.I18N ? I18N.getLang() : "en", NXT = { en: "NEXT", ru: "AGLI", ur: "اگلی" }, pn = lg === "ur" ? UR_PN[w.name] : L(nm).toUpperCase();
+    $("arcName").textContent = (w.running ? "" : NXT[lg] + " · ") + pn;
     $("arcLeft").textContent = fmtLeft(w.e - w.h);
-    $("arcSub").textContent = w.running ? nm + " ka waqt khatam hone mein" : nm + " ka waqt shuru hone mein";
+    const SUBS = { en: [" time ends in", " time starts in"], ru: [" ka waqt khatam hone mein", " ka waqt shuru hone mein"], ur: [" کا وقت ختم ہونے میں", " کا وقت شروع ہونے میں"] };
+    $("arcSub").textContent = L(nm) + SUBS[lg][w.running ? 0 : 1];
     const rec = store.getRecord("current", todayKey()), FR = ["fajr", "zuhr", "asr", "maghrib", "isha"];
     $("arcRow").innerHTML = FR.map((k, i) => '<span class="arc-t' + (w.running && k === w.name ? " cur" : "") + '"><small>' + TNAMES[k] + '</small><b>' + ST.fmt(w.t[k]).replace(/ (AM|PM)/, "") + '</b><i class="arc-dot' + (rec[i] ? " ok" : "") + '">' + (rec[i] ? "✓" : "") + '</i></span>').join("");
     const sn = Number($("streakNow").textContent) || 0; $("arcStreak").textContent = sn + " din lagataar";
@@ -951,7 +959,7 @@
   function renderNzNext() {
     if (!$("nzNext")) return;
     const n = ST.next(), m = Math.max(0, Math.round(n.left / 60));
-    $("nzName").textContent = TNAMES[n.name] + " · " + ST.fmt(n.at).replace(/ (AM|PM)/, " $1");
+    $("nzName").textContent = L(TNAMES[n.name]) + " · " + ST.fmt(n.at).replace(/ (AM|PM)/, " $1");
     $("nzLeft").textContent = (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + "m baqi";
     const cur = view === "current"; $("nzNext").hidden = !cur; $("prevBtn").hidden = !cur;
     $("nzSwitchTxt").textContent = cur ? "Qaza Tracker · قضا نمازیں" : "Current Namaz · آج کی نماز";
@@ -1426,9 +1434,9 @@
   $("tasbihNext").addEventListener("click", () => {
     const nx = nextTasbihId();
     if (!nx) { toast("Aaj ki saari tasbeeh mukammal"); closeTasbih(); return; }
-    tOpen = nx; sunPickTheme(); renderTasbih(); $("tasbihModal").querySelector(".tas-sheet").scrollTop = 0;
+    tOpen = nx; sunPickTheme(); renderTasbih(); $("tasbihModal").querySelector(".tas-sheet").scrollTop = 0; sunStartBg();
   });
-  function openTasbih(id) { tOpen = id; sunPickTheme(); $("tasbihModal").hidden = false; $("tasbihModal").querySelector(".tas-sheet").scrollTop = 0; renderTasbih(); }
+  function openTasbih(id) { tOpen = id; sunPickTheme(); $("tasbihModal").hidden = false; $("tasbihModal").querySelector(".tas-sheet").scrollTop = 0; renderTasbih(); sunStartBg(); }
   function closeTasbih() { sunStopPad(); $("tasbihModal").hidden = true; tOpen = null; renderTasbeeh(); renderTasToday(); }
   // admin: add / edit
   function fillSelects() {
@@ -2621,7 +2629,8 @@
   const vidTimes = (t, th) => { const per = Math.max(1, Math.ceil(t.target / 100)), steps = Math.ceil(t.target / per), step = (th && th.step) || VSTEP; return { per, steps, step, dur: VLEAD + steps * step + VEND }; };
   // ---- sound: a little water-drop "bloop" when the drop lands in the pond ----
   const TSND_KEY = "qaza-salah-tas-sound";
-  let tasSndOn = true, tasAudio = null; try { tasSndOn = storage.getItem(TSND_KEY) !== "0"; } catch (e) { /* ignore */ }
+  const TBG_KEY = "qaza-salah-tas-bg";
+  let tasSndOn = true, tasBgOn = true, tasAudio = null; try { tasSndOn = storage.getItem(TSND_KEY) !== "0"; tasBgOn = storage.getItem(TBG_KEY) !== "0"; } catch (e) { /* ignore */ }
   function getAudio() {
     try { if (!tasAudio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) tasAudio = new AC(); } if (tasAudio && tasAudio.state === "suspended") tasAudio.resume(); } catch (e) { /* no audio */ }
     return tasAudio;
@@ -2679,18 +2688,27 @@
     TasThemes.drawCover(cv, SUN.off, OW, OH);
   }
   function sunStopPad() { if (SUN.padStop) { try { SUN.padStop(); } catch (e) { /* ignore */ } SUN.padStop = null; } }
+  // both sounds are kept gentle: the bead click at 70 % and the background bed at 55 % of their old loudness
+  const BEAD_VOL = .7, BG_VOL = .55;
+  function sunStartBg() {
+    if (!tasBgOn || !SUN.th) return; const ac = getAudio(); if (!ac) return;
+    try { if (!SUN.padStop || performance.now() - SUN.padT0 > 540000) { sunStopPad(); SUN.padT0 = performance.now(); SUN.padStop = TasThemes.startPad(SUN.th, ac, ac.destination, BG_VOL); } } catch (e) { /* ignore */ }
+  }
   function sunTapSound() {
-    if (!tasSndOn || !SUN.th) return; const ac = getAudio(); if (!ac) return;
+    if (!SUN.th) return; const ac = getAudio(); if (!ac) return;
     try {
-      if (SUN.th.snd === "oasis" && !DROPS.bufs) loadDrops(ac);
-      SUN.th.click(ac, ac.destination, ac.currentTime + .005 + (SUN.th.delay || 0), 1);
-      if (!SUN.padStop || performance.now() - SUN.padT0 > 540000) { sunStopPad(); SUN.padT0 = performance.now(); SUN.padStop = TasThemes.startPad(SUN.th, ac, ac.destination, 1); }
+      if (tasSndOn) { if (SUN.th.snd === "oasis" && !DROPS.bufs) loadDrops(ac); SUN.th.click(ac, ac.destination, ac.currentTime + .005 + (SUN.th.delay || 0), BEAD_VOL); }
+      sunStartBg();
     } catch (e) { /* ignore */ }
   }
   TasThemes.hooks.drop = (ac, out, when, vol, k) => { if (!DROPS.bufs) { dropSound(ac, out, when, vol * .35); return; } playDropSample(ac, out, when, vol * .95, k); };
   document.addEventListener("visibilitychange", () => { if (document.hidden) sunStopPad(); });
-  function renderSndBtn() { $("tasSnd").textContent = tasSndOn ? "\uD83D\uDD0A Awaaz: ON" : "\uD83D\uDD07 Awaaz: OFF"; }
-  $("tasSnd").addEventListener("click", e => { e.stopPropagation(); tasSndOn = !tasSndOn; try { storage.setItem(TSND_KEY, tasSndOn ? "1" : "0"); } catch (e2) { /* ignore */ } renderSndBtn(); if (tasSndOn) sunTapSound(); else sunStopPad(); });
+  function renderSndBtn() {
+    $("tasSnd").textContent = "\uD83D\uDD0A " + L("Bead") + ": " + (tasSndOn ? L("ON") : L("OFF"));
+    $("tasBg").textContent = "\uD83C\uDFB5 " + L("Background") + ": " + (tasBgOn ? L("ON") : L("OFF"));
+  }
+  $("tasSnd").addEventListener("click", e => { e.stopPropagation(); tasSndOn = !tasSndOn; try { storage.setItem(TSND_KEY, tasSndOn ? "1" : "0"); } catch (e2) { /* ignore */ } renderSndBtn(); if (tasSndOn) sunTapSound(); });
+  $("tasBg").addEventListener("click", e => { e.stopPropagation(); tasBgOn = !tasBgOn; try { storage.setItem(TBG_KEY, tasBgOn ? "1" : "0"); } catch (e2) { /* ignore */ } renderSndBtn(); if (tasBgOn) sunStartBg(); else sunStopPad(); });
   renderSndBtn();
 
   // ---- canvas copy of the tasbeeh garden scene (same drawing, used for the Reel video) ----
@@ -3178,7 +3196,7 @@
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");
 
-  const APP_VERSION = "7.13.2";
+  const APP_VERSION = "7.14.0";
   if ($("appVer")) $("appVer").textContent = "Version " + APP_VERSION;
   if ($("updNowBtn")) $("updNowBtn").addEventListener("click", async () => {
     $("updNowBtn").disabled = true; toast("Updating...");
