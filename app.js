@@ -893,6 +893,25 @@
 
   // ---------- prayer times + Qibla ----------
   const ST = window.SalahTimes;
+  // ---- Fiqh: Hanafi or Jafria (changes the prayer times, azaan time and countdown) ----
+  const FIQH_KEY = "qaza-salah-fiqh-v1";
+  const FIQH_NOTE = {
+    hanafi: "Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.",
+    jafria: "Calculated on your phone (Jafria: Fajr 16°, Maghrib 4° after sunset, Isha 14°, Asr shadow x1). Mosque timetables can differ by a minute or two."
+  };
+  try { const f = storage.getItem(FIQH_KEY); if (f) ST.setFiqh(f); } catch (e) { /* Hanafi */ }
+  function paintFiqh() {
+    const f = ST.getFiqh();
+    document.querySelectorAll("#fiqhModes [data-f]").forEach(b => b.classList.toggle("on", b.dataset.f === f));
+    if ($("timesMethodNote")) $("timesMethodNote").textContent = FIQH_NOTE[f] || FIQH_NOTE.hanafi;
+  }
+  function setFiqhChoice(f) {
+    ST.setFiqh(f); try { storage.setItem(FIQH_KEY, ST.getFiqh()); } catch (e) { /* ignore */ }
+    paintFiqh(); renderTimes(); renderHijri();
+    toast((ST.getFiqh() === "jafria" ? "Jafria" : "Hanafi") + " fiqh ke auqaat lag gaye");
+  }
+  $("fiqhModes").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) setFiqhChoice(b.dataset.f); });
+  paintFiqh();
   const TNAMES = { fajr: "Fajr", sunrise: "Sunrise", zuhr: "Zuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" };
   const TCOLOR = { fajr: COLORS[0], zuhr: COLORS[1], asr: COLORS[2], maghrib: COLORS[3], isha: COLORS[4] };
   // ---- arc card on Overview: sun travels along the arc of the prayer that is running now ----
@@ -2996,7 +3015,7 @@
     $("learnTitle").textContent = item ? item.te : "Islam seekhain";
     if (!item) {
       $("learnList").innerHTML = all.map(c => '<button class="learn-card" data-learn="' + esc(c.id) + '"><span class="learn-ic">' + esc(c.ic) + '</span><span class="learn-t"><b>' + esc(c.te) + '</b><span lang="ur">' + esc(c.tu) + '</span></span><span class="arrow">›</span></button>').join("") +
-        '<p class="times-note">Ye guides hanafi fiqh ke mutabiq hain. Kisi masle mein kisi mustanad aalim se zaroor poochein.</p>';
+        '<p class="times-note">' + (ST.getFiqh() === "jafria" ? "Ye guides Hanafi fiqh ke mutabiq hain. Jafria ke masail ke liye apne marja ya mustanad aalim se zaroor poochein." : "Ye guides hanafi fiqh ke mutabiq hain. Kisi masle mein kisi mustanad aalim se zaroor poochein.") + '</p>';
       return;
     }
     $("learnDetail").innerHTML = '<div class="learn-top"><button class="secondary-btn learn-back" data-learn-back>‹ All guides</button>' + (cAdmin ? '<button class="mini-btn" data-learn-edit="' + esc(item.id) + '">✎ Edit this guide</button>' : '') + '</div><h3 class="learn-h1" lang="ur" dir="rtl">' + esc(item.tu) + '</h3><p class="learn-intro" lang="ur" dir="rtl">' + esc(item.intro) + '</p>' +
@@ -3114,7 +3133,7 @@
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");
 
-  const APP_VERSION = "7.12.1";
+  const APP_VERSION = "7.13.0";
   if ($("appVer")) $("appVer").textContent = "Version " + APP_VERSION;
   if ($("updNowBtn")) $("updNowBtn").addEventListener("click", async () => {
     $("updNowBtn").disabled = true; toast("Updating...");

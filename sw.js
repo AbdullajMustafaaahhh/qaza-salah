@@ -1,5 +1,5 @@
 /* Offline support. Tries the network first (so updates arrive), falls back to the saved copy when offline. */
-const CACHE = "qaza-salah-v7-12-1";
+const CACHE = "qaza-salah-v7-13-0";
 const FILES = ["./", "index.html", "styles.css", "core.js", "habits.js", "prayertimes.js", "insights.js", "quran.js", "sync.js", "config.js", "cloud.js", "app.js", "sunrise.js", "th-base.js", "th-oasis.js", "th-masbaha.js", "th-shore.js", "th-flat.js", "th-registry.js", "manifest.webmanifest",
   "icon-192.png", "icon-512.png", "splash-bg.jpg", "apple-touch-icon.png", "splash-1290x2796.png", "quran-meta.json", "ayah-of-day.json", "hadith.json", "kids-duas.json", "azkaar.json", "asma.json", "kaaba-circle.webp", "drop1.mp3", "drop2.mp3", "drop3.mp3", "seerah-index.json", "learn.json", "cover-surah.svg", "cover-para.svg", "amiri-arabic-400.woff2", "noto-nastaliq-urdu-400.woff2", "amiri-arabic-700.woff2"];
 self.addEventListener("install", e => {

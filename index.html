@@ -81,7 +81,7 @@
         <button class="streak-strip" id="streakStrip" aria-expanded="false" aria-label="Streak and weekly report"><span><b id="streakNow">0</b> day streak</span><span><b id="streakBest">0</b> best</span><span><b id="weekPct">0%</b> this week</span><span class="arrow">⌄</span></button>
         <div class="week-panel" id="weekPanel" hidden><p class="eyebrow">LAST 7 DAYS · CURRENT</p><div id="weekBars"></div><p class="times-note" id="weekNote"></p></div>
         <div class="times-list" id="timesList"></div>
-        <p class="times-note">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
+        <p class="times-note" id="timesMethodNote">Calculated on your phone (Karachi method, Hanafi Asr). Mosque timetables can differ by a minute or two.</p>
       </section>
 
 
@@ -469,6 +469,9 @@
         <button class="close-btn" id="closeSettings" aria-label="Close">×</button>
       </div>
       <p class="settings-info" id="settingsInfo"></p>
+      <h3 class="settings-h">Fiqh · فقہ</h3>
+      <p class="settings-info" id="fiqhInfo">Namaz ke auqaat, azaan ka waqt aur countdown is fiqh ke hisaab se hongay.</p>
+      <div class="th-modes fq-modes" id="fiqhModes"><button class="th-mode" data-f="hanafi">Hanafi · حنفی</button><button class="th-mode" data-f="jafria">Jafria · جعفریہ</button></div>
       <h3 class="settings-h">Appearance · تھیم</h3>
       <div class="th-modes" id="thModes"><button class="th-mode" data-m="light">☀ Light</button><button class="th-mode" data-m="dark">☾ Dark</button><button class="th-mode" data-m="auto">◐ Auto</button><button class="th-mode" data-m="custom">✦ Custom</button></div>
       <div class="th-custom" id="thCustom" hidden>

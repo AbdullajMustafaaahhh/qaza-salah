@@ -1,5 +1,7 @@
 /* Prayer times + Qibla. No internet needed: everything is calculated on the phone.
-   Default: Lahore, Pakistan. Method: University of Islamic Sciences, Karachi (Fajr 18, Isha 18). Asr: Hanafi (shadow x2). */
+   Default: Lahore, Pakistan. Two fiqh choices:
+   - Hanafi : University of Islamic Sciences, Karachi (Fajr 18, Isha 18), Asr when shadow = 2 x object, Maghrib at sunset.
+   - Jafria : Fajr 16, Isha 14, Maghrib when the sun is 4 degrees under the horizon (redness gone), Asr when shadow = 1 x object. */
 (function (root) {
   "use strict";
   const PLACE = { name: "Lahore", lat: 31.5204, lng: 74.3587, tz: 5 };   // tz = hours ahead of UTC (Pakistan has no daylight saving)
@@ -16,9 +18,17 @@
     const RA = Math.atan2(cos(e) * sin(L), cos(L)) * DEG / 15;
     return { decl: Math.asin(sin(e) * sin(L)) * DEG, eqt: q / 15 - fix(RA, 24) };
   }
-  // hours (0-24) for one day; y, m (1-12), d
-  function times(y, m, d, place) {
+  const METHODS = {
+    hanafi: { fajr: 18, isha: 18, asr: 2, maghrib: 0.833 },
+    jafria: { fajr: 16, isha: 14, asr: 1, maghrib: 4 }
+  };
+  let FIQH = "hanafi";
+  function setFiqh(f) { if (METHODS[f]) FIQH = f; return FIQH; }
+  function getFiqh() { return FIQH; }
+  // hours (0-24) for one day; y, m (1-12), d; fiqh is optional (default = the one chosen with setFiqh)
+  function times(y, m, d, place, fiqh) {
     place = place || PLACE;
+    const M = METHODS[fiqh] || METHODS[FIQH];
     const jd = julian(y, m, d) - place.lng / (15 * 24);
     const noon = () => 12 + place.tz - place.lng / 15 - sunPosition(jd + 0.5).eqt;   // solar noon
     const Z = noon();
@@ -27,13 +37,11 @@
       const v = (-sin(angle) - sin(dec) * sin(place.lat)) / (cos(dec) * cos(place.lat));
       return Math.acos(Math.max(-1, Math.min(1, v))) * DEG / 15;
     };
-    const asrAngle = () => { const dec = sunPosition(jd + Z / 24).decl;
-      return -Math.atan(1 / (2 + tan(Math.abs(place.lat - dec)))) * DEG; };   // Hanafi: shadow = 2 x object + noon shadow
-    const asrHA = (() => { const dec = sunPosition(jd + 15 / 24).decl, a = Math.atan(1 / (2 + tan(Math.abs(place.lat - dec)))) * DEG;
+    const asrHA = (() => { const dec = sunPosition(jd + 15 / 24).decl, a = Math.atan(1 / (M.asr + tan(Math.abs(place.lat - dec)))) * DEG;   // shadow = N x object + noon shadow
       const v = (sin(a) - sin(dec) * sin(place.lat)) / (cos(dec) * cos(place.lat)); return Math.acos(Math.max(-1, Math.min(1, v))) * DEG / 15; })();
     const r = {
-      fajr: Z - hourAngle(18, 5), sunrise: Z - hourAngle(0.833, 6), zuhr: Z + 2 / 60,   // +2 min after noon, so Zuhr starts safely after the sun has passed noon
-      asr: Z + asrHA, maghrib: Z + hourAngle(0.833, 18), isha: Z + hourAngle(18, 19)
+      fajr: Z - hourAngle(M.fajr, 5), sunrise: Z - hourAngle(0.833, 6), zuhr: Z + 2 / 60,   // +2 min after noon, so Zuhr starts safely after the sun has passed noon
+      asr: Z + asrHA, maghrib: Z + hourAngle(M.maghrib, 18), isha: Z + hourAngle(M.isha, 19)
     };
     return r;
   }
@@ -66,6 +74,6 @@
   function qibla(place) { place = place || PLACE;
     const dl = (KAABA.lng - place.lng) * RAD, f1 = place.lat * RAD, f2 = KAABA.lat * RAD;
     return fix(Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) * DEG, 360); }
-  const api = { PLACE, ORDER, FARD, times, fmt, next, current, countdown, qibla, nowPlace, addDays };
+  const api = { PLACE, METHODS, setFiqh, getFiqh, ORDER, FARD, times, fmt, next, current, countdown, qibla, nowPlace, addDays };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SalahTimes = api;
 })(typeof window !== "undefined" ? window : globalThis);
