@@ -1,6 +1,6 @@
 /* Registry of every tasbeeh theme (38). Edit IN_APP to choose which themes open in the counter; all of them are available for Reels / posts. */
 (function (root) {
-  var IN_APP = ["A1", "F1", "G1", "H1"];
+  var IN_APP = null;   // null = every theme opens in the counter (each one once, in random order, before any repeats). Or list ids, e.g. ["A1","F1"]
   // ---------- sound helpers (all synthesized; work with a live or an offline AudioContext) ----------
   var NBUF = new WeakMap();
   function noiseBuf(ac) { var b = NBUF.get(ac); if (b) return b; var n = Math.floor(ac.sampleRate * 2), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0), s = 12345; for (var i = 0; i < n; i++) { s = (s * 1664525 + 1013904223) >>> 0; d[i] = s / 2147483648 - 1; } NBUF.set(ac, buf); return buf; }
@@ -44,7 +44,7 @@
   [["olive", "Olive sand"], ["navy", "Navy cream"], ["clay", "Clay sage"], ["plum", "Plum blush"], ["teal", "Teal coral"]].forEach(function (x, i) { add("H" + (i + 1), "Finger counter", x[1], "f7", x[0], "tally"); });
   var PF = [1, 1.06, .94, 1.12, .88];
   T.forEach(function (th, idx) {
-    th.inApp = IN_APP.indexOf(th.id) >= 0;
+    th.inApp = !IN_APP || IN_APP.indexOf(th.id) >= 0;
     th.draw = function (ctx, W, H, st) {
       var o = {}; for (var k in st) o[k] = st[k]; o.world = th.world;
       switch (th.mod) {
@@ -73,7 +73,16 @@
   });
   // ---------- helpers for the app ----------
   function get(id) { for (var i = 0; i < T.length; i++) if (T[i].id === id) return T[i]; return T[0]; }
-  function pickRandom(except) { var a = T.filter(function (x) { return x.inApp && x.id !== except; }); if (!a.length) a = T.filter(function (x) { return x.id === "A1"; }); return a[Math.floor(Math.random() * a.length)]; }
+  // "shuffle bag": every in-app theme comes up once, in random order, before any theme comes up again (remembered between visits)
+  var BAG_KEY = "qaza-salah-theme-bag";
+  function pickRandom(except) {
+    var all = T.filter(function (x) { return x.inApp; }).map(function (x) { return x.id; }); if (!all.length) all = ["A1"];
+    var bag = []; try { bag = JSON.parse(root.localStorage.getItem(BAG_KEY) || "[]"); } catch (e) { bag = []; }
+    bag = bag.filter(function (id) { return all.indexOf(id) >= 0; });
+    if (!bag.length) { bag = all.slice(); for (var i = bag.length - 1; i > 0; i--) { var k = Math.floor(Math.random() * (i + 1)), t = bag[i]; bag[i] = bag[k]; bag[k] = t; } if (bag.length > 1 && bag[bag.length - 1] === except) { var s = bag[0]; bag[0] = bag[bag.length - 1]; bag[bag.length - 1] = s; } }
+    var id = bag.pop(); try { root.localStorage.setItem(BAG_KEY, JSON.stringify(bag)); } catch (e) { /* ignore */ }
+    return get(id);
+  }
   // a live pad that can be stopped: start it with `start(ac, out)`, call the returned function to fade it out
   function startPad(th, ac, out, vol) {
     if (th.snd === "sun") return root.SunriseTheme.pad(ac, out, ac.currentTime, Infinity, vol);
