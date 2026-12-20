@@ -1057,7 +1057,20 @@
 
   // ---------- streak, weekly report, Hijri ----------
   const SI = window.SalahInsights, HKEY = "qaza-salah-hijri-adjust";
-  const getAdj = () => { try { const v = Number(storage.getItem(HKEY)); return v === -1 || v === 1 ? v : 0; } catch (e) { return 0; } };
+  // The Hijri date correction (-1 / 0 / +1) is set ONLY by the app admin and is the same for everybody (saved online as shared content "hijri").
+  const HKEY_G = "qaza-salah-hijri-global-v1";
+  const okAdj = v => (v === -1 || v === 1 ? v : 0);
+  let HADJ = 0; try { HADJ = okAdj(Number(storage.getItem(HKEY_G))); } catch (e) { HADJ = 0; }
+  const getAdj = () => HADJ;
+  function paintHijriAdmin() { const on = isAdm(); if ($("hijriMinus")) { $("hijriMinus").hidden = !on; $("hijriPlus").hidden = !on; } }
+  async function loadHijriAdj() {
+    if (typeof cloudOn === "undefined" || !cloudOn) return;
+    try {
+      const l = await cloud.contentList("hijri"), r = Array.isArray(l) && l.find(x => x && x.id === "adjust" && !x.removed);
+      const v = okAdj(r && r.data ? Number(r.data.adj) : 0);
+      if (v !== HADJ) { HADJ = v; try { storage.setItem(HKEY_G, String(v)); } catch (e) { /* ignore */ } renderHijri(); }
+    } catch (e) { /* offline or SQL not run yet: keep the saved value */ }
+  }
   const UR_DIG = "۰۱۲۳۴۵۶۷۸۹", urNum = n => String(n).replace(/\d/g, d => UR_DIG[d]);
   const UR_HMONTH = ["محرم", "صفر", "ربیع الاول", "ربیع الثانی", "جمادی الاول", "جمادی الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذوالقعدہ", "ذوالحجہ"];
   const UR_MONTH = ["جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"];
@@ -1068,9 +1081,19 @@
     $("dateEn").textContent = Number(n.key.slice(8, 10)) + " " + EN_MONTH[Number(n.key.slice(5, 7)) - 1] + " " + n.key.slice(0, 4);
     $("dateUr").textContent = urNum(Number(n.key.slice(8, 10))) + " " + UR_MONTH[Number(n.key.slice(5, 7)) - 1] + " " + urNum(n.key.slice(0, 4));
     const h = SI.hijri(n.key, getAdj(), n.hours >= t.maghrib);
-    $("hijriText").textContent = h ? urNum(h.day) + " " + UR_HMONTH[h.m - 1] + " " + urNum(h.year) + (getAdj() ? " (" + (getAdj() > 0 ? "+۱" : "-۱") + ")" : "") : "";
+    const isAdmin = isAdm();   // only the admin sees the correction mark
+    $("hijriText").textContent = h ? urNum(h.day) + " " + UR_HMONTH[h.m - 1] + " " + urNum(h.year) + (isAdmin && getAdj() ? " (" + (getAdj() > 0 ? "+۱" : "-۱") + ")" : "") : "";
+    paintHijriAdmin();
   }
-  function nudgeHijri(d) { const v = Math.max(-1, Math.min(1, getAdj() + d)); try { storage.setItem(HKEY, String(v)); } catch (e) { /* ignore */ } renderHijri(); }
+  async function nudgeHijri(d) {
+    if (!isAdm()) return;
+    const old = HADJ, v = Math.max(-1, Math.min(1, old + d)); if (v === old) return;
+    HADJ = v; try { storage.setItem(HKEY_G, String(v)); } catch (e) { /* ignore */ } renderHijri();
+    if (cloudOn && cloud.isSignedIn()) {
+      try { await cloud.contentSave("hijri", "adjust", { adj: v }); toast("Hijri date sab ke liye badal gayi."); }
+      catch (e) { HADJ = old; try { storage.setItem(HKEY_G, String(old)); } catch (e2) { /* ignore */ } renderHijri(); toast(e && e.kind ? e.message : "Save nahi hua. Internet check karo."); }
+    }
+  }
   $("streakStrip").addEventListener("click", () => { const open = $("weekPanel").hidden; $("weekPanel").hidden = !open; $("streakStrip").setAttribute("aria-expanded", String(open)); });
   function renderInsights() {
     const get = k => store.getRecord("current", k), t = todayKey();
@@ -2346,7 +2369,7 @@
       }
       if (changed) { try { storage.setItem(CKEY, JSON.stringify(CONTENT)); } catch (e) { /* ignore */ } }
       let adm = false; try { adm = cloud.isSignedIn() && (await cloud.tasbeehIsAdmin()) === true; } catch (e) { adm = false; }
-      if (adm !== cAdmin) { cAdmin = adm; changed = true; }
+      if (adm !== cAdmin) { cAdmin = adm; changed = true; paintHijriAdmin(); renderHijri(); }
       contentBusy = null; return changed;
     })();
     return contentBusy;
@@ -2398,6 +2421,7 @@
   }
   function isAdm() { return cAdmin || tAdmin; }
   function updateShareBtns() {
+    paintHijriAdmin();
     const on = isAdm();
     ["aodShare", "hadShare", "tdShare", "hkShare"].forEach(i => { if ($(i)) $(i).hidden = !on; });
     if ($("tasShareRow")) $("tasShareRow").hidden = !(on && tOpen);
@@ -2405,7 +2429,7 @@
   var admAt = 0;
   async function refreshAdmin() {
     if (isAdm() || Date.now() - admAt < 8000) return; admAt = Date.now();
-    try { if (cloudOn && cloud.isSignedIn() && (await cloud.tasbeehIsAdmin()) === true) { cAdmin = true; updateShareBtns(); } } catch (e) { /* not admin or offline */ }
+    try { if (cloudOn && cloud.isSignedIn() && (await cloud.tasbeehIsAdmin()) === true) { cAdmin = true; updateShareBtns(); renderHijri(); } } catch (e) { /* not admin or offline */ }
   }
   ["aodModal", "hadModal", "tdModal", "hkModal", "tasbihModal"].forEach(i => new MutationObserver(() => { updateShareBtns(); if (!$(i).hidden) refreshAdmin(); }).observe($(i), { attributes: true, attributeFilter: ["hidden"] }));
   function shWrap(ctx, text, maxW) {
@@ -3131,6 +3155,8 @@
   if (cloudOn && !cloud.isSignedIn()) { let skipped = false; try { skipped = storage.getItem(SKIP_KEY) === "1"; } catch (e) { /* ignore */ } if (!skipped) setTimeout(openAccount, 1600); }
   { let lv = null; try { lv = storage.getItem(LASTKEY); } catch (e) { /* ignore */ } if (lv && lv !== "overview" && VIEWS.indexOf(lv) >= 0) showView(lv); }   // reload keeps you on the same screen
   if (cloudOn && cloud.isSignedIn()) { setTimeout(maybeAskUrduName, 2200); setTimeout(syncFiqh, 3500); }
+  setTimeout(() => { loadHijriAdj(); refreshAdmin(); }, 1200); setInterval(loadHijriAdj, 15 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadHijriAdj(); });
   // ---- tapping the "time for prayer" notification opens the app and plays the azaan ----
   function azanFromNotif() {
     if (!snd.azan) return;
@@ -3152,7 +3178,7 @@
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");
 
-  const APP_VERSION = "7.13.1";
+  const APP_VERSION = "7.13.2";
   if ($("appVer")) $("appVer").textContent = "Version " + APP_VERSION;
   if ($("updNowBtn")) $("updNowBtn").addEventListener("click", async () => {
     $("updNowBtn").disabled = true; toast("Updating...");
