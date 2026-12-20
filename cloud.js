@@ -174,6 +174,7 @@
     const circleDelete = id => rpc("circle_delete", { p_id: id });
     const pushSave = (sub, enabled, lead, prayers) => rpc("push_save", { p_endpoint: sub ? sub.endpoint : null, p_p256dh: sub ? sub.p256dh : null, p_auth: sub ? sub.auth : null, p_enabled: !!enabled, p_lead: lead, p_prayers: prayers });
     const pushGet = () => rpc("push_get");
+    const pushFiqh = f => rpc("push_set_fiqh", { p_fiqh: f });
     const pushRemove = endpoint => rpc("push_remove", { p_endpoint: endpoint });
     // asks the Supabase function to send a test notification to this account's phones
     async function pushTest() {
@@ -228,7 +229,7 @@
     load();
     return {
       configured, friendly, signUp, signIn, signOut, refresh, loadProfile, saveProfile, transport,
-      createCircle, joinCircle, leaveCircle, myCircles, circleRename, circleRemoveMember, circleDelete, pushSave, pushGet, pushRemove, pushTest, circleStatus, dmLast, streakSync, streakOverview, pushFriends, contentList, contentSave, contentDelete, contentReset, chatSend, chatList, chatDelete, chatLatest, setUsername, friendsOverview, friendRequest, friendRespond, friendRemove, friendLabel, dmSend, dmList, dmDelete, dmLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
+      createCircle, joinCircle, leaveCircle, myCircles, circleRename, circleRemoveMember, circleDelete, pushSave, pushGet, pushFiqh, pushRemove, pushTest, circleStatus, dmLast, streakSync, streakOverview, pushFriends, contentList, contentSave, contentDelete, contentReset, chatSend, chatList, chatDelete, chatLatest, setUsername, friendsOverview, friendRequest, friendRespond, friendRemove, friendLabel, dmSend, dmList, dmDelete, dmLatest, tasbeehList, tasbeehIsAdmin, tasbeehSave, tasbeehDelete, quranGet, quranSave, settingsGet, settingsSave,
       isSignedIn: () => !!session, getUser: () => (session ? session.user : null), getProfile: () => (session ? session.profile : null)
     };
   }

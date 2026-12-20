@@ -905,9 +905,11 @@
     document.querySelectorAll("#fiqhModes [data-f]").forEach(b => b.classList.toggle("on", b.dataset.f === f));
     if ($("timesMethodNote")) $("timesMethodNote").textContent = FIQH_NOTE[f] || FIQH_NOTE.hanafi;
   }
+  // tell the server which fiqh this person follows, so notifications come at the right time (ignored quietly if offline)
+  function syncFiqh() { try { if (typeof cloudOn !== "undefined" && cloudOn && cloud.isSignedIn() && cloud.pushFiqh) { const r = cloud.pushFiqh(ST.getFiqh()); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } }
   function setFiqhChoice(f) {
     ST.setFiqh(f); try { storage.setItem(FIQH_KEY, ST.getFiqh()); } catch (e) { /* ignore */ }
-    paintFiqh(); renderTimes(); renderHijri();
+    paintFiqh(); syncFiqh(); renderTimes(); renderHijri();
     toast((ST.getFiqh() === "jafria" ? "Jafria" : "Hanafi") + " fiqh ke auqaat lag gaye");
   }
   $("fiqhModes").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) setFiqhChoice(b.dataset.f); });
@@ -1834,7 +1836,7 @@
       let sub = await reg.pushManager.getSubscription();
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
       notif.enabled = true; notifSub = sub;
-      await cloud.pushSave(subKeys(sub), true, notif.lead, notif.prayers);
+      await cloud.pushSave(subKeys(sub), true, notif.lead, notif.prayers); syncFiqh();
       toast("Notifications are on.");
     } catch (e) { toast(e && e.kind ? e.message : "Could not turn on notifications. Check your internet and try again."); }
     finally { btn.disabled = false; paintNotif(); }
@@ -3128,12 +3130,29 @@
   else if (syncer.isConnected()) syncer.syncNow();
   if (cloudOn && !cloud.isSignedIn()) { let skipped = false; try { skipped = storage.getItem(SKIP_KEY) === "1"; } catch (e) { /* ignore */ } if (!skipped) setTimeout(openAccount, 1600); }
   { let lv = null; try { lv = storage.getItem(LASTKEY); } catch (e) { /* ignore */ } if (lv && lv !== "overview" && VIEWS.indexOf(lv) >= 0) showView(lv); }   // reload keeps you on the same screen
-  if (cloudOn && cloud.isSignedIn()) setTimeout(maybeAskUrduName, 2200);
+  if (cloudOn && cloud.isSignedIn()) { setTimeout(maybeAskUrduName, 2200); setTimeout(syncFiqh, 3500); }
+  // ---- tapping the "time for prayer" notification opens the app and plays the azaan ----
+  function azanFromNotif() {
+    if (!snd.azan) return;
+    let bar = $("azanBar");
+    if (!bar) {
+      bar = document.createElement("div"); bar.id = "azanBar"; bar.className = "azan-bar"; bar.hidden = true;
+      bar.innerHTML = '<span id="azanTxt"></span><button type="button" id="azanBtn"></button>'; document.body.appendChild(bar);
+      const el = azanAudio(), paint = () => { const on = !el.paused; $("azanTxt").textContent = on ? "🔊 Azaan chal rahi hai" : "Namaz ka waqt ho gaya"; $("azanBtn").textContent = on ? "Band karo" : "▶ Azaan sunein"; };
+      el.addEventListener("ended", () => { bar.hidden = true; }); el.addEventListener("play", paint); el.addEventListener("pause", paint);
+      $("azanBtn").addEventListener("click", () => { if (el.paused) { el.currentTime = 0; const p = el.play(); if (p && p.catch) p.catch(() => {}); } else { stopAzan(); bar.hidden = true; } });
+      paint();
+    }
+    bar.hidden = false;
+    const el = azanAudio(); el.currentTime = 0; const pr = el.play(); if (pr && pr.catch) pr.catch(() => { $("azanTxt").textContent = "Namaz ka waqt ho gaya"; $("azanBtn").textContent = "▶ Azaan sunein"; });
+  }
+  try { if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "azan") azanFromNotif(); }); } catch (e) { /* ignore */ }
+  try { if (/[?&]azan=1\b/.test(location.search)) { history.replaceState(null, "", location.pathname); setTimeout(azanFromNotif, 800); } } catch (e) { /* ignore */ }
   if (loadInfo.migrated) toast("Your earlier records were moved safely (" + loadInfo.moved + " days).");
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");
 
-  const APP_VERSION = "7.13.0";
+  const APP_VERSION = "7.13.1";
   if ($("appVer")) $("appVer").textContent = "Version " + APP_VERSION;
   if ($("updNowBtn")) $("updNowBtn").addEventListener("click", async () => {
     $("updNowBtn").disabled = true; toast("Updating...");

@@ -972,3 +972,8 @@ a.setting-row{display:block;text-decoration:none;color:inherit}
 /* v7.13 Fiqh choice */
 .fq-modes{grid-template-columns:repeat(2,1fr)}
 .fq-modes .th-mode{padding:13px 6px;font-size:14px}
+
+/* v7.13.1 azaan bar (after tapping the prayer-time notification) */
+.azan-bar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0f6b57;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.28);font-weight:700;font-size:15px}
+.azan-bar[hidden]{display:none}
+.azan-bar button{border:0;background:#fff;color:#0f6b57;border-radius:12px;padding:9px 14px;font-weight:800;font-size:14px}
