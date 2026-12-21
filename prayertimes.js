@@ -74,6 +74,6 @@
   function qibla(place) { place = place || PLACE;
     const dl = (KAABA.lng - place.lng) * RAD, f1 = place.lat * RAD, f2 = KAABA.lat * RAD;
     return fix(Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) * DEG, 360); }
-  const api = { PLACE, METHODS, setFiqh, getFiqh, ORDER, FARD, times, fmt, next, current, countdown, qibla, nowPlace, addDays, ymd };
+  const api = { PLACE, METHODS, setFiqh, getFiqh, ORDER, FARD, times, fmt, next, current, countdown, qibla, nowPlace, addDays };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SalahTimes = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -991,5 +991,3 @@ a.setting-row{display:block;text-decoration:none;color:inherit}
 .ov-cap span[lang="ur"]{display:none}
 html[data-lang="ur"] *{letter-spacing:0!important;text-transform:none!important}
 html[data-lang="ur"] .ov-cap,html[data-lang="ur"] .eyebrow{font-size:14px}
-.ics-box{margin:4px 0 14px;padding:12px 12px 4px;border-radius:16px;background:rgba(15,110,84,.07);border:1px solid rgba(15,110,84,.22)}
-.ics-box .settings-h{margin-top:0}
