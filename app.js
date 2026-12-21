@@ -1901,6 +1901,7 @@
   // iPhone web apps cannot schedule their own offline alerts, but the Calendar app can. Alarms there ring on time with no internet.
   const ICS_KEY = "qaza-salah-ics-until-v1";
   var icsLead = 0, icsDays = 60;
+  const icsUrl = () => new URL("calendar/prayer-alarms-" + ST.getFiqh() + "-" + icsLead + ".ics", location.href).href;
   function buildPrayerIcs(days, lead) {
     const fiqh = ST.getFiqh(), place = ST.PLACE || { tz: 5 };
     const names = [["fajr", "Fajr"], ["zuhr", "Zuhr"], ["asr", "Asr"], ["maghrib", "Maghrib"], ["isha", "Isha"]];
@@ -1922,7 +1923,7 @@
     return { text: lines.join("\r\n") + "\r\n", until: lastKey };
   }
   async function icsExport() {
-    const r = buildPrayerIcs(icsDays, icsLead), file = new File([r.text], "Sirat-e-Mustaqeem-Prayers.ics", { type: "text/calendar" });
+    const r = buildPrayerIcs(90, icsLead), file = new File([r.text], "Sirat-e-Mustaqeem-Prayers.ics", { type: "text/calendar" });
     try { storage.setItem(ICS_KEY, JSON.stringify({ until: r.until, fiqh: ST.getFiqh() })); } catch (e) { /* ignore */ }
     paintIcs();
     try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Prayer alarms" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
@@ -1931,14 +1932,20 @@
   }
   function paintIcs() {
     document.querySelectorAll("#icsLead .chip").forEach(b => b.classList.toggle("active", Number(b.dataset.l) === icsLead));
-    document.querySelectorAll("#icsDays .chip").forEach(b => b.classList.toggle("active", Number(b.dataset.d) === icsDays));
-    let s = "Uses your chosen fiqh (Hanafi or Jafria). All 5 prayers.";
-    try { const j = JSON.parse(storage.getItem(ICS_KEY) || "null"); if (j && j.until) s = "Last added until " + j.until + " (" + (j.fiqh === "jafria" ? "Jafria" : "Hanafi") + "). Add again before it ends, or after you change fiqh."; } catch (e) { /* ignore */ }
-    $("icsSub").textContent = s;
+    $("icsSub").textContent = "Uses your chosen fiqh (" + (ST.getFiqh() === "jafria" ? "Jafria" : "Hanafi") + "). All 5 prayers, until 31 Dec 2027. If you change fiqh, add again.";
   }
   $("icsLead").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (!b) return; icsLead = Number(b.dataset.l); paintIcs(); });
-  $("icsDays").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (!b) return; icsDays = Number(b.dataset.d); paintIcs(); });
-  $("icsBtn").addEventListener("click", icsExport);
+  $("icsBtn").addEventListener("click", () => {
+    try { storage.setItem(ICS_KEY, JSON.stringify({ until: "2027-12-31", fiqh: ST.getFiqh() })); } catch (e) { /* ignore */ }
+    toast("If Calendar does not open, use Copy the link and paste it in Safari.");
+    window.open(icsUrl(), "_blank");
+  });
+  $("icsCopyBtn").addEventListener("click", async () => {
+    const u = icsUrl();
+    try { await navigator.clipboard.writeText(u); toast("Link copied. Paste it in Safari."); }
+    catch (e) { window.prompt("Copy this link and open it in Safari:", u); }
+  });
+  $("icsShareBtn").addEventListener("click", icsExport);
   paintIcs();
   // remind once a day when the Calendar alarms are about to run out
   try { const j = JSON.parse(storage.getItem(ICS_KEY) || "null"), td = ST.nowPlace(ST.PLACE).key;
@@ -3243,7 +3250,7 @@
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");
 
-  const APP_VERSION = "7.14.1";
+  const APP_VERSION = "7.14.2";
   if ($("appVer")) $("appVer").textContent = "Version " + APP_VERSION;
   if ($("updNowBtn")) $("updNowBtn").addEventListener("click", async () => {
     $("updNowBtn").disabled = true; toast("Updating...");
