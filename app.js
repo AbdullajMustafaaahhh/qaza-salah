@@ -1897,6 +1897,53 @@
     finally { btn.disabled = false; }
   });
 
+  // ---------- offline prayer alarms: a Calendar file (.ics) with an alarm for every prayer ----------
+  // iPhone web apps cannot schedule their own offline alerts, but the Calendar app can. Alarms there ring on time with no internet.
+  const ICS_KEY = "qaza-salah-ics-until-v1";
+  var icsLead = 0, icsDays = 60;
+  function buildPrayerIcs(days, lead) {
+    const fiqh = ST.getFiqh(), place = ST.PLACE || { tz: 5 };
+    const names = [["fajr", "Fajr"], ["zuhr", "Zuhr"], ["asr", "Asr"], ["maghrib", "Maghrib"], ["isha", "Isha"]];
+    const p2 = n => String(n).padStart(2, "0");
+    const stamp = ms => { const d = new Date(ms); return d.getUTCFullYear() + p2(d.getUTCMonth() + 1) + p2(d.getUTCDate()) + "T" + p2(d.getUTCHours()) + p2(d.getUTCMinutes()) + "00Z"; };
+    const today = ST.nowPlace(place).key;
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sirat-e-Mustaqeem//Prayer alarms//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Sirat-e-Mustaqeem Prayers", "X-WR-TIMEZONE:UTC"];
+    const nowStamp = stamp(Date.now()); let lastKey = today;
+    for (let i = 0; i < days; i++) {
+      const key = ST.addDays(today, i), o = ST.ymd(key), t = ST.times(o.y, o.m, o.d, place, fiqh); lastKey = key;
+      for (const [k, label] of names) {
+        const ms = Date.UTC(o.y, o.m - 1, o.d) + Math.round((t[k] - place.tz) * 60) * 60000;
+        lines.push("BEGIN:VEVENT", "UID:sm-" + fiqh + "-" + key + "-" + k + "@siratemustaqeem", "DTSTAMP:" + nowStamp, "DTSTART:" + stamp(ms), "DTEND:" + stamp(ms + 10 * 60000),
+          "SUMMARY:" + label + (lead ? " in " + lead + " min" : " time") + " - Sirat-e-Mustaqeem", "DESCRIPTION:" + label + " prayer time (" + (fiqh === "jafria" ? "Jafria" : "Hanafi") + ").",
+          "TRANSP:TRANSPARENT", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + label + (lead ? " in " + lead + " minutes" : " time"), "TRIGGER:-PT" + lead + "M", "END:VALARM", "END:VEVENT");
+      }
+    }
+    lines.push("END:VCALENDAR");
+    return { text: lines.join("\r\n") + "\r\n", until: lastKey };
+  }
+  async function icsExport() {
+    const r = buildPrayerIcs(icsDays, icsLead), file = new File([r.text], "Sirat-e-Mustaqeem-Prayers.ics", { type: "text/calendar" });
+    try { storage.setItem(ICS_KEY, JSON.stringify({ until: r.until, fiqh: ST.getFiqh() })); } catch (e) { /* ignore */ }
+    paintIcs();
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Prayer alarms" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const url = URL.createObjectURL(file), a = document.createElement("a"); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  function paintIcs() {
+    document.querySelectorAll("#icsLead .chip").forEach(b => b.classList.toggle("active", Number(b.dataset.l) === icsLead));
+    document.querySelectorAll("#icsDays .chip").forEach(b => b.classList.toggle("active", Number(b.dataset.d) === icsDays));
+    let s = "Uses your chosen fiqh (Hanafi or Jafria). All 5 prayers.";
+    try { const j = JSON.parse(storage.getItem(ICS_KEY) || "null"); if (j && j.until) s = "Last added until " + j.until + " (" + (j.fiqh === "jafria" ? "Jafria" : "Hanafi") + "). Add again before it ends, or after you change fiqh."; } catch (e) { /* ignore */ }
+    $("icsSub").textContent = s;
+  }
+  $("icsLead").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (!b) return; icsLead = Number(b.dataset.l); paintIcs(); });
+  $("icsDays").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (!b) return; icsDays = Number(b.dataset.d); paintIcs(); });
+  $("icsBtn").addEventListener("click", icsExport);
+  paintIcs();
+  // remind once a day when the Calendar alarms are about to run out
+  try { const j = JSON.parse(storage.getItem(ICS_KEY) || "null"), td = ST.nowPlace(ST.PLACE).key;
+    if (j && j.until && ST.addDays(td, 5) >= j.until && storage.getItem(ICS_KEY + "-seen") !== td) { storage.setItem(ICS_KEY + "-seen", td); setTimeout(() => toast("Your Calendar prayer alarms end on " + j.until + ". Open Settings, Prayer notifications to add more."), 3500); } } catch (e) { /* ignore */ }
+
   // ---------- chat: circles (group) and friends (private) ----------
   var chatKind = "circle", chatCircle = null, chatTimer = null, chatLastId = 0, chatBusy = false, chatFrom = "chats", chatFriend = null;
   function stopChatPoll() { clearInterval(chatTimer); chatTimer = null; }
@@ -3196,7 +3243,7 @@
   else if (loadInfo.error) toast(loadInfo.error);
   else if (!storageOk) toast("Storage is blocked in this browser. Records will not be saved.");
 
-  const APP_VERSION = "7.14.0";
+  const APP_VERSION = "7.14.1";
   if ($("appVer")) $("appVer").textContent = "Version " + APP_VERSION;
   if ($("updNowBtn")) $("updNowBtn").addEventListener("click", async () => {
     $("updNowBtn").disabled = true; toast("Updating...");
